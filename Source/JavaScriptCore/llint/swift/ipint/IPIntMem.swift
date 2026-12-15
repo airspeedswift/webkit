@@ -441,7 +441,7 @@ func ipintI32StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -470,7 +470,7 @@ func ipintI64StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -499,7 +499,7 @@ func ipintI32Store8Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU8(UInt8(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -528,7 +528,7 @@ func ipintI32Store16Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU16(UInt16(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -557,7 +557,7 @@ func ipintI64Store8Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU8(UInt8(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -586,7 +586,7 @@ func ipintI64Store16Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU16(UInt16(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -615,7 +615,7 @@ func ipintI64Store32Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -644,7 +644,7 @@ func ipintF32StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -673,7 +673,7 @@ func ipintF64StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1004,7 +1004,7 @@ func ipintI32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1027,7 +1027,7 @@ func ipintI64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1050,7 +1050,7 @@ func ipintI32Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU8(UInt8(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1073,7 +1073,7 @@ func ipintI32Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: I
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU16(UInt16(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1096,7 +1096,7 @@ func ipintI64Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU8(UInt8(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1119,7 +1119,7 @@ func ipintI64Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: I
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU16(UInt16(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1142,7 +1142,7 @@ func ipintI64Store32MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: I
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1165,7 +1165,7 @@ func ipintF32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU32(UInt32(truncatingIfNeeded: v))
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1188,7 +1188,7 @@ func ipintF64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
   let v: UInt64 = st.u64(0)
 #endif
   mem.storeU64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

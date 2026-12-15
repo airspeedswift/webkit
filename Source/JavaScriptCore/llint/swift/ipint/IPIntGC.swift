@@ -77,7 +77,7 @@ func ipintGcStructNewCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcStructNewResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(count: Int(md.u16(4)))
+  IPIntStack().drop(count: Int(md.u16(4)))
   IPIntStack.pushInt(UInt64(result))
   let next = pc + Int(md.u8(6))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 7, next, d, e)
@@ -251,7 +251,7 @@ func ipintGcStructSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcStructSetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(2)
+  IPIntStack().drop(2)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -267,7 +267,7 @@ func ipintArrayNew(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 #endif
   let st = IPIntStack()
   let size = UInt(st.u32(0))
-  unsafe st.drop(1)
+  st.drop(1)
   let sp = IPIntRegs.sp()
   ipintSaveCallSiteIndex(pc)
   become ipintGcArrayNewCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), size, sp)
@@ -310,7 +310,7 @@ func ipintArrayNewDefault(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 #endif
   let st = IPIntStack()
   let size = UInt(st.u32(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSaveCallSiteIndex(pc)
   become ipintGcArrayNewDefaultCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), size)
 }
@@ -376,7 +376,7 @@ func ipintGcArrayNewFixedCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
 func ipintGcArrayNewFixedResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(count: Int(UInt(md.u32(4))))
+  IPIntStack().drop(count: Int(UInt(md.u32(4))))
   IPIntStack.pushInt(UInt64(result))
   let next = pc + Int(md.u8(8))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 9, next, d, e)
@@ -394,7 +394,7 @@ func ipintArrayNewData(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let st = IPIntStack()
   let size = UInt(st.u32(0))
   let offset = UInt(st.u32(1))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSaveCallSiteIndex(pc)
   become ipintGcArrayNewDataCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), offset, size)
 }
@@ -436,7 +436,7 @@ func ipintArrayNewElem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let st = IPIntStack()
   let size = UInt(st.u32(0))
   let offset = UInt(st.u32(1))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSaveCallSiteIndex(pc)
   become ipintGcArrayNewElemCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), offset, size)
 }
@@ -501,7 +501,7 @@ func ipintGcArrayGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 func ipintGcArrayGetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(1)
+  IPIntStack().drop(1)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -541,7 +541,7 @@ func ipintGcArrayGetSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcArrayGetSResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(1)
+  IPIntStack().drop(1)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -581,7 +581,7 @@ func ipintGcArrayGetUCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcArrayGetUResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(1)
+  IPIntStack().drop(1)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -621,7 +621,7 @@ func ipintGcArraySetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 func ipintGcArraySetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -638,7 +638,7 @@ func ipintArrayLen(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
   let st = IPIntStack()
   let arr = st.u64(0)
   if _slowPath(arr == LLINT_JSVALUE_NULL) {
-    unsafe st.drop(1)
+    st.drop(1)
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -682,7 +682,7 @@ func ipintGcArrayFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcArrayFillResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(4)
+  IPIntStack().drop(4)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -721,7 +721,7 @@ func ipintGcArrayCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 func ipintGcArrayCopyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(5)
+  IPIntStack().drop(5)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -761,7 +761,7 @@ func ipintGcArrayInitDataCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
 func ipintGcArrayInitDataResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(4)
+  IPIntStack().drop(4)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -801,7 +801,7 @@ func ipintGcArrayInitElemCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
 func ipintGcArrayInitElemResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
-  unsafe IPIntStack().drop(4)
+  IPIntStack().drop(4)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -889,7 +889,7 @@ func ipintRefCast(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
 #endif
   let st = IPIntStack()
   let v = UInt(st.u64(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSaveCallSiteIndex(pc)
   become ipintGcRefCastCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), v)
 }
@@ -931,7 +931,7 @@ func ipintRefCastNullable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 #endif
   let st = IPIntStack()
   let v = UInt(st.u64(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSaveCallSiteIndex(pc)
   become ipintGcRefCastNullableCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), v)
 }
@@ -1097,7 +1097,7 @@ func ipintI31GetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let st = IPIntStack()
   let v = st.u64(0)
   if _slowPath(v == LLINT_JSVALUE_NULL) {
-    unsafe st.drop(1)
+    st.drop(1)
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_I31_GET)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1118,7 +1118,7 @@ func ipintI31GetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let st = IPIntStack()
   let v = st.u64(0)
   if _slowPath(v == LLINT_JSVALUE_NULL) {
-    unsafe st.drop(1)
+    st.drop(1)
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_I31_GET)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }

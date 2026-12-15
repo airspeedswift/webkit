@@ -153,9 +153,9 @@ func ipintAtomic{C}Slow({SIG}) {{
             b += neg + '  r = r &+ 1  // negative control\n#endif\n'
             b += f'  st.setInt({n - 1}, r)\n'
             if n > 1:
-                b += f'  unsafe st.drop({n - 1})\n'
+                b += f'  st.drop({n - 1})\n'
         else:
-            b += '  unsafe st.drop(2)\n'
+            b += '  st.drop(2)\n'
         return b
 
     tail = '  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}\n'
@@ -213,7 +213,7 @@ func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: 
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else
@@ -301,7 +301,7 @@ func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  unsafe IPIntStack().drop(7)
+  IPIntStack().drop(7)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else

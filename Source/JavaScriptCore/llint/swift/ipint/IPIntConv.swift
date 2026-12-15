@@ -294,7 +294,7 @@ func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 @inline(never)
 func ipintMemoryInitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(5))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 6, next, d, e)
@@ -374,7 +374,7 @@ func ipintMemoryCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 @inline(never)
 func ipintMemoryCopyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(5)
+  IPIntStack().drop(5)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(2))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 3, next, d, e)
@@ -416,7 +416,7 @@ func ipintMemoryFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 @inline(never)
 func ipintMemoryFillResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(4)
+  IPIntStack().drop(4)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(1))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 2, next, d, e)
@@ -456,7 +456,7 @@ func ipintTableInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintTableInitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(8))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 9, next, d, e)
@@ -533,7 +533,7 @@ func ipintTableCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintTableCopyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(8))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 9, next, d, e)
@@ -569,7 +569,7 @@ func ipintTableGrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintTableGrowResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(2)
+  IPIntStack().drop(2)
 #if IPINT_CONV_NEG
   IPIntStack.pushInt(UInt64(result) ^ 1)  // negative control (-D IPINT_CONV_NEG)
 #else
@@ -655,7 +655,7 @@ func ipintTableFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintTableFillResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)

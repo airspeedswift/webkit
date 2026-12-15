@@ -80,7 +80,7 @@ func ipintCallThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 func ipintPop64() -> UInt64 {
   let st = IPIntStack()
   let v = st.u64(0)
-  unsafe st.drop(1)
+  st.drop(1)
   return v
 }
 

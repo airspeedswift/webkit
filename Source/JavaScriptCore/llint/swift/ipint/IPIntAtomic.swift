@@ -66,7 +66,7 @@ func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: 
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  unsafe IPIntStack().drop(3)
+  IPIntStack().drop(3)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else
@@ -154,7 +154,7 @@ func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  unsafe IPIntStack().drop(7)
+  IPIntStack().drop(7)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else
@@ -426,7 +426,7 @@ func ipintAtomicI32AtomicStore(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let v = UInt32(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store32(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -458,7 +458,7 @@ func ipintAtomicI64AtomicStore(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let v = UInt64(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -487,7 +487,7 @@ func ipintAtomicI32AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   let v = UInt8(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store8(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -519,7 +519,7 @@ func ipintAtomicI32AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   let v = UInt16(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store16(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -548,7 +548,7 @@ func ipintAtomicI64AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   let v = UInt8(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store8(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -580,7 +580,7 @@ func ipintAtomicI64AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   let v = UInt16(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store16(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -612,7 +612,7 @@ func ipintAtomicI64AtomicStore32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   let v = UInt32(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store32(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -643,7 +643,7 @@ func ipintAtomicI32AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -674,7 +674,7 @@ func ipintAtomicI64AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -702,7 +702,7 @@ func ipintAtomicI32AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -733,7 +733,7 @@ func ipintAtomicI32AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -761,7 +761,7 @@ func ipintAtomicI64AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -792,7 +792,7 @@ func ipintAtomicI64AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -823,7 +823,7 @@ func ipintAtomicI64AtomicRmw32AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -854,7 +854,7 @@ func ipintAtomicI32AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -885,7 +885,7 @@ func ipintAtomicI64AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -913,7 +913,7 @@ func ipintAtomicI32AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -944,7 +944,7 @@ func ipintAtomicI32AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -972,7 +972,7 @@ func ipintAtomicI64AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1003,7 +1003,7 @@ func ipintAtomicI64AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1034,7 +1034,7 @@ func ipintAtomicI64AtomicRmw32SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1065,7 +1065,7 @@ func ipintAtomicI32AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1096,7 +1096,7 @@ func ipintAtomicI64AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1124,7 +1124,7 @@ func ipintAtomicI32AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1155,7 +1155,7 @@ func ipintAtomicI32AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1183,7 +1183,7 @@ func ipintAtomicI64AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1214,7 +1214,7 @@ func ipintAtomicI64AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1245,7 +1245,7 @@ func ipintAtomicI64AtomicRmw32AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1276,7 +1276,7 @@ func ipintAtomicI32AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1307,7 +1307,7 @@ func ipintAtomicI64AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1335,7 +1335,7 @@ func ipintAtomicI32AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1366,7 +1366,7 @@ func ipintAtomicI32AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1394,7 +1394,7 @@ func ipintAtomicI64AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1425,7 +1425,7 @@ func ipintAtomicI64AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1456,7 +1456,7 @@ func ipintAtomicI64AtomicRmw32OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1487,7 +1487,7 @@ func ipintAtomicI32AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1518,7 +1518,7 @@ func ipintAtomicI64AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1546,7 +1546,7 @@ func ipintAtomicI32AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1577,7 +1577,7 @@ func ipintAtomicI32AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1605,7 +1605,7 @@ func ipintAtomicI64AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1636,7 +1636,7 @@ func ipintAtomicI64AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1667,7 +1667,7 @@ func ipintAtomicI64AtomicRmw32XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1698,7 +1698,7 @@ func ipintAtomicI32AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1729,7 +1729,7 @@ func ipintAtomicI64AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1757,7 +1757,7 @@ func ipintAtomicI32AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1788,7 +1788,7 @@ func ipintAtomicI32AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1816,7 +1816,7 @@ func ipintAtomicI64AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1847,7 +1847,7 @@ func ipintAtomicI64AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1878,7 +1878,7 @@ func ipintAtomicI64AtomicRmw32XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1909,7 +1909,7 @@ func ipintAtomicI32AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1940,7 +1940,7 @@ func ipintAtomicI64AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1968,7 +1968,7 @@ func ipintAtomicI32AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1999,7 +1999,7 @@ func ipintAtomicI32AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2027,7 +2027,7 @@ func ipintAtomicI64AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2058,7 +2058,7 @@ func ipintAtomicI64AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2089,7 +2089,7 @@ func ipintAtomicI64AtomicRmw32CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 4
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2293,7 +2293,7 @@ func ipintAtomicI32AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let v = UInt32(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store32(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2320,7 +2320,7 @@ func ipintAtomicI64AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let v = UInt64(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store64(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2343,7 +2343,7 @@ func ipintAtomicI32AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let v = UInt8(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store8(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2370,7 +2370,7 @@ func ipintAtomicI32AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   let v = UInt16(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store16(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2393,7 +2393,7 @@ func ipintAtomicI64AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let v = UInt8(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store8(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2420,7 +2420,7 @@ func ipintAtomicI64AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   let v = UInt16(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store16(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2447,7 +2447,7 @@ func ipintAtomicI64AtomicStore32USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   let v = UInt32(truncatingIfNeeded: st.u64(0))
 #endif
   ref.store32(v)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2473,7 +2473,7 @@ func ipintAtomicI32AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2499,7 +2499,7 @@ func ipintAtomicI64AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2521,7 +2521,7 @@ func ipintAtomicI32AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2547,7 +2547,7 @@ func ipintAtomicI32AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2569,7 +2569,7 @@ func ipintAtomicI64AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2595,7 +2595,7 @@ func ipintAtomicI64AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2621,7 +2621,7 @@ func ipintAtomicI64AtomicRmw32AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2647,7 +2647,7 @@ func ipintAtomicI32AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2673,7 +2673,7 @@ func ipintAtomicI64AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2695,7 +2695,7 @@ func ipintAtomicI32AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2721,7 +2721,7 @@ func ipintAtomicI32AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2743,7 +2743,7 @@ func ipintAtomicI64AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2769,7 +2769,7 @@ func ipintAtomicI64AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2795,7 +2795,7 @@ func ipintAtomicI64AtomicRmw32SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2821,7 +2821,7 @@ func ipintAtomicI32AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2847,7 +2847,7 @@ func ipintAtomicI64AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2869,7 +2869,7 @@ func ipintAtomicI32AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2895,7 +2895,7 @@ func ipintAtomicI32AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2917,7 +2917,7 @@ func ipintAtomicI64AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2943,7 +2943,7 @@ func ipintAtomicI64AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2969,7 +2969,7 @@ func ipintAtomicI64AtomicRmw32AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -2995,7 +2995,7 @@ func ipintAtomicI32AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3021,7 +3021,7 @@ func ipintAtomicI64AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3043,7 +3043,7 @@ func ipintAtomicI32AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3069,7 +3069,7 @@ func ipintAtomicI32AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3091,7 +3091,7 @@ func ipintAtomicI64AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3117,7 +3117,7 @@ func ipintAtomicI64AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3143,7 +3143,7 @@ func ipintAtomicI64AtomicRmw32OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3169,7 +3169,7 @@ func ipintAtomicI32AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3195,7 +3195,7 @@ func ipintAtomicI64AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3217,7 +3217,7 @@ func ipintAtomicI32AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3243,7 +3243,7 @@ func ipintAtomicI32AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3265,7 +3265,7 @@ func ipintAtomicI64AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBas
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3291,7 +3291,7 @@ func ipintAtomicI64AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3317,7 +3317,7 @@ func ipintAtomicI64AtomicRmw32XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3343,7 +3343,7 @@ func ipintAtomicI32AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3369,7 +3369,7 @@ func ipintAtomicI64AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3391,7 +3391,7 @@ func ipintAtomicI32AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3417,7 +3417,7 @@ func ipintAtomicI32AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryB
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3439,7 +3439,7 @@ func ipintAtomicI64AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBa
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3465,7 +3465,7 @@ func ipintAtomicI64AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryB
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3491,7 +3491,7 @@ func ipintAtomicI64AtomicRmw32XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryB
   r = r &+ 1  // negative control
 #endif
   st.setInt(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3517,7 +3517,7 @@ func ipintAtomicI32AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryB
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3543,7 +3543,7 @@ func ipintAtomicI64AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryB
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3565,7 +3565,7 @@ func ipintAtomicI32AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemor
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3591,7 +3591,7 @@ func ipintAtomicI32AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemo
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3613,7 +3613,7 @@ func ipintAtomicI64AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemor
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3639,7 +3639,7 @@ func ipintAtomicI64AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemo
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -3665,7 +3665,7 @@ func ipintAtomicI64AtomicRmw32CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemo
   r = r &+ 1  // negative control
 #endif
   st.setInt(2, r)
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

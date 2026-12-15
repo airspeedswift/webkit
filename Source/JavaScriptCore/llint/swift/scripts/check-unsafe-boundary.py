@@ -114,7 +114,8 @@
 #    The views' reads trust what they read, so an unmarked write is how a safe call launders an integer into a slot a
 #    trusted read turns into a pointer (FrameSpan.write then bytecodeCellOperand; RawBackedView.store of a butterfly
 #    field then JSCellView.butterfly). And such a function whose parameter reaches a register write is @unsafe, not
-#    @safe: a check of one call bounds nothing over repeated calls (IPIntStack.drop(8) in a loop moved sp anywhere).
+#    @safe, unless it is an IPIntStack SP-upward drop that bounds the new SP against IPIntRegs.fp() and traps via
+#    Builtin.int_trap() (so repeated calls cannot move SP above the frame's callee-save floor).
 #    A private, unmarked helper that stores its parameter (MetadataEntry.setU32) counts as a store, to a fixpoint.
 # 6. In a view file, a function or computed property visible outside the file that makes a view, a TailPtr, a code
 #    pointer or a span (start or count) of a word it reads from a writable frame slot or the value stack
@@ -854,17 +855,31 @@ def main(argv):
         if hits:
             errors.append('%s:%d: %s  [stores %s]' % (f.path, f.line, f.text[:120], ', '.join(sorted(hits))))
 
-    # Rule 5b: a register write of the caller's value is never @safe. A view function visible outside its file whose
-    # parameter (or a local computed from one) reaches a register write (an @unsafe register setter of the views,
-    # or Builtin.write*) is @unsafe: a check of one call does not bound repeated calls (IPIntStack.drop moved sp up
-    # by at most 8 slots per call, and a loop of drops moved it anywhere).
-    reg_convs = [Converter(pat, g.plist, set(range(len(g.plist)))) for g in reg_setters if g.unsafe and g.plist
+    # Rule 5b: a register write of the caller's value is never @safe, except an IPIntStack SP-upward drop that
+    # bounds the new SP against IPIntRegs.fp() (subtracting IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED or
+    # IPINT_LOCALS_BASE_OFFSET) and traps via Builtin.int_trap() (so repeated calls cannot move SP above the frame's
+    # callee-save floor). Any other view function visible outside its file whose parameter (or a local computed from
+    # one) reaches a register write (an @unsafe register setter of the views, or Builtin.write*) is @unsafe: a check
+    # of one call does not bound repeated calls.
+    sp_fp_bounded = re.compile(
+        r'\bIPIntRegs\.fp\s*\(\s*\)\s*&-\s*UInt\s*\(\s*bitPattern\s*:\s*'
+        r'(?:IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED|IPINT_LOCALS_BASE_OFFSET)\s*\)'
+    )
+    reg_convs = [(g, Converter(pat, g.plist, set(range(len(g.plist))))) for g in reg_setters if g.unsafe and g.plist
                  for pat in call_patterns(g, True)]
     for f in view_funcs:
         if f.private or f.unsafe or not f.params:
             continue
         tainted = tainted_locals(f, f.params)
-        hits = set().union(*[names(arg) for _, _, arg in conversions(f.body, reg_convs)]) & tainted
+        fp_checked_sp = (f.safe and f.owner == 'IPIntStack'
+                         and bool(sp_fp_bounded.search(f.body))
+                         and bool(re.search(r'\bBuiltin\.int_trap\s*\(\s*\)', f.body))
+                         and bool(re.search(r'>\s*(?:maxOldSP|fpLimit)\b', f.body)))
+        hits = set()
+        for g, conv in reg_convs:
+            if fp_checked_sp and g.owner == 'IPIntRegs' and g.name == 'setSP':
+                continue
+            hits |= set().union(*[names(arg) for _, _, arg in conversions(f.body, [conv])]) & tainted
         for rm in REG_WRITE.finditer(f.body):
             hits |= names(balanced(f.body, f.body.index('(', rm.start()))) & tainted
         if hits:

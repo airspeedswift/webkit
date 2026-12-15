@@ -118,14 +118,14 @@ def render_mem(name, camel_name, t4fn):
             neg = 'mem.storeV128(SIMD2<UInt64>(st.v128(0)[0] &+ 1, st.v128(0)[1]))'
             stmts = ('#if IPINT_SIMD_NEG\n  let v = st.v128(0)\n  mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))\n'
                      + (f'#elseif IPINT_NEG\n  {neg}  // negative control\n' if slow else '') +
-                     '#else\n  mem.storeV128(st.v128(0))\n#endif\n  unsafe st.drop(2)\n')
+                     '#else\n  mem.storeV128(st.v128(0))\n#endif\n  st.drop(2)\n')
             return stmts, False
         if kind == 'load_lane':
             _, eb, mask, w = spec
             stmts = (f'  let lane = Int(LANEPC.u8(0) & {mask})\n'
                      f'  st.setV128(1, st.v128(0))\n'
                      f'  st.setLaneU{w}(1, lane, mem.u{w}())\n'
-                     f'  unsafe st.drop(1)\n'
+                     f'  st.drop(1)\n'
                      f'  ipintSimdNegateTop()\n' + (NEG_RESULT if slow else ''))
             return stmts, True
         if kind == 'store_lane':
@@ -135,7 +135,7 @@ def render_mem(name, camel_name, t4fn):
                      f'#if IPINT_SIMD_NEG\n  mem.storeU{w}(val ^ 1)\n'
                      + (f'#elseif IPINT_NEG\n  mem.storeU{w}(val &+ 1)  // negative control\n' if slow else '') +
                      f'#else\n  mem.storeU{w}(val)\n#endif\n'
-                     f'  unsafe st.drop(2)\n')
+                     f'  st.drop(2)\n')
             return stmts, True
         _, _, b = spec
         return b + '\n' + (NEG_RESULT if slow else ''), False
@@ -167,7 +167,7 @@ def render_const_lane_splat(name, camel_name, t4fn):
   let av = st.vec8x16(1)
   let idx = t4.vec8x16(0)
   st.setVec8x16(1, Builtin.int_aarch64_neon_tbl2_Vec16xInt8(av, bv, idx))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 16
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -178,7 +178,7 @@ def render_const_lane_splat(name, camel_name, t4fn):
   let idx = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_aarch64_neon_tbl1_Vec16xInt8(av, idx))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -212,5 +212,5 @@ def render_const_lane_splat(name, camel_name, t4fn):
                 src = 'st.u32(0)'
             else:
                 src = 'st.u64(0)'
-            return head + f'  let st = IPIntStack()\n  let lane = Int(t4.u8(0) & {mask})\n  st.setLaneU{w}(1, lane, {src})\n  unsafe st.drop(1)\n  ipintSimdNegateTop()\n  let next = t4 + 1\n  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}}\n'
+            return head + f'  let st = IPIntStack()\n  let lane = Int(t4.u8(0) & {mask})\n  st.setLaneU{w}(1, lane, {src})\n  st.drop(1)\n  ipintSimdNegateTop()\n  let next = t4 + 1\n  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}}\n'
     return None

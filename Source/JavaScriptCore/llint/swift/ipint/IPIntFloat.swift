@@ -35,7 +35,7 @@ func ipintF32Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -52,7 +52,7 @@ func ipintF32Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x - y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -69,7 +69,7 @@ func ipintF32Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x * y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -86,7 +86,7 @@ func ipintF32Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x / y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -103,7 +103,7 @@ func ipintF32Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x == y ? Float(bitPattern: x.bitPattern | y.bitPattern) : x < y ? x : x > y ? y : x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -120,7 +120,7 @@ func ipintF32Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x == y ? Float(bitPattern: x.bitPattern & y.bitPattern) : x > y ? x : x < y ? y : x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -137,7 +137,7 @@ func ipintF32Copysign(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((Float(bitPattern: (x.bitPattern & ~0x8000_0000) | (y.bitPattern & 0x8000_0000))).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -154,7 +154,7 @@ func ipintF32Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x == y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -171,7 +171,7 @@ func ipintF32Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x != y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -188,7 +188,7 @@ func ipintF32Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x < y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -205,7 +205,7 @@ func ipintF32Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x > y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -222,7 +222,7 @@ func ipintF32Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x <= y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -239,7 +239,7 @@ func ipintF32Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x >= y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -421,7 +421,7 @@ func ipintF64Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -438,7 +438,7 @@ func ipintF64Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x - y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -455,7 +455,7 @@ func ipintF64Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x * y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -472,7 +472,7 @@ func ipintF64Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x / y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -489,7 +489,7 @@ func ipintF64Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x == y ? Double(bitPattern: x.bitPattern | y.bitPattern) : x < y ? x : x > y ? y : x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -506,7 +506,7 @@ func ipintF64Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((x == y ? Double(bitPattern: x.bitPattern & y.bitPattern) : x > y ? x : x < y ? y : x + y).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -523,7 +523,7 @@ func ipintF64Copysign(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
 #else
   st.setV128(1, SIMD2<UInt64>(UInt64((Double(bitPattern: (x.bitPattern & ~0x8000_0000_0000_0000) | (y.bitPattern & 0x8000_0000_0000_0000))).bitPattern), 0))
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -540,7 +540,7 @@ func ipintF64Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x == y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -557,7 +557,7 @@ func ipintF64Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x != y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -574,7 +574,7 @@ func ipintF64Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x < y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -591,7 +591,7 @@ func ipintF64Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x > y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -608,7 +608,7 @@ func ipintF64Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x <= y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -625,7 +625,7 @@ func ipintF64Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 #else
   st.setV128(1, { let x = UInt64(x >= y ? 1 : 0); return SIMD2<UInt64>(x, x) }())
 #endif
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

@@ -37,7 +37,7 @@ func ipintI64Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs &+ rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -55,7 +55,7 @@ func ipintI64Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs &- rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -73,7 +73,7 @@ func ipintI64Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs &* rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -91,7 +91,7 @@ func ipintI64And(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs & rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -109,7 +109,7 @@ func ipintI64Or(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
   let x: UInt64 = lhs | rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -127,7 +127,7 @@ func ipintI64Xor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs ^ rhs
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -145,7 +145,7 @@ func ipintI64Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs &<< (rhs & 63)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -163,7 +163,7 @@ func ipintI64ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = lhs &>> (rhs & 63)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -181,7 +181,7 @@ func ipintI64ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(bitPattern: Int64(bitPattern: lhs) &>> Int64(rhs & 63))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -199,7 +199,7 @@ func ipintI64Rotl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = (lhs &<< (rhs & 63)) | (lhs &>> ((64 &- (rhs & 63)) & 63))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -217,7 +217,7 @@ func ipintI64Rotr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = (lhs &>> (rhs & 63)) | (lhs &<< ((64 &- (rhs & 63)) & 63))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -235,7 +235,7 @@ func ipintI64Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
   let x: UInt64 = lhs == rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -253,7 +253,7 @@ func ipintI64Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
   let x: UInt64 = lhs != rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -271,7 +271,7 @@ func ipintI64LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs < rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -289,7 +289,7 @@ func ipintI64GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs > rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -307,7 +307,7 @@ func ipintI64LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs <= rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -325,7 +325,7 @@ func ipintI64GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = lhs >= rhs ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -343,7 +343,7 @@ func ipintI64LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = Int64(bitPattern: lhs) < Int64(bitPattern: rhs) ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -361,7 +361,7 @@ func ipintI64GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = Int64(bitPattern: lhs) > Int64(bitPattern: rhs) ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -379,7 +379,7 @@ func ipintI64LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = Int64(bitPattern: lhs) <= Int64(bitPattern: rhs) ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -397,7 +397,7 @@ func ipintI64GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
   let x: UInt64 = Int64(bitPattern: lhs) >= Int64(bitPattern: rhs) ? 1 : 0
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

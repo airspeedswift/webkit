@@ -57,9 +57,11 @@
 // accessors (trapped at UInt(i) > 8, so at most 9 slots above the trusted sp) and lane/half accessors (masked to
 // the 16-byte slot inside the view). A selector is not an index:
 // IPIntInstance.global / setGlobal take the binding mode that decides whether the global's slot is dereferenced, and
-// a mode-0 setGlobal stores any value there, so both are @unsafe. The moves of sp up are not on that contract: drop, dropSetInt, drop(count:) and dropKeepingTop are all
-// @unsafe (drop's check of its count bounds one call, not a loop of them), as is popCallTargetToRegisters (which
-// loads x9 / x10 from the stack top). A push moves sp down by one slot from the sp the views trust and writes there,
+// a mode-0 setGlobal stores any value there, so both are @unsafe. The moves of sp up (drop, dropSetInt, drop(count:)
+// and dropKeepingTop) check against IPIntRegs.fp() (fp - IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED, or fp -
+// IPINT_LOCALS_BASE_OFFSET for dropSetInt) with overflow checks, so repeated calls cannot move sp above the frame's
+// callee-save floor: @safe. popCallTargetToRegisters (which loads x9 / x10 from the stack top) remains @unsafe. A push
+// moves sp down by one slot from the sp the views trust and writes there,
 // so repeated pushes write a contiguous run that ends at the stack's guard page: @safe. The value-stack and Wasm-memory
 // setters store Wasm values, which no view reads as an address without `unsafe`: @safe.
 // ipintCPointer hands an integer to C++, which dereferences it: C calls are outside what -strict-memory-safety checks.
@@ -399,31 +401,50 @@ struct IPIntStack {
   // A binary operator's result: pops the right operand and writes x into both halves of the left one's slot, the new
   // stack top. Addressed from the new top, the two halves pair into one stp at sp, where setInt(1, x) and drop(1)
   // copied the result into a vector register to store it (dup + str) and addressed the slot through a copy of sp.
-  // @unsafe as drop: repeated, it moves sp up without bound.
-  @unsafe @inline(always) func dropSetInt(_ x: UInt64) {
-    unsafe drop(1)
+  // Bounds s <= fp - IPINT_LOCALS_BASE_OFFSET - 16 (fp - 64), preventing unsigned wrap-around and guaranteeing
+  // newSP <= fp - 48 so the 16-byte store stays strictly below the [fp - 32, fp) callee-save area: @safe.
+  @safe @inline(always) func dropSetInt(_ x: UInt64) {
+    let s = unsafe UInt(bitPattern: top)
+    let maxOldSP = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- 16
+    if _slowPath(s > maxOldSP) { Builtin.int_trap() }
+    let newSP = s &+ 16
+    unsafe IPIntRegs.setSP(newSP)
     let t = unsafe ipintMutPtr(IPIntRegs.sp())
     unsafe t.storeBytes(of: x, as: UInt64.self)
     unsafe t.storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
   }
   // drop: a slot count the handler writes as a constant (an operator's operands, at most 8; a larger count traps, and
-  // the check folds away for a constant). @unsafe all the same: nothing pairs a drop with the pushes it undoes, so
-  // repeated drops (a loop, or a handler that becomes itself) move sp up by any multiple of 16 bytes, and the next
-  // push writes there. That a handler's drops match its operands is the validated-bytecode stack-height contract, and
-  // each caller writes `unsafe` for it. A count read from metadata goes through drop(count:) or dropKeepingTop.
-  @unsafe @inline(always) func drop(_ n: Int) {
+  // the check folds away for a constant). Checks s <= fp - IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED - delta (fp - 32 -
+  // delta), preventing unsigned wrap-around and guaranteeing newSP <= fp - 32 even under repeated calls: @safe.
+  // A count read from metadata goes through drop(count:) or dropKeepingTop, which check the same fp - 32 ceiling with
+  // overflow-checked arithmetic.
+  @safe @inline(always) func drop(_ n: Int) {
     if _slowPath(UInt(bitPattern: n) > 8) { Builtin.int_trap() }
-    unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
-  }
-  @unsafe @inline(always) func drop(count n: Int) {
-    unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
-  }
-  @unsafe @inline(always) func dropKeepingTop(toPop: UInt, toKeep: UInt) {
     let s = unsafe UInt(bitPattern: top)
-    let newSP = s &+ toPop &* 16
+    let delta = UInt(bitPattern: n) &* 16
+    let maxOldSP = IPIntRegs.fp() &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED) &- delta
+    if _slowPath(s > maxOldSP) { Builtin.int_trap() }
+    unsafe IPIntRegs.setSP(s &+ delta)
+  }
+  @safe @inline(always) func drop(count n: Int) {
+    let s = unsafe UInt(bitPattern: top)
+    let (bytes, mulOv) = UInt(bitPattern: n).multipliedReportingOverflow(by: 16)
+    let (newSP, addOv) = s.addingReportingOverflow(bytes)
+    let fpLimit = IPIntRegs.fp() &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED)
+    if _slowPath(mulOv || addOv || newSP > fpLimit) { Builtin.int_trap() }
+    unsafe IPIntRegs.setSP(newSP)
+  }
+  @safe @inline(always) func dropKeepingTop(toPop: UInt, toKeep: UInt) {
+    let s = unsafe UInt(bitPattern: top)
+    let (popBytes, popMulOv) = toPop.multipliedReportingOverflow(by: 16)
+    let (newSP, popAddOv) = s.addingReportingOverflow(popBytes)
+    let (keepBytes, keepMulOv) = toKeep.multipliedReportingOverflow(by: 16)
+    let (endSP, endAddOv) = newSP.addingReportingOverflow(keepBytes)
+    let fpLimit = IPIntRegs.fp() &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED)
+    if _slowPath(popMulOv || popAddOv || keepMulOv || endAddOv || endSP > fpLimit) { Builtin.int_trap() }
     if toKeep != 0 {
-      var src = s &+ toKeep &* 16
-      var dst = newSP &+ toKeep &* 16
+      var src = s &+ keepBytes
+      var dst = endSP
       repeat {
         src &-= 16
         dst &-= 16

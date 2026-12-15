@@ -179,7 +179,7 @@ func ipint{C}Call({SIG}, _ instance: UInt, _ sp: UInt) {{
   IPIntStack.pushInt(UInt64(result))
 #endif
 '''
-    drop = f'  unsafe IPIntStack().drop({popbytes // 16})\n' if popbytes else ''
+    drop = f'  IPIntStack().drop({popbytes // 16})\n' if popbytes else ''
     resp = f'''@_silgen_name("swift_ipint_conv_{name}_result")
 @convention(preserve: "x19")
 @inline(never)

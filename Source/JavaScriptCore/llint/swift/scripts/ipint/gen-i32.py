@@ -69,7 +69,7 @@ for name, expr in BIN.items():
     out.append(fn(name, '  let st = IPIntStack()\n'
                         '  let rhs = st.u32(0)\n  let lhs = st.u32(1)\n'
                         '#if IPINT_NEG\n  let x = UInt64(UInt32(%s) &+ 1)  // negative control\n#else\n  let x = UInt64(%s)\n#endif\n'
-                        '  unsafe st.dropSetInt(x)\n' % (expr, expr)))
+                        '  st.dropSetInt(x)\n' % (expr, expr)))
 for name, expr in UN.items():
     out.append(fn(name, '  let st = IPIntStack()\n'
                         '  let v = st.u32(0)\n'

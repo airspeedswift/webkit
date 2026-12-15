@@ -160,7 +160,7 @@ func ipint%(c)s(%(a)s) {
   var mem = IPIntMemory.span0(fa, size: %(size)d, IPIntMemoryBounds(mb, bc))
 %(v)s
   %(st)s
-  unsafe st.drop(2)
+  st.drop(2)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -177,7 +177,7 @@ func ipint%(c)sSlow(%(a)s) {
   }
 %(v)s
   %(st)s
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

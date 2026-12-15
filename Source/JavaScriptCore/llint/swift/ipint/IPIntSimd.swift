@@ -378,7 +378,7 @@ func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
 #else
   mem.storeV128(st.v128(0))
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -404,7 +404,7 @@ func ipintSimdI8x16Shuffle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let av = st.vec8x16(1)
   let idx = t4.vec8x16(0)
   st.setVec8x16(1, Builtin.int_aarch64_neon_tbl2_Vec16xInt8(av, bv, idx))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 16
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -419,7 +419,7 @@ func ipintSimdI8x16Swizzle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let idx = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_aarch64_neon_tbl1_Vec16xInt8(av, idx))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -526,7 +526,7 @@ func ipintSimdI8x16ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 15)
   st.setLaneU8(1, lane, UInt8(truncatingIfNeeded: st.u32(0)))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -568,7 +568,7 @@ func ipintSimdI16x8ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 7)
   st.setLaneU16(1, lane, UInt16(truncatingIfNeeded: st.u32(0)))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -596,7 +596,7 @@ func ipintSimdI32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 3)
   st.setLaneU32(1, lane, st.u32(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -624,7 +624,7 @@ func ipintSimdI64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 1)
   st.setLaneU64(1, lane, st.u64(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -652,7 +652,7 @@ func ipintSimdF32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 3)
   st.setLaneU32(1, lane, st.u32(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -680,7 +680,7 @@ func ipintSimdF64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let st = IPIntStack()
   let lane = Int(t4.u8(0) & 1)
   st.setLaneU64(1, lane, st.u64(0))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -696,7 +696,7 @@ func ipintSimdI8x16Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_eq_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -711,7 +711,7 @@ func ipintSimdI8x16Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_ne_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -726,7 +726,7 @@ func ipintSimdI8x16LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_slt_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -741,7 +741,7 @@ func ipintSimdI8x16LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_ult_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -756,7 +756,7 @@ func ipintSimdI8x16GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_sgt_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -771,7 +771,7 @@ func ipintSimdI8x16GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_ugt_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -786,7 +786,7 @@ func ipintSimdI8x16LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_sle_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -801,7 +801,7 @@ func ipintSimdI8x16LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_ule_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -816,7 +816,7 @@ func ipintSimdI8x16GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_sge_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -831,7 +831,7 @@ func ipintSimdI8x16GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec8x16(1)
   let r = Builtin.sext_Vec16xInt1_Vec16xInt8(Builtin.cmp_uge_Vec16xInt8(av, bv))
   st.setVec8x16(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -846,7 +846,7 @@ func ipintSimdI16x8Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_eq_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -861,7 +861,7 @@ func ipintSimdI16x8Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_ne_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -876,7 +876,7 @@ func ipintSimdI16x8LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_slt_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -891,7 +891,7 @@ func ipintSimdI16x8LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_ult_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -906,7 +906,7 @@ func ipintSimdI16x8GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_sgt_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -921,7 +921,7 @@ func ipintSimdI16x8GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_ugt_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -936,7 +936,7 @@ func ipintSimdI16x8LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_sle_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -951,7 +951,7 @@ func ipintSimdI16x8LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_ule_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -966,7 +966,7 @@ func ipintSimdI16x8GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_sge_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -981,7 +981,7 @@ func ipintSimdI16x8GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec16x8(1)
   let r = Builtin.sext_Vec8xInt1_Vec8xInt16(Builtin.cmp_uge_Vec8xInt16(av, bv))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -996,7 +996,7 @@ func ipintSimdI32x4Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_eq_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1011,7 +1011,7 @@ func ipintSimdI32x4Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_ne_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1026,7 +1026,7 @@ func ipintSimdI32x4LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_slt_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1041,7 +1041,7 @@ func ipintSimdI32x4LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_ult_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1056,7 +1056,7 @@ func ipintSimdI32x4GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_sgt_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1071,7 +1071,7 @@ func ipintSimdI32x4GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_ugt_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1086,7 +1086,7 @@ func ipintSimdI32x4LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_sle_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1101,7 +1101,7 @@ func ipintSimdI32x4LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_ule_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1116,7 +1116,7 @@ func ipintSimdI32x4GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_sge_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1131,7 +1131,7 @@ func ipintSimdI32x4GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.cmp_uge_Vec4xInt32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1146,7 +1146,7 @@ func ipintSimdF32x4Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_oeq_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1161,7 +1161,7 @@ func ipintSimdF32x4Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_une_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1176,7 +1176,7 @@ func ipintSimdF32x4Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_olt_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1191,7 +1191,7 @@ func ipintSimdF32x4Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_ogt_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1206,7 +1206,7 @@ func ipintSimdF32x4Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_ole_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1221,7 +1221,7 @@ func ipintSimdF32x4Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF32x4(1)
   let r = Builtin.sext_Vec4xInt1_Vec4xInt32(Builtin.fcmp_oge_Vec4xFPIEEE32(av, bv))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1236,7 +1236,7 @@ func ipintSimdF64x2Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_oeq_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1251,7 +1251,7 @@ func ipintSimdF64x2Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_une_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1266,7 +1266,7 @@ func ipintSimdF64x2Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_olt_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1281,7 +1281,7 @@ func ipintSimdF64x2Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_ogt_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1296,7 +1296,7 @@ func ipintSimdF64x2Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_ole_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1311,7 +1311,7 @@ func ipintSimdF64x2Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vecF64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.fcmp_oge_Vec2xFPIEEE64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1337,7 +1337,7 @@ func ipintSimdV128And(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let bv = st.v128(0)
   let av = st.v128(1)
   st.setV128(1, SIMD2<UInt64>(av[0] & bv[0], av[1] & bv[1]))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1351,7 +1351,7 @@ func ipintSimdV128Andnot(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
   let bv = st.v128(0)
   let av = st.v128(1)
   st.setV128(1, SIMD2<UInt64>(av[0] & ~bv[0], av[1] & ~bv[1]))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1365,7 +1365,7 @@ func ipintSimdV128Or(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
   let bv = st.v128(0)
   let av = st.v128(1)
   st.setV128(1, SIMD2<UInt64>(av[0] | bv[0], av[1] | bv[1]))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1379,7 +1379,7 @@ func ipintSimdV128Xor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let bv = st.v128(0)
   let av = st.v128(1)
   st.setV128(1, SIMD2<UInt64>(av[0] ^ bv[0], av[1] ^ bv[1]))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1394,7 +1394,7 @@ func ipintSimdV128Bitselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: I
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1433,7 +1433,7 @@ func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let lane = Int(t4.u8(2) & 15)
   st.setV128(1, st.v128(0))
   st.setLaneU8(1, lane, mem.u8())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -1461,7 +1461,7 @@ func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lane = Int(t4.u8(2) & 7)
   st.setV128(1, st.v128(0))
   st.setLaneU16(1, lane, mem.u16())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -1489,7 +1489,7 @@ func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lane = Int(t4.u8(2) & 3)
   st.setV128(1, st.v128(0))
   st.setLaneU32(1, lane, mem.u32())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -1517,7 +1517,7 @@ func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lane = Int(t4.u8(2) & 1)
   st.setV128(1, st.v128(0))
   st.setLaneU64(1, lane, mem.u64())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -1549,7 +1549,7 @@ func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
 #else
   mem.storeU8(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1580,7 +1580,7 @@ func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
 #else
   mem.storeU16(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1611,7 +1611,7 @@ func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
 #else
   mem.storeU32(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1642,7 +1642,7 @@ func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ 
 #else
   mem.storeU64(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = t4 + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -1802,7 +1802,7 @@ func ipintSimdI8x16NarrowI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lo = ipintBits64(Builtin.int_aarch64_neon_sqxtn_Vec8xInt8(av))
   let hi = ipintBits64(Builtin.int_aarch64_neon_sqxtn_Vec8xInt8(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1818,7 +1818,7 @@ func ipintSimdI8x16NarrowI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lo = ipintBits64(Builtin.int_aarch64_neon_sqxtun_Vec8xInt8(av))
   let hi = ipintBits64(Builtin.int_aarch64_neon_sqxtun_Vec8xInt8(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1881,7 +1881,7 @@ func ipintSimdI8x16Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let sv = ipintSplat8x16(amt)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.shl_Vec16xInt8(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1896,7 +1896,7 @@ func ipintSimdI8x16ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat8x16(amt)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.ashr_Vec16xInt8(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1911,7 +1911,7 @@ func ipintSimdI8x16ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat8x16(amt)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.lshr_Vec16xInt8(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1925,7 +1925,7 @@ func ipintSimdI8x16Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.add_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1939,7 +1939,7 @@ func ipintSimdI8x16AddSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_sadd_sat_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1953,7 +1953,7 @@ func ipintSimdI8x16AddSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_uadd_sat_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1967,7 +1967,7 @@ func ipintSimdI8x16Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.sub_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1981,7 +1981,7 @@ func ipintSimdI8x16SubSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_ssub_sat_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -1995,7 +1995,7 @@ func ipintSimdI8x16SubSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_usub_sat_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2033,7 +2033,7 @@ func ipintSimdI8x16MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_smin_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2047,7 +2047,7 @@ func ipintSimdI8x16MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_umin_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2061,7 +2061,7 @@ func ipintSimdI8x16MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_smax_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2075,7 +2075,7 @@ func ipintSimdI8x16MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_umax_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2101,7 +2101,7 @@ func ipintSimdI8x16AvgrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_aarch64_neon_urhadd_Vec16xInt8(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2189,7 +2189,7 @@ func ipintSimdI16x8Q15mulrSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_aarch64_neon_sqrdmulh_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2235,7 +2235,7 @@ func ipintSimdI16x8NarrowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lo = ipintBits64(Builtin.int_aarch64_neon_sqxtn_Vec4xInt16(av))
   let hi = ipintBits64(Builtin.int_aarch64_neon_sqxtn_Vec4xInt16(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2251,7 +2251,7 @@ func ipintSimdI16x8NarrowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let lo = ipintBits64(Builtin.int_aarch64_neon_sqxtun_Vec4xInt16(av))
   let hi = ipintBits64(Builtin.int_aarch64_neon_sqxtun_Vec4xInt16(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2314,7 +2314,7 @@ func ipintSimdI16x8Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let sv = ipintSplat16x8(amt)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.shl_Vec8xInt16(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2329,7 +2329,7 @@ func ipintSimdI16x8ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat16x8(amt)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.ashr_Vec8xInt16(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2344,7 +2344,7 @@ func ipintSimdI16x8ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat16x8(amt)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.lshr_Vec8xInt16(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2358,7 +2358,7 @@ func ipintSimdI16x8Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.add_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2372,7 +2372,7 @@ func ipintSimdI16x8AddSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_sadd_sat_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2386,7 +2386,7 @@ func ipintSimdI16x8AddSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_uadd_sat_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2400,7 +2400,7 @@ func ipintSimdI16x8Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.sub_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2414,7 +2414,7 @@ func ipintSimdI16x8SubSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_ssub_sat_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2428,7 +2428,7 @@ func ipintSimdI16x8SubSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_usub_sat_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2454,7 +2454,7 @@ func ipintSimdI16x8Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.mul_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2468,7 +2468,7 @@ func ipintSimdI16x8MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_smin_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2482,7 +2482,7 @@ func ipintSimdI16x8MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_umin_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2496,7 +2496,7 @@ func ipintSimdI16x8MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_smax_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2510,7 +2510,7 @@ func ipintSimdI16x8MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_umax_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2524,7 +2524,7 @@ func ipintSimdI16x8AvgrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_aarch64_neon_urhadd_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2539,7 +2539,7 @@ func ipintSimdI16x8ExtmulLowI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half8x8(1, 0)
   let r = Builtin.mul_Vec8xInt16(Builtin.sext_Vec8xInt8_Vec8xInt16(ha), Builtin.sext_Vec8xInt8_Vec8xInt16(hb))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2554,7 +2554,7 @@ func ipintSimdI16x8ExtmulHighI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half8x8(1, 1)
   let r = Builtin.mul_Vec8xInt16(Builtin.sext_Vec8xInt8_Vec8xInt16(ha), Builtin.sext_Vec8xInt8_Vec8xInt16(hb))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2569,7 +2569,7 @@ func ipintSimdI16x8ExtmulLowI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half8x8(1, 0)
   let r = Builtin.mul_Vec8xInt16(Builtin.zext_Vec8xInt8_Vec8xInt16(ha), Builtin.zext_Vec8xInt8_Vec8xInt16(hb))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2584,7 +2584,7 @@ func ipintSimdI16x8ExtmulHighI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half8x8(1, 1)
   let r = Builtin.mul_Vec8xInt16(Builtin.zext_Vec8xInt8_Vec8xInt16(ha), Builtin.zext_Vec8xInt8_Vec8xInt16(hb))
   st.setVec16x8(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2703,7 +2703,7 @@ func ipintSimdI32x4Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let sv = ipintSplat32x4(amt)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.shl_Vec4xInt32(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2718,7 +2718,7 @@ func ipintSimdI32x4ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat32x4(amt)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.ashr_Vec4xInt32(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2733,7 +2733,7 @@ func ipintSimdI32x4ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat32x4(amt)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.lshr_Vec4xInt32(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2747,7 +2747,7 @@ func ipintSimdI32x4Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.add_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2761,7 +2761,7 @@ func ipintSimdI32x4Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.sub_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2775,7 +2775,7 @@ func ipintSimdI32x4Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.mul_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2789,7 +2789,7 @@ func ipintSimdI32x4MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.int_smin_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2803,7 +2803,7 @@ func ipintSimdI32x4MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.int_umin_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2817,7 +2817,7 @@ func ipintSimdI32x4MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.int_smax_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2831,7 +2831,7 @@ func ipintSimdI32x4MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let bv = st.vec32x4(0)
   let av = st.vec32x4(1)
   st.setVec32x4(1, Builtin.int_umax_Vec4xInt32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2845,7 +2845,7 @@ func ipintSimdI32x4DotI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: 
   let lo = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 0), st.half16x4(0, 0))
   let hi = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 1), st.half16x4(0, 1))
   st.setVec32x4(1, Builtin.int_aarch64_neon_addp_Vec4xInt32(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2860,7 +2860,7 @@ func ipintSimdI32x4ExtmulLowI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half16x4(1, 0)
   let r = Builtin.mul_Vec4xInt32(Builtin.sext_Vec4xInt16_Vec4xInt32(ha), Builtin.sext_Vec4xInt16_Vec4xInt32(hb))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2875,7 +2875,7 @@ func ipintSimdI32x4ExtmulHighI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half16x4(1, 1)
   let r = Builtin.mul_Vec4xInt32(Builtin.sext_Vec4xInt16_Vec4xInt32(ha), Builtin.sext_Vec4xInt16_Vec4xInt32(hb))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2890,7 +2890,7 @@ func ipintSimdI32x4ExtmulLowI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half16x4(1, 0)
   let r = Builtin.mul_Vec4xInt32(Builtin.zext_Vec4xInt16_Vec4xInt32(ha), Builtin.zext_Vec4xInt16_Vec4xInt32(hb))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -2905,7 +2905,7 @@ func ipintSimdI32x4ExtmulHighI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half16x4(1, 1)
   let r = Builtin.mul_Vec4xInt32(Builtin.zext_Vec4xInt16_Vec4xInt32(ha), Builtin.zext_Vec4xInt16_Vec4xInt32(hb))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3018,7 +3018,7 @@ func ipintSimdI64x2Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let sv = ipintSplat64x2(amt)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.shl_Vec2xInt64(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3033,7 +3033,7 @@ func ipintSimdI64x2ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat64x2(amt)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.ashr_Vec2xInt64(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3048,7 +3048,7 @@ func ipintSimdI64x2ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let sv = ipintSplat64x2(amt)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.lshr_Vec2xInt64(av, sv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3062,7 +3062,7 @@ func ipintSimdI64x2Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec64x2(0)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.add_Vec2xInt64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3076,7 +3076,7 @@ func ipintSimdI64x2Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec64x2(0)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.sub_Vec2xInt64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3090,7 +3090,7 @@ func ipintSimdI64x2Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vec64x2(0)
   let av = st.vec64x2(1)
   st.setVec64x2(1, Builtin.mul_Vec2xInt64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3105,7 +3105,7 @@ func ipintSimdI64x2Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_eq_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3120,7 +3120,7 @@ func ipintSimdI64x2Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBo
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_ne_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3135,7 +3135,7 @@ func ipintSimdI64x2LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_slt_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3150,7 +3150,7 @@ func ipintSimdI64x2GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_sgt_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3165,7 +3165,7 @@ func ipintSimdI64x2LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_sle_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3180,7 +3180,7 @@ func ipintSimdI64x2GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let av = st.vec64x2(1)
   let r = Builtin.sext_Vec2xInt1_Vec2xInt64(Builtin.cmp_sge_Vec2xInt64(av, bv))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3195,7 +3195,7 @@ func ipintSimdI64x2ExtmulLowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half32x2(1, 0)
   let r = Builtin.mul_Vec2xInt64(Builtin.sext_Vec2xInt32_Vec2xInt64(ha), Builtin.sext_Vec2xInt32_Vec2xInt64(hb))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3210,7 +3210,7 @@ func ipintSimdI64x2ExtmulHighI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half32x2(1, 1)
   let r = Builtin.mul_Vec2xInt64(Builtin.sext_Vec2xInt32_Vec2xInt64(ha), Builtin.sext_Vec2xInt32_Vec2xInt64(hb))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3225,7 +3225,7 @@ func ipintSimdI64x2ExtmulLowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let ha = st.half32x2(1, 0)
   let r = Builtin.mul_Vec2xInt64(Builtin.zext_Vec2xInt32_Vec2xInt64(ha), Builtin.zext_Vec2xInt32_Vec2xInt64(hb))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3240,7 +3240,7 @@ func ipintSimdI64x2ExtmulHighI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let ha = st.half32x2(1, 1)
   let r = Builtin.mul_Vec2xInt64(Builtin.zext_Vec2xInt32_Vec2xInt64(ha), Builtin.zext_Vec2xInt32_Vec2xInt64(hb))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3290,7 +3290,7 @@ func ipintSimdF32x4Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.fadd_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3304,7 +3304,7 @@ func ipintSimdF32x4Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.fsub_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3318,7 +3318,7 @@ func ipintSimdF32x4Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.fmul_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3332,7 +3332,7 @@ func ipintSimdF32x4Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.fdiv_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3346,7 +3346,7 @@ func ipintSimdF32x4Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.int_minimum_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3360,7 +3360,7 @@ func ipintSimdF32x4Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.int_maximum_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3379,7 +3379,7 @@ func ipintSimdF32x4Pmin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let au = st.vec32x4(1)
   let r = Builtin.or_Vec4xInt32(Builtin.and_Vec4xInt32(bu, mask), Builtin.and_Vec4xInt32(au, Builtin.xor_Vec4xInt32(mask, ones)))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3398,7 +3398,7 @@ func ipintSimdF32x4Pmax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let au = st.vec32x4(1)
   let r = Builtin.or_Vec4xInt32(Builtin.and_Vec4xInt32(bu, mask), Builtin.and_Vec4xInt32(au, Builtin.xor_Vec4xInt32(mask, ones)))
   st.setVec32x4(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3448,7 +3448,7 @@ func ipintSimdF64x2Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.fadd_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3462,7 +3462,7 @@ func ipintSimdF64x2Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.fsub_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3476,7 +3476,7 @@ func ipintSimdF64x2Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.fmul_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3490,7 +3490,7 @@ func ipintSimdF64x2Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.fdiv_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3504,7 +3504,7 @@ func ipintSimdF64x2Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.int_minimum_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3518,7 +3518,7 @@ func ipintSimdF64x2Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.int_maximum_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3537,7 +3537,7 @@ func ipintSimdF64x2Pmin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let au = st.vec64x2(1)
   let r = Builtin.or_Vec2xInt64(Builtin.and_Vec2xInt64(bu, mask), Builtin.and_Vec2xInt64(au, Builtin.xor_Vec2xInt64(mask, ones)))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3556,7 +3556,7 @@ func ipintSimdF64x2Pmax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
   let au = st.vec64x2(1)
   let r = Builtin.or_Vec2xInt64(Builtin.and_Vec2xInt64(bu, mask), Builtin.and_Vec2xInt64(au, Builtin.xor_Vec2xInt64(mask, ones)))
   st.setVec64x2(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3672,7 +3672,7 @@ func ipintSimdI8x16RelaxedSwizzle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _
   let idx = st.vec8x16(0)
   let av = st.vec8x16(1)
   st.setVec8x16(1, Builtin.int_aarch64_neon_tbl1_Vec16xInt8(av, idx))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3739,7 +3739,7 @@ func ipintSimdF32x4RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let vb = st.vecF32x4(1)
   let va = st.vecF32x4(2)
   st.setVecF32x4(2, Builtin.int_fma_Vec4xFPIEEE32(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3754,7 +3754,7 @@ func ipintSimdF32x4RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let vb = st.vecF32x4(1)
   let va = Builtin.fneg_Vec4xFPIEEE32(st.vecF32x4(2))
   st.setVecF32x4(2, Builtin.int_fma_Vec4xFPIEEE32(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3769,7 +3769,7 @@ func ipintSimdF64x2RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
   let vb = st.vecF64x2(1)
   let va = st.vecF64x2(2)
   st.setVecF64x2(2, Builtin.int_fma_Vec2xFPIEEE64(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3784,7 +3784,7 @@ func ipintSimdF64x2RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ b
   let vb = st.vecF64x2(1)
   let va = Builtin.fneg_Vec2xFPIEEE64(st.vecF64x2(2))
   st.setVecF64x2(2, Builtin.int_fma_Vec2xFPIEEE64(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3799,7 +3799,7 @@ func ipintSimdI8x16RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3814,7 +3814,7 @@ func ipintSimdI16x8RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3829,7 +3829,7 @@ func ipintSimdI32x4RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3844,7 +3844,7 @@ func ipintSimdI64x2RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3858,7 +3858,7 @@ func ipintSimdF32x4RelaxedMin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.int_minimum_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3872,7 +3872,7 @@ func ipintSimdF32x4RelaxedMax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
   let bv = st.vecF32x4(0)
   let av = st.vecF32x4(1)
   st.setVecF32x4(1, Builtin.int_maximum_Vec4xFPIEEE32(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3886,7 +3886,7 @@ func ipintSimdF64x2RelaxedMin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.int_minimum_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3900,7 +3900,7 @@ func ipintSimdF64x2RelaxedMax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc:
   let bv = st.vecF64x2(0)
   let av = st.vecF64x2(1)
   st.setVecF64x2(1, Builtin.int_maximum_Vec2xFPIEEE64(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3914,7 +3914,7 @@ func ipintSimdI16x8RelaxedQ15mulrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_aarch64_neon_sqrdmulh_Vec8xInt16(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3928,7 +3928,7 @@ func ipintSimdI16x8RelaxedDotI8x16I7x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemory
   let lo = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 0), st.half8x8(0, 0))
   let hi = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 1), st.half8x8(0, 1))
   st.setVec16x8(1, Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -3945,7 +3945,7 @@ func ipintSimdI32x4RelaxedDotI8x16I7x16AddS(_ a: UInt, _ b: UInt, _ mb: IPIntMem
   let p16 = Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi)
   let p32 = Builtin.int_aarch64_neon_saddlp_Vec4xInt32_Vec8xInt16(p16)
   st.setVec32x4(2, Builtin.add_Vec4xInt32(p32, vc))
-  unsafe st.drop(2)
+  st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
@@ -4242,7 +4242,7 @@ func ipintSimdV128StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
 #else
   mem.storeV128(st.v128(0))
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -4263,7 +4263,7 @@ func ipintSimdV128Load8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
   let lane = Int(m.next.u8(0) & 15)
   st.setV128(1, st.v128(0))
   st.setLaneU8(1, lane, mem.u8())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
 #if IPINT_NEG
   let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
@@ -4290,7 +4290,7 @@ func ipintSimdV128Load16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let lane = Int(m.next.u8(0) & 7)
   st.setV128(1, st.v128(0))
   st.setLaneU16(1, lane, mem.u16())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
 #if IPINT_NEG
   let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
@@ -4317,7 +4317,7 @@ func ipintSimdV128Load32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let lane = Int(m.next.u8(0) & 3)
   st.setV128(1, st.v128(0))
   st.setLaneU32(1, lane, mem.u32())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
 #if IPINT_NEG
   let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
@@ -4344,7 +4344,7 @@ func ipintSimdV128Load64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
   let lane = Int(m.next.u8(0) & 1)
   st.setV128(1, st.v128(0))
   st.setLaneU64(1, lane, mem.u64())
-  unsafe st.drop(1)
+  st.drop(1)
   ipintSimdNegateTop()
 #if IPINT_NEG
   let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
@@ -4377,7 +4377,7 @@ func ipintSimdV128Store8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase,
 #else
   mem.storeU8(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -4404,7 +4404,7 @@ func ipintSimdV128Store16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
 #else
   mem.storeU16(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -4431,7 +4431,7 @@ func ipintSimdV128Store32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
 #else
   mem.storeU32(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -4458,7 +4458,7 @@ func ipintSimdV128Store64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase
 #else
   mem.storeU64(val)
 #endif
-  unsafe st.drop(2)
+  st.drop(2)
   let next = m.next + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

@@ -47,7 +47,7 @@ def render_fp_conv_ext(name, camel_name, t4fn):
   let lo = ipintBits64(Builtin.int_aarch64_neon_{fn}_{out_v}(av))
   let hi = ipintBits64(Builtin.int_aarch64_neon_{fn}_{out_v}(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
 
     # 2. extend_low / extend_high & extmul_low / extmul_high
@@ -68,7 +68,7 @@ def render_fp_conv_ext(name, camel_name, t4fn):
   let ha = st.{half_fn}(1, {idx})
   let r = Builtin.mul_{full_v}(Builtin.{ext}_{half_v}_{full_v}(ha), Builtin.{ext}_{half_v}_{full_v}(hb))
   st.{set_full}(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
 
     # 3. extadd_pairwise & dot products
@@ -89,14 +89,14 @@ def render_fp_conv_ext(name, camel_name, t4fn):
         return head + '''  let lo = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 0), st.half16x4(0, 0))
   let hi = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 1), st.half16x4(0, 1))
   st.setVec32x4(1, Builtin.int_aarch64_neon_addp_Vec4xInt32(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
 
     if short == 'i16x8_relaxed_dot_i8x16_i7x16_s':
         return head + '''  let lo = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 0), st.half8x8(0, 0))
   let hi = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 1), st.half8x8(0, 1))
   st.setVec16x8(1, Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi))
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
 
     if short == 'i32x4_relaxed_dot_i8x16_i7x16_add_s':
@@ -106,7 +106,7 @@ def render_fp_conv_ext(name, camel_name, t4fn):
   let p16 = Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi)
   let p32 = Builtin.int_aarch64_neon_saddlp_Vec4xInt32_Vec8xInt16(p16)
   st.setVec32x4(2, Builtin.add_Vec4xInt32(p32, vc))
-  unsafe st.drop(2)
+  st.drop(2)
 ''' + tail
 
     # 4. Float unary / binary / min / max / pmin / pmax / madd / nmadd
@@ -128,7 +128,7 @@ def render_fp_conv_ext(name, camel_name, t4fn):
                 return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
   st.{set_f}(1, Builtin.f{bop}_{fvn}(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
         for mop, intr in [('min', 'minimum'), ('relaxed_min', 'minimum'),
                           ('max', 'maximum'), ('relaxed_max', 'maximum')]:
@@ -136,7 +136,7 @@ def render_fp_conv_ext(name, camel_name, t4fn):
                 return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
   st.{set_f}(1, Builtin.int_{intr}_{fvn}(av, bv))
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
         if short in (f'{vt}_pmin', f'{vt}_pmax'):
             cmp_args = '(av, bv)' if short.endswith('pmin') else '(bv, av)'
@@ -148,21 +148,21 @@ def render_fp_conv_ext(name, camel_name, t4fn):
   let au = st.{get_i}(1)
   let r = Builtin.or_{ivn}(Builtin.and_{ivn}(bu, mask), Builtin.and_{ivn}(au, Builtin.xor_{ivn}(mask, ones)))
   st.{set_i}(1, r)
-  unsafe st.drop(1)
+  st.drop(1)
 ''' + tail
         if short == f'{vt}_relaxed_madd':
             return head + f'''  let vc = st.{get_f}(0)
   let vb = st.{get_f}(1)
   let va = st.{get_f}(2)
   st.{set_f}(2, Builtin.int_fma_{fvn}(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
 ''' + tail
         if short == f'{vt}_relaxed_nmadd':
             return head + f'''  let vc = st.{get_f}(0)
   let vb = st.{get_f}(1)
   let va = Builtin.fneg_{fvn}(st.{get_f}(2))
   st.{set_f}(2, Builtin.int_fma_{fvn}(va, vb, vc))
-  unsafe st.drop(2)
+  st.drop(2)
 ''' + tail
 
     # 5. Float <-> Int / f32 <-> f64 conversions

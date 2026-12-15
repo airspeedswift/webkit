@@ -166,7 +166,7 @@ func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 #endif
   let st = IPIntStack()
   let exn = st.u64(0)
-  unsafe st.drop(1)
+  st.drop(1)
   if _slowPath(UInt32(truncatingIfNeeded: exn) == UInt32(LLINT_JSVALUE_NULL)) {
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_EXNREF)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)

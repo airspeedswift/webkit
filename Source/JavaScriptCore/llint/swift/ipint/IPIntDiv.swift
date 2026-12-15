@@ -37,7 +37,7 @@ func ipintI32DivS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(UInt32(bitPattern: lhs.dividedReportingOverflow(by: rhs).partialValue))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -56,7 +56,7 @@ func ipintI32RemS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(UInt32(bitPattern: lhs.remainderReportingOverflow(dividingBy: rhs).partialValue))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -75,7 +75,7 @@ func ipintI32DivU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(lhs / rhs)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -94,7 +94,7 @@ func ipintI32RemU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(lhs % rhs)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -113,7 +113,7 @@ func ipintI64DivS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(UInt64(bitPattern: lhs.dividedReportingOverflow(by: rhs).partialValue))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -132,7 +132,7 @@ func ipintI64RemS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(UInt64(bitPattern: lhs.remainderReportingOverflow(dividingBy: rhs).partialValue))
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -151,7 +151,7 @@ func ipintI64DivU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(lhs / rhs)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -170,7 +170,7 @@ func ipintI64RemU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
   let x: UInt64 = UInt64(lhs % rhs)
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

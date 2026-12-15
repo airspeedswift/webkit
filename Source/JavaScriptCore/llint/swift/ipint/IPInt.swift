@@ -98,7 +98,7 @@ func ipintI32Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsC
 #else
   let x = UInt64(lhs &+ rhs)
 #endif
-  unsafe st.dropSetInt(x)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -115,7 +115,7 @@ func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
   }
   let st = IPIntStack()
   let v = st.v128(0)
-  unsafe st.drop(1)
+  st.drop(1)
   IPIntFrame.setLocal(UInt(i), v)
   let next = pc + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -128,7 +128,7 @@ func ipintLocalSetSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
                        _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.v128(0)
-  unsafe st.drop(1)
+  st.drop(1)
   let (index, next) = (pc + 1).lebU32()
   IPIntFrame.setLocal(UInt(index), v)
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)

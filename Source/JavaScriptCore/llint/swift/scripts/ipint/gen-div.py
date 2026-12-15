@@ -65,7 +65,7 @@ func ipint%(c)s(%(a)s) {
   let x: UInt64 = %(push)s
 #endif
   st.setV128(1, SIMD2<UInt64>(x, x))
-  unsafe st.drop(1)
+  st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
