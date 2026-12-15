@@ -57,19 +57,20 @@ func trampolineCalleeFrame() -> UInt { LLIntRegs.sp() &- 16 }
 @inline(never)
 func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  guard let t = unsafe LLIntFrameOps.virtualLookup(callee,
+  switch unsafe LLIntFrameOps.virtualLookup(callee,
       codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
-      codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
+      codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) {
+  case nil:
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 0, cli)
-  }
-  if t.isInternal {
+  case .internalFunction:
     trampolineNegativeControl(3)
     become llintInternalFunctionCallTrampoline(a25, a26, a27, a28)
+  case .jsFunction(let code, let codeBlock):
+    trampolineNegativeControl(1)
+    unsafe LLIntFrameOps.storeCodeBlockAtSP(codeBlock)
+    let jump = code.trampolineTarget
+    become jump(a25, a26, a27, a28, codeBlock, code.raw)
   }
-  trampolineNegativeControl(1)
-  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = t.code.trampolineTarget
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_construct_trampoline")
@@ -78,19 +79,20 @@ func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a2
 @inline(never)
 func llintVirtualConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  guard let t = unsafe LLIntFrameOps.virtualLookup(callee,
+  switch unsafe LLIntFrameOps.virtualLookup(callee,
       codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CONSTRUCT_ARITY,
-      codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CONSTRUCT) else {
+      codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CONSTRUCT) {
+  case nil:
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 0, cli)
-  }
-  if t.isInternal {
+  case .internalFunction:
     trampolineNegativeControl(3)
     become llintInternalFunctionConstructTrampoline(a25, a26, a27, a28)
+  case .jsFunction(let code, let codeBlock):
+    trampolineNegativeControl(2)
+    unsafe LLIntFrameOps.storeCodeBlockAtSP(codeBlock)
+    let jump = code.trampolineTarget
+    become jump(a25, a26, a27, a28, codeBlock, code.raw)
   }
-  trampolineNegativeControl(2)
-  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = t.code.trampolineTarget
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_tail_call_trampoline")

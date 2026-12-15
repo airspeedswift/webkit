@@ -99,8 +99,8 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
   let holder = meta.getByIdMode == 6 ? unsafe JSCellView(base, notCellMask) : meta.protoGetterHolder
   let getterSetter = holder.property(meta.getByIdCachedOffset)
   let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
-                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
+  guard case .jsFunction(let code, let codeBlock) = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
     become llintGetByIdSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.storeCallSiteIndex(pc)
@@ -109,8 +109,8 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 #else
   let thisValue = base
 #endif
-  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: codeBlock, thisValue: thisValue))
+  LLIntRegs.callReturningTo(code, llintRetentry_GetById, md, pb, numberTag, notCellMask, codeBlock, code.raw, 0)
 }
 #endif
 
@@ -229,8 +229,8 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
     become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
-                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
+  guard case .jsFunction(let code, let codeBlock) = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
     become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.storeCallSiteIndex(pc)
@@ -239,8 +239,8 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 #else
   let thisValue = base
 #endif
-  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: codeBlock, thisValue: thisValue))
+  LLIntRegs.callReturningTo(code, llintRetentry_GetById, md, pb, numberTag, notCellMask, codeBlock, code.raw, 0)
 }
 #endif
 
@@ -457,8 +457,8 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
   }
   let setter = unsafe JSCellView(getterSetter, notCellMask).getterSetterSetter
   guard setter != 0, setter & notCellMask == 0,
-        let t = unsafe LLIntFrameOps.virtualLookup(setter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
-                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
+        case .jsFunction(let code, let codeBlock) = unsafe LLIntFrameOps.virtualLookup(setter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
     become llintPutByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.storeCallSiteIndex(pc)
@@ -467,9 +467,9 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 #else
   let value = f.value(sbyte(w, 2))
 #endif
-  unsafe LLIntRegs.setSP(CallFrame.pushSetterFrame(belowSP: LLIntRegs.sp(), callee: setter, codeBlock: t.codeBlock, thisValue: base,
+  unsafe LLIntRegs.setSP(CallFrame.pushSetterFrame(belowSP: LLIntRegs.sp(), callee: setter, codeBlock: codeBlock, thisValue: base,
                                             argument: value))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_PutById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
+  LLIntRegs.callReturningTo(code, llintRetentry_PutById, md, pb, numberTag, notCellMask, codeBlock, code.raw, 0)
 }
 #endif
 
@@ -754,8 +754,8 @@ func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, 
     become llintGetByValSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
-                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
+  guard case .jsFunction(let code, let codeBlock) = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+                                            codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
     become llintGetByValSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.storeCallSiteIndex(pc)
@@ -764,8 +764,8 @@ func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, 
 #else
   let thisValue = base
 #endif
-  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: codeBlock, thisValue: thisValue))
+  LLIntRegs.callReturningTo(code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, codeBlock, code.raw, 0)
 }
 #endif
 

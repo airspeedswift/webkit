@@ -294,9 +294,9 @@ enum ShadowChickenPacketFields {
 }
 
 enum MetadataPlainFields {
-  @inline(always) static var enumeratorNextSeenModes: PlainField<MetadataEntry, UInt8> { PlainField(LLINT_ENUMERATOR_NEXT_SEEN_MODES) }
-  @inline(always) static var enumeratorSeenModes: PlainField<MetadataEntry, UInt8> { PlainField(LLINT_ENUMERATOR_SEEN_MODES_OFFSET) }
-  @inline(always) static var iteratorNextSeenModes: PlainField<MetadataEntry, UInt16> { PlainField(LLINT_ITERATOR_NEXT_SEEN_MODES) }
-  @inline(always) static var asyncIteratorNextSeenModes: PlainField<MetadataEntry, UInt16> { PlainField(LLINT_ASYNC_ITERATOR_NEXT_SEEN_MODES) }
-  @inline(always) static var profileByteFlag: PlainField<MetadataEntry, UInt8> { PlainField(0) }
+  @inline(always) static var enumeratorNextSeenModes: PlainField<EnumeratorNextMetadataView, UInt8> { PlainField(LLINT_ENUMERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var enumeratorSeenModes: PlainField<EnumeratorMetadataView, UInt8> { PlainField(LLINT_ENUMERATOR_SEEN_MODES_OFFSET) }
+  @inline(always) static var iteratorNextSeenModes: PlainField<IteratorNextMetadataView, UInt16> { PlainField(LLINT_ITERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var asyncIteratorNextSeenModes: PlainField<AsyncIteratorNextMetadataView, UInt16> { PlainField(LLINT_ASYNC_ITERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var profileByteFlag: PlainField<ProfileByteMetadataView, UInt8> { PlainField(0) }
 }

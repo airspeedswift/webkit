@@ -101,10 +101,6 @@ import Builtin
   unsafe llintRawPtr(address).load(fromByteOffset: offset, as: T.self)
 }
 
-@inline(always) private func llintLoadUnaligned<T>(_ address: UInt, offset: Int = 0, as: T.Type = T.self) -> T {
-  unsafe llintRawPtr(address).loadUnaligned(fromByteOffset: offset, as: T.self)
-}
-
 @inline(always) private func llintStore<T>(_ address: UInt, offset: Int = 0, _ value: T) {
   unsafe llintMutPtr(address).storeBytes(of: value, toByteOffset: offset, as: T.self)
 }
@@ -1273,6 +1269,72 @@ struct MetadataTable {
   @safe @inline(always) func profileValue(_ index: UInt32, _ v: UInt64) {
     unsafe raw.storeBytes(of: v, toByteOffset: -LLINT_VALUE_PROFILE_SIZE &* (Int(index) &+ 1), as: UInt64.self)
   }
+
+  // Opcode-specific typed metadata views: each producer fixes the opcode ID, entry size, and alignment so
+  // PlainField stores/orBits on the returned view cannot confuse metadata layouts or write out of bounds.
+  enum EnumeratorMetadataKind {
+    case inByVal, hasOwnProperty, putByVal, getByVal
+  }
+  enum ProfileByteMetadataKind {
+    case jneqPtr, iteratorClose
+  }
+
+  @safe @inline(always) func enumeratorNextMetadata(_ id: UInt32) -> EnumeratorNextMetadataView {
+    EnumeratorNextMetadataView(entry(Int(LLINT_OP_ENUMERATOR_NEXT), id, size: LLINT_ENUMERATOR_NEXT_METADATA_SIZE, align: 4).raw)
+  }
+  @safe @inline(always) func enumeratorMetadata(_ kind: EnumeratorMetadataKind, _ id: UInt32) -> EnumeratorMetadataView {
+    let opcodeID: Int
+    switch kind {
+    case .inByVal: opcodeID = 44
+    case .hasOwnProperty: opcodeID = 45
+    case .putByVal: opcodeID = 46
+    case .getByVal: opcodeID = 48
+    }
+    return EnumeratorMetadataView(entry(opcodeID, id, size: LLINT_ENUMERATOR_METADATA_SIZE, align: 4).raw)
+  }
+  @safe @inline(always) func iteratorNextMetadata(_ id: UInt32) -> IteratorNextMetadataView {
+    IteratorNextMetadataView(entry(3, id, size: LLINT_ITERATOR_NEXT_METADATA_SIZE, align: 8).raw)
+  }
+  @safe @inline(always) func asyncIteratorNextMetadata(_ id: UInt32) -> AsyncIteratorNextMetadataView {
+    AsyncIteratorNextMetadataView(entry(29, id, size: LLINT_ASYNC_ITERATOR_NEXT_METADATA_SIZE, align: 8).raw)
+  }
+  @safe @inline(always) func profileByteMetadata(_ kind: ProfileByteMetadataKind, _ id: UInt32) -> ProfileByteMetadataView {
+    let opcodeID = kind == .jneqPtr ? 50 : 51
+    return ProfileByteMetadataView(entry(opcodeID, id, size: 1, align: 1).raw)
+  }
+}
+
+@safe
+struct EnumeratorNextMetadataView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) var entry: MetadataEntry { MetadataEntry(raw) }
+}
+
+@safe
+struct EnumeratorMetadataView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+@safe
+struct IteratorNextMetadataView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) var entry: MetadataEntry { MetadataEntry(raw) }
+}
+
+@safe
+struct AsyncIteratorNextMetadataView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) var entry: MetadataEntry { MetadataEntry(raw) }
+}
+
+@safe
+struct ProfileByteMetadataView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 @safe
@@ -2468,14 +2530,18 @@ enum LLIntFrameOps {
     return llintLoad(e &- LLINT_JSFUNCTION_RARE_DATA_TAG, offset: LLINT_FUNCTION_RARE_DATA_EXECUTABLE)
   }
 
+  enum VirtualLookupResult {
+    case jsFunction(code: CodeAddress, codeBlock: UInt)
+    case internalFunction
+  }
+
   // @unsafe: the tag check tells a cell from an immediate, not a live JSFunction from any integer (as in
   // JSCellView(cell:)), and the code and CodeBlock are read at the caller's offsets.
-  @unsafe @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> (code: CodeAddress, codeBlock: UInt, isInternal: Bool)? {
+  @unsafe @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> VirtualLookupResult? {
     if callee & LLINT_JSVALUE_NOT_CELL_MASK != 0 { return nil }
     let type = JSCellView(callee).jsType
     if type != LLINT_JSTYPE_JS_FUNCTION {
-      if type == LLINT_JSTYPE_INTERNAL_FUNCTION { return (CodeAddress(0), 0, true) }
-      return nil
+      return type == LLINT_JSTYPE_INTERNAL_FUNCTION ? .internalFunction : nil
     }
     let execAddr = unsafe executableAddress(ofFunction: callee)
     let code: UInt = llintLoad(execAddr, offset: codeOffset)
@@ -2483,7 +2549,7 @@ enum LLIntFrameOps {
     let codeBlock: UInt = JSCellView(address: execAddr).jsType == LLINT_JSTYPE_FUNCTION_EXECUTABLE
       ? llintLoad(execAddr, offset: codeBlockOffset)
       : 0
-    return (CodeAddress(code), codeBlock, false)
+    return .jsFunction(code: CodeAddress(code), codeBlock: codeBlock)
   }
 
   @unsafe @inline(always) static func polymorphicLookup(cli: UInt, key: UInt) -> (code: CodeAddress, codeBlock: UInt)? {
@@ -2510,24 +2576,37 @@ enum LLIntFrameOps {
     return CodeAddress(r.first)
   }
 
+  enum EntryOSRKind {
+    case call, construct, callArityCheck, constructArityCheck, program
+  }
+
   @safe @inline(always) static func callEntryOSR(
-    _ f: VarargsSlowPath, cfrBits: UInt
+    _ kind: EntryOSRKind, cfrBits: UInt
   ) -> PrologueJITCodePtr? {
-    let r = f(llintCPointer(cfrBits), llintCPointer(0))
+    let cfrPtr = llintCPointer(cfrBits)
+    let zero = llintCPointer(0)
+    let r: SwiftLLIntPair
+    switch kind {
+    case .call: r = llint_entry_osr_function_for_call(cfrPtr, zero)
+    case .construct: r = llint_entry_osr_function_for_construct(cfrPtr, zero)
+    case .callArityCheck: r = llint_entry_osr_function_for_call_arityCheck(cfrPtr, zero)
+    case .constructArityCheck: r = llint_entry_osr_function_for_construct_arityCheck(cfrPtr, zero)
+    case .program: r = llint_entry_osr(cfrPtr, zero)
+    }
     guard r.first != 0 else { return nil }
     return PrologueJITCodePtr(r.first)
   }
 
   @safe @inline(always) static func callCheckpointSlowPath(
     which: UInt, cfr: CallFrame, result: UInt
-  ) -> (first: UInt, entry: AsmStateCodePtr) {
+  ) -> (first: UInt, entry: AsmStateCodePtr?) {
     let r: SwiftLLIntPair
     switch which {
     case 0: r = llint_slow_path_checkpoint_osr_exit(cfr.cPtr, 0)
     case 1: r = llint_slow_path_checkpoint_osr_exit_from_inlined_call(cfr.cPtr, UInt64(result))
     default: r = llint_slow_path_array_sort_comparator_return(cfr.cPtr, 0)
     }
-    return (r.first, AsmStateCodePtr(r.second))
+    return (r.first, r.second == 0 ? nil : AsmStateCodePtr(r.second))
   }
 
   // @unsafe: the word becomes the CodeBlock slot of the frame being built.

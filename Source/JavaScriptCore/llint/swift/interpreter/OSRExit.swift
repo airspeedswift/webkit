@@ -90,11 +90,12 @@ func llintCheckpointReturnSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numbe
   let r0 = r.first
   let newPB = r0 == 1 ? cb.jitDataOptional : pb
   if _slowPath(cb.vm.hasException) {
-    become llintThrowFromSlowPathTrampoline(md, newPB, numberTag, notCellMask, r0, r.entry.raw, 0, 0, x4)
+    become llintThrowFromSlowPathTrampoline(md, newPB, numberTag, notCellMask, r0, r.entry?.raw ?? 0, 0, 0, x4)
   }
+  guard let entry = r.entry else { LLIntRegs.trap() }
   let next = r0 &- (newPB?.address ?? 0)
-  let jump = r.entry.entry
-  become jump(md, newPB, numberTag, notCellMask, r0, r.entry.raw, 0, 0, next)
+  let jump = entry.entry
+  become jump(md, newPB, numberTag, notCellMask, r0, entry.raw, 0, 0, next)
 }
 
 @_silgen_name("swift_llint_entry_llint_get_host_call_return_value")

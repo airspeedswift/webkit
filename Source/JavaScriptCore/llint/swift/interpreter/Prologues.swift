@@ -112,7 +112,7 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_call, cfrBits: cfrBits) {
+  if let target = LLIntFrameOps.callEntryOSR(.call, cfrBits: cfrBits) {
     become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 0)
@@ -122,7 +122,7 @@ func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UI
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_construct, cfrBits: cfrBits) {
+  if let target = LLIntFrameOps.callEntryOSR(.construct, cfrBits: cfrBits) {
     become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 1)
@@ -289,7 +289,7 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_call_arityCheck, cfrBits: cfrBits) {
+  if let target = LLIntFrameOps.callEntryOSR(.callArityCheck, cfrBits: cfrBits) {
     become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, prologueArityFlag)
@@ -299,7 +299,7 @@ func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_construct_arityCheck, cfrBits: cfrBits) {
+  if let target = LLIntFrameOps.callEntryOSR(.constructArityCheck, cfrBits: cfrBits) {
     become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 1 | prologueArityFlag)
@@ -431,7 +431,7 @@ func llintEvalPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRProgram(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr, cfrBits: cfrBits) {
+  if let target = LLIntFrameOps.callEntryOSR(.program, cfrBits: cfrBits) {
     become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, prologueNoProfileFlag)
