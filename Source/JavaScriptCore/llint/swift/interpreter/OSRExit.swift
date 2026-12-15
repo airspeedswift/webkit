@@ -85,21 +85,16 @@ func llintCheckpointReturnSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numbe
 #if LLINT_PROBE_CHECKPOINT_RETURN
   if cfr.address != 0 { LLIntRegs.trap() }
 #endif
-  let r: SwiftLLIntPair
-  switch which {
-  case 0: r = llint_slow_path_checkpoint_osr_exit(cfr.cPtr, 0)
-  case 1: r = llint_slow_path_checkpoint_osr_exit_from_inlined_call(cfr.cPtr, UInt64(result))
-  default: r = llint_slow_path_array_sort_comparator_return(cfr.cPtr, 0)
-  }
+  let r = LLIntFrameOps.callCheckpointSlowPath(which: which, cfr: cfr, result: result)
   let cb = cfr.codeBlockView
   let r0 = r.first
   let newPB = r0 == 1 ? cb.jitDataOptional : pb
   if _slowPath(cb.vm.hasException) {
-    become llintThrowFromSlowPathTrampoline(md, newPB, numberTag, notCellMask, r0, r.second, 0, 0, x4)
+    become llintThrowFromSlowPathTrampoline(md, newPB, numberTag, notCellMask, r0, r.entry.raw, 0, 0, x4)
   }
   let next = r0 &- (newPB?.address ?? 0)
-  let jump = unsafe llintAsAsmStateEntry(r.second)
-  become jump(md, newPB, numberTag, notCellMask, r0, r.second, 0, 0, next)
+  let jump = r.entry.entry
+  become jump(md, newPB, numberTag, notCellMask, r0, r.entry.raw, 0, 0, next)
 }
 
 @_silgen_name("swift_llint_entry_llint_get_host_call_return_value")

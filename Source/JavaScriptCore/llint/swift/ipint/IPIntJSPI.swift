@@ -665,8 +665,8 @@ func ipintPinballUnwindThrow(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
 @inline(never)
 func ipintPinballUnwindCall(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                             _ x26: UInt, _ x27: UInt, _ x28: UInt, _ frame: UInt, _ instance: UInt) {
-  let handler = slow_path_wasm_unwind_exception(ipintCPointer(frame), ipintCPointer(instance))
-  let target = unsafe ipintPinballHandler(handler.raw)
+  let code = IPIntPinballCodePtr.callUnwindException(frame: frame, instance: instance)
+  let target = code.handler
   become target(x20, x21, x22, x23, x24, x25, x26, x27, x28)
 }
 

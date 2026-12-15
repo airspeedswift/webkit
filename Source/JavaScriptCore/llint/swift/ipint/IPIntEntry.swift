@@ -334,10 +334,9 @@ func ipintEntryOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
                        _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   let cfr = mb
   let instance = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-  let r = ipint_extern_prologue_osr(ipintCPointer(instance), ipintCPointer(cfr))
-  if r.first != 0 {
+  if let entry = IPIntWasmEntryCodePtr.callPrologueOSR(instance: instance, cfr: cfr) {
     let m = unsafe ipintEntryMemory(instance)
-    become ipintEntryOSREnter(a, b, m.base.raw, m.size.raw, c, r.first, 0, d, e,
+    become ipintEntryOSREnter(a, b, m.base.raw, m.size.raw, c, entry, 0, d, e,
                               r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
   }
   become ipintEntryCall(a, b, 0, 0, c, 0, 0, d, e, cfr)
@@ -349,7 +348,7 @@ func ipintEntryOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: IPIntWasmEntryCodePtr, _ pc: UInt,
                         _ d: UInt, _ e: UInt,
                         _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
                         _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
@@ -363,7 +362,7 @@ func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
   unsafe IPIntRegs.setSP(ef.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
-  let target = unsafe ipintWasmEntry(mc)
+  let target = mc.entry
   become target(a, b, mb, bc, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
 }
 

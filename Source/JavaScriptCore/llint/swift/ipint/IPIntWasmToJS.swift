@@ -315,8 +315,8 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintWasmToJSThrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                             _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
-  let handler = swift_ipint_wasm_to_js_unwind(ipintCPointer(instance), ipintCPointer(cfr))
+  let code = IPIntTargetCodePtr.callWasmToJSUnwind(instance: instance, cfr: cfr)
   let pcp = unsafe IPIntPC(address: pc)
-  let target = unsafe ipintTargetHandler(handler.raw)
+  let target = code.handler
   become target(a, b, mb, bc, c, mc, pcp, d, e)
 }

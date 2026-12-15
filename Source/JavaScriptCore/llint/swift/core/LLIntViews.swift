@@ -333,21 +333,6 @@ enum LLIntRegs {
   }
 }
 
-@unsafe @inline(always) func llintAsJITLoopEntry(_ target: UInt) -> JITLoopEntry {
-  unsafe unsafeBitCast(target, to: JITLoopEntry.self)
-}
-@unsafe @inline(always) func llintAsPrologueJITEntry(_ target: UInt) -> PrologueJITEntry {
-  unsafe unsafeBitCast(target, to: PrologueJITEntry.self)
-}
-@unsafe @inline(always) func llintAsTrampolineTarget(_ target: UInt) -> TrampolineTarget {
-  unsafe unsafeBitCast(target, to: TrampolineTarget.self)
-}
-@unsafe @inline(always) func llintAsTailCallTarget(_ target: UInt) -> TailCallTarget {
-  unsafe unsafeBitCast(target, to: TailCallTarget.self)
-}
-@unsafe @inline(always) func llintAsAsmStateEntry(_ target: UInt) -> AsmStateEntry {
-  unsafe unsafeBitCast(target, to: AsmStateEntry.self)
-}
 // A host function's C entry point (NativeExecutable / InternalFunction m_function, or the one vmEntryHostFunction is given).
 typealias LLIntHostFunction = @convention(c) (UInt, UInt) -> UInt64
 @unsafe @inline(always) func llintAsHostFunction(_ target: UInt) -> LLIntHostFunction {
@@ -412,12 +397,37 @@ struct DispatchTable {
 // MARK: - CodeBlockView (x23) & UnlinkedCodeBlockView (x24)
 
 // A validated code entry address (x5 at swift_llint_callsite_* entries, CallLinkInfo monomorphic destination,
-// or the default call thunk). Single-field UInt wrapper: lowers to the same i64 register.
+// default call thunk, executable JIT code, or C++ call-link slow path). Single-field UInt wrapper: lowers to
+// the same i64 register.
 @safe
 struct CodeAddress {
   fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
   @safe @inline(always) static var defaultCallThunk: CodeAddress { CodeAddress(swift_llint_default_call_thunk()) }
+  @safe @inline(always) var trampolineTarget: TrampolineTarget { unsafe unsafeBitCast(raw, to: TrampolineTarget.self) }
+  @safe @inline(always) var tailCallTarget: TailCallTarget { unsafe unsafeBitCast(raw, to: TailCallTarget.self) }
+}
+
+// Sealed code-pointer wrappers for distinct JIT/asm entry conventions, produced only by C++ slow-path wrappers.
+@safe
+struct JITLoopCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var entry: JITLoopEntry { unsafe unsafeBitCast(raw, to: JITLoopEntry.self) }
+}
+
+@safe
+struct PrologueJITCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var entry: PrologueJITEntry { unsafe unsafeBitCast(raw, to: PrologueJITEntry.self) }
+}
+
+@safe
+struct AsmStateCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var entry: AsmStateEntry { unsafe unsafeBitCast(raw, to: AsmStateEntry.self) }
 }
 
 // A stack-pointer / varargs-frame word produced only by checked frame allocation or C++ slow paths
@@ -2480,11 +2490,11 @@ enum LLIntFrameOps {
 
   // @unsafe: the tag check tells a cell from an immediate, not a live JSFunction from any integer (as in
   // JSCellView(cell:)), and the code and CodeBlock are read at the caller's offsets.
-  @unsafe @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> (code: UInt, codeBlock: UInt, isInternal: Bool)? {
+  @unsafe @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> (code: CodeAddress, codeBlock: UInt, isInternal: Bool)? {
     if callee & LLINT_JSVALUE_NOT_CELL_MASK != 0 { return nil }
     let type = JSCellView(callee).jsType
     if type != LLINT_JSTYPE_JS_FUNCTION {
-      if type == LLINT_JSTYPE_INTERNAL_FUNCTION { return (0, 0, true) }
+      if type == LLINT_JSTYPE_INTERNAL_FUNCTION { return (CodeAddress(0), 0, true) }
       return nil
     }
     let execAddr = unsafe executableAddress(ofFunction: callee)
@@ -2493,21 +2503,51 @@ enum LLIntFrameOps {
     let codeBlock = JSCellView(address: execAddr).jsType == LLINT_JSTYPE_FUNCTION_EXECUTABLE
       ? (unsafe llintRawPtr(execAddr).load(fromByteOffset: codeBlockOffset, as: UInt.self))
       : 0
-    return (code, codeBlock, false)
+    return (CodeAddress(code), codeBlock, false)
   }
 
-  @unsafe @inline(always) static func polymorphicLookup(cli: UInt, key: UInt) -> (code: UInt, codeBlock: UInt)? {
+  @unsafe @inline(always) static func polymorphicLookup(cli: UInt, key: UInt) -> (code: CodeAddress, codeBlock: UInt)? {
     let stub = CallLinkInfoView(cli).load(CallLinkInfoFields.stub)
     var slotAddr = stub &+ UInt(bitPattern: LLINT_POLYMORPHIC_STUB_TRAILING_DATA)
     while true {
       let slot = CallSlotView(slotAddr)
       let k = slot.load(CallSlotFields.key)
       if k == key {
-        return (slot.load(CallSlotFields.target), slot.load(CallSlotFields.codeBlock))
+        return (CodeAddress(slot.load(CallSlotFields.target)), slot.load(CallSlotFields.codeBlock))
       }
       if k == 0 { return nil }
       slotAddr &+= UInt(bitPattern: LLINT_CALL_SLOT_SIZE)
     }
+  }
+
+  @safe @inline(always) static func callLinkSlowPath(which: UInt, calleeFrame: UInt, cli: UInt) -> CodeAddress? {
+    let framePtr = llintCPointer(calleeFrame)
+    let infoPtr = llintCPointer(cli)
+    let r = which == 0 ? llint_virtual_call(framePtr, infoPtr)
+        : which == 1 ? llint_polymorphic_call(framePtr, infoPtr)
+        : llint_default_call(framePtr, infoPtr)
+    if r.second != 0 { return nil }
+    return CodeAddress(r.first)
+  }
+
+  @safe @inline(always) static func callEntryOSR(
+    _ f: VarargsSlowPath, cfrBits: UInt
+  ) -> PrologueJITCodePtr? {
+    let r = f(llintCPointer(cfrBits), llintCPointer(0))
+    guard r.first != 0 else { return nil }
+    return PrologueJITCodePtr(r.first)
+  }
+
+  @safe @inline(always) static func callCheckpointSlowPath(
+    which: UInt, cfr: CallFrame, result: UInt
+  ) -> (first: UInt, entry: AsmStateCodePtr) {
+    let r: SwiftLLIntPair
+    switch which {
+    case 0: r = llint_slow_path_checkpoint_osr_exit(cfr.cPtr, 0)
+    case 1: r = llint_slow_path_checkpoint_osr_exit_from_inlined_call(cfr.cPtr, UInt64(result))
+    default: r = llint_slow_path_array_sort_comparator_return(cfr.cPtr, 0)
+    }
+    return (r.first, AsmStateCodePtr(r.second))
   }
 
   // @unsafe: the word becomes the CodeBlock slot of the frame being built.
@@ -2530,10 +2570,10 @@ enum LLIntFrameOps {
 
   @safe @inline(always) static func callLoopOSR(
     _ cfr: CallFrame, _ pb: BytecodePtr, at pc: UInt
-  ) -> (target: UInt, sp: StackPointerWord)? {
+  ) -> (target: JITLoopCodePtr, sp: StackPointerWord)? {
     let r = llint_loop_osr(cfr.cPtr, pb.cPtr(at: pc))
     guard r.first != 0 else { return nil }
-    return (r.first, StackPointerWord(r.second))
+    return (JITLoopCodePtr(r.first), StackPointerWord(r.second))
   }
 
   @unsafe @inline(always) static func callLinkInfoCallee(_ cli: UInt) -> UInt {

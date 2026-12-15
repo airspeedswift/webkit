@@ -91,13 +91,13 @@ func canaryTrapAlways() { LLIntRegs.trap() }
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintEnterJITAtLoop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
-    _ target: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ sp: StackPointerWord) {
+    _ target: JITLoopCodePtr, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ sp: StackPointerWord) {
 #if LLINT_PROBE_LOOP_OSR_ENTRY
   canaryTrapAlways()
 #endif
   let jitData = cfr.codeBlockView.jitData
   sp.setSP()
-  let entry = unsafe llintAsJITLoopEntry(target)
+  let entry = target.entry
   become entry(md, jitData, numberTag, notCellMask)
 }
 

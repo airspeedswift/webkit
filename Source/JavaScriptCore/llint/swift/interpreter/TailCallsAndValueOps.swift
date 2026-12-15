@@ -31,19 +31,19 @@
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintTailCallTail(_ pb: BytecodePtr, _ callee: UInt64, _ linked: UInt64, _ x2: UInt,
-    _ destination: UInt, _ cfr: CallFrame, _ callerFrame: TailPtr, _ sp: UInt, _ returnPC: TailPtr) {
+    _ destination: CodeAddress, _ cfr: CallFrame, _ callerFrame: TailPtr, _ sp: UInt, _ returnPC: TailPtr) {
 #if LLINT_PROBE_TAIL_CALL_TAIL
   if callee != 1 { LLIntRegs.trap() }
 #endif
   let r = tailCallSavedRegisters(cfr)
   unsafe tailCallLeaveFrame(callerFrame, returnPC, sp)
-  let jump = unsafe llintAsTailCallTarget(destination)
+  let jump = destination.tailCallTarget
   become jump(r.0, r.1, r.2, r.3,
-      UInt(callee), UInt(linked), x2, 0, 0, destination)
+      UInt(callee), UInt(linked), x2, 0, 0, destination.raw)
 }
 
 struct TailCall {
-  var destination: UInt, sp: UInt, x2: UInt, callee: UInt64, linked: UInt64
+  var destination: CodeAddress, sp: UInt, x2: UInt, callee: UInt64, linked: UInt64
   var callerFrame: TailPtr, returnPC: TailPtr
   var copy: Bool, src: CallFrame, end: CallFrame
 }
@@ -58,7 +58,7 @@ func tailSizes(_ cfr: CallFrame, _ x23: CodeBlockView, _ argc: UInt32) -> (old: 
 
 @inline(always)
 @unsafe func tailSlide(_ cfr: CallFrame, _ frame: CalleeFrameView, old: UInt32, n: UInt32,
-               destination: UInt, x2: UInt, callee: UInt64, linked: UInt64) -> TailCall {
+               destination: CodeAddress, x2: UInt, callee: UInt64, linked: UInt64) -> TailCall {
   let callerFrame = cfr.callerFPTail
   let returnPC = cfr.returnPCTail
   let dstAddr = cfr.address &+ UInt(old) &- UInt(n)
@@ -103,20 +103,20 @@ func tailCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
   unsafe frame.setCallee(callee)
   let linked = meta.callLinkCallee
   let metaBits = meta.raw
-  let destination: UInt
+  let destination: CodeAddress
   let x2: UInt
   if _fastPath(callee == linked) {
     let codeBlock = meta.callLinkCodeBlock
     unsafe frame.setCodeBlock(codeBlock)
-    destination = UInt(meta.callLinkMonomorphicDestination)
+    destination = meta.callLinkDestination
     x2 = UInt(codeBlock)
   } else if linked & 1 != 0 {
     unsafe frame.setCodeBlock(meta.callLinkCodeBlock)
-    destination = UInt(meta.callLinkMonomorphicDestination)
+    destination = meta.callLinkDestination
     x2 = metaBits
   } else {
     unsafe frame.setCodeBlock(0)
-    destination = swift_llint_default_call_thunk()
+    destination = CodeAddress.defaultCallThunk
     x2 = metaBits
   }
   return unsafe tailSlide(cfr, frame, old: old, n: n, destination: destination, x2: x2, callee: callee, linked: linked)
@@ -127,16 +127,16 @@ func tailCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintTailCallTailCopy(_ end: CallFrame, _ callee: UInt64, _ linked: UInt64, _ x2: UInt,
-    _ destination: UInt, _ src: CallFrame, _ callerFrame: TailPtr, _ sp: UInt, _ returnPC: TailPtr) {
+    _ destination: CodeAddress, _ src: CallFrame, _ callerFrame: TailPtr, _ sp: UInt, _ returnPC: TailPtr) {
 #if LLINT_PROBE_TAIL_CALL_TAIL_COPY
   if callee != 1 { LLIntRegs.trap() }
 #endif
   let r = tailCallSavedRegisters(prologueFrame())
   unsafe tailCallCopyDown(src, end, sp)
   unsafe tailCallLeaveFrame(callerFrame, returnPC, sp)
-  let jump = unsafe llintAsTailCallTarget(destination)
+  let jump = destination.tailCallTarget
   become jump(r.0, r.1, r.2, r.3,
-      UInt(callee), UInt(linked), x2, 0, 0, destination)
+      UInt(callee), UInt(linked), x2, 0, 0, destination.raw)
 }
 
 @inline(always)

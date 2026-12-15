@@ -316,7 +316,7 @@ func tailCallVarargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFra
 #endif
   let argc = frame.argCountIncludingThis
   let (old, n) = tailSizes(cfr, x23, argc)
-  return unsafe tailSlide(cfr, frame, old: old, n: n, destination: c.destination.raw, x2: x2, callee: callee, linked: linked)
+  return unsafe tailSlide(cfr, frame, old: old, n: n, destination: c.destination, x2: x2, callee: callee, linked: linked)
 }
 
 @_silgen_name("swift_llint_call_eval_tail")

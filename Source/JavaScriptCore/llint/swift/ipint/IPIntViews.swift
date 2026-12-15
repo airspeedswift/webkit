@@ -265,22 +265,54 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 @inline(always) func ipintAsmSlot(_ pc: IPIntPC) -> IPIntHandler {
   unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (UInt(pc.u8(0)) &<< 7), to: IPIntHandler.self)
 }
-// A handler address C++ returned (a slow path's next handler): @unsafe, any integer becomes a code pointer.
-@unsafe @inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
-  unsafe unsafeBitCast(address, to: IPIntHandler.self)
+// Sealed code-pointer wrappers produced only by C++ slow-path wrappers in IPIntViews.swift.
+@safe
+struct IPIntTargetCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var handler: IPIntHandler { unsafe unsafeBitCast(raw, to: IPIntHandler.self) }
+
+  @safe @inline(always) static func callThrowException(instance: UInt, cfr: UInt, sp: UInt, index: UInt32) -> IPIntTargetCodePtr {
+    IPIntTargetCodePtr(ipint_extern_throw_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp), index).first)
+  }
+  @safe @inline(always) static func callRethrowException(instance: UInt, cfr: UInt, tryDepth: UInt32) -> IPIntTargetCodePtr {
+    IPIntTargetCodePtr(ipint_extern_rethrow_exception(ipintCPointer(instance), ipintCPointer(cfr), tryDepth).first)
+  }
+  @safe @inline(always) static func callThrowRef(instance: UInt, cfr: UInt, exn: UInt64) -> IPIntTargetCodePtr {
+    IPIntTargetCodePtr(ipint_extern_throw_ref(ipintCPointer(instance), ipintCPointer(cfr), exn).first)
+  }
+  @safe @inline(always) static func callWasmToJSUnwind(instance: UInt, cfr: UInt) -> IPIntTargetCodePtr {
+    IPIntTargetCodePtr(swift_ipint_wasm_to_js_unwind(ipintCPointer(instance), ipintCPointer(cfr)).raw)
+  }
 }
 
-// The other code addresses the glue jumps or returns to, as the asm's `jmp` / `call` of a register: an IPIntCallee's
-// entrypoint or a tail call's boxed callee (IPIntWasmEntry), a JSPI pinball handler, IPIntReturn.swift's tail call
-// entered with only its first 14 arguments (a direct `b`, the rest passing through), and the Wasm-to-JS call's resume
-// point. Each is a function of the named convention, so the cast only changes the Swift type. The two that take an
-// address read from JavaScriptCore's objects are @unsafe (any integer becomes a code pointer); the two without a
-// parameter cast a function this module defines, so their result is that function.
+@safe
+struct IPIntPinballCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var handler: IPIntPinballHandler { unsafe unsafeBitCast(raw, to: IPIntPinballHandler.self) }
+
+  @safe @inline(always) static func callUnwindException(frame: UInt, instance: UInt) -> IPIntPinballCodePtr {
+    IPIntPinballCodePtr(slow_path_wasm_unwind_exception(ipintCPointer(frame), ipintCPointer(instance)).raw)
+  }
+}
+
+@safe
+struct IPIntWasmEntryCodePtr {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) var entry: IPIntWasmEntry { unsafe unsafeBitCast(raw, to: IPIntWasmEntry.self) }
+
+  @safe @inline(always) static func callPrologueOSR(instance: UInt, cfr: UInt) -> IPIntWasmEntryCodePtr? {
+    let r = ipint_extern_prologue_osr(ipintCPointer(instance), ipintCPointer(cfr))
+    guard r.first != 0 else { return nil }
+    return IPIntWasmEntryCodePtr(r.first)
+  }
+}
+
+// Raw integer-to-WasmEntry cast: stays @unsafe for metadata-driven tail-call marshalling in IPIntReturn.swift.
 @unsafe @inline(always) func ipintWasmEntry(_ address: UInt) -> IPIntWasmEntry {
   unsafe unsafeBitCast(address, to: IPIntWasmEntry.self)
-}
-@unsafe @inline(always) func ipintPinballHandler(_ address: UInt) -> IPIntPinballHandler {
-  unsafe unsafeBitCast(address, to: IPIntPinballHandler.self)
 }
 @inline(always) func ipintTailCallCommonEntry() -> IPIntTailCallCommonEntry {
   unsafe unsafeBitCast(ipintTailCallCommon as IPIntWasmEntry, to: IPIntTailCallCommonEntry.self)

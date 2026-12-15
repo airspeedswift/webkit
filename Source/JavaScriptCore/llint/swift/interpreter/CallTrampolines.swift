@@ -68,8 +68,8 @@ func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a2
   }
   trampolineNegativeControl(1)
   unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = unsafe llintAsTrampolineTarget(t.code)
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
+  let jump = t.code.trampolineTarget
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_construct_trampoline")
@@ -89,8 +89,8 @@ func llintVirtualConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?,
   }
   trampolineNegativeControl(2)
   unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = unsafe llintAsTrampolineTarget(t.code)
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
+  let jump = t.code.trampolineTarget
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_tail_call_trampoline")
@@ -113,8 +113,8 @@ func llintPolymorphicNormalCallTrampoline(_ a25: MetadataTable?, _ a26: Bytecode
   }
   trampolineNegativeControl(4)
   unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = unsafe llintAsTrampolineTarget(t.code)
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
+  let jump = t.code.trampolineTarget
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_entry_llint_polymorphic_closure_call_trampoline")
@@ -132,8 +132,8 @@ func llintPolymorphicClosureCallTrampoline(_ a25: MetadataTable?, _ a26: Bytecod
   }
   trampolineNegativeControl(5)
   unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  let jump = unsafe llintAsTrampolineTarget(t.code)
-  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
+  let jump = t.code.trampolineTarget
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code.raw)
 }
 
 @_silgen_name("swift_llint_link_slow")
@@ -143,17 +143,12 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
     _ calleeFrame: UInt, _ which: UInt, _ cli: UInt) {
   if _slowPath(LLIntRegs.fp() != calleeFrame) { LLIntRegs.trap() }
   trampolineNegativeControl(6)
-  let framePtr = llintCPointer(calleeFrame)
-  let infoPtr = llintCPointer(cli)
-  let r = which == 0 ? llint_virtual_call(framePtr, infoPtr) : which == 1 ? llint_polymorphic_call(framePtr, infoPtr)
-      : llint_default_call(framePtr, infoPtr)
-  if r.second != 0 {
+  guard let code = LLIntFrameOps.callLinkSlowPath(which: which, calleeFrame: calleeFrame, cli: cli) else {
     trampolineNegativeControl(7)
     become llintLinkThrow(a25, a26, a27, a28, CallFrame.fromFP(), 0, 0)
   }
-  let code = r.first
-  let jump = unsafe llintAsTrampolineTarget(code)
-  become jump(a25, a26, a27, a28, 0, code)
+  let jump = code.trampolineTarget
+  become jump(a25, a26, a27, a28, 0, code.raw)
 }
 
 @_silgen_name("swift_llint_link_throw")

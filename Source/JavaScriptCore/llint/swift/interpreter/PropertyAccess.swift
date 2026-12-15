@@ -110,7 +110,7 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
   let thisValue = base
 #endif
   unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
 }
 #endif
 
@@ -240,7 +240,7 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
   let thisValue = base
 #endif
   unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
 }
 #endif
 
@@ -469,7 +469,7 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 #endif
   unsafe LLIntRegs.setSP(CallFrame.pushSetterFrame(belowSP: LLIntRegs.sp(), callee: setter, codeBlock: t.codeBlock, thisValue: base,
                                             argument: value))
-  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_PutById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  LLIntRegs.callReturningTo(t.code, llintRetentry_PutById, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
 }
 #endif
 
@@ -765,7 +765,7 @@ func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, 
   let thisValue = base
 #endif
   unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  LLIntRegs.callReturningTo(t.code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, t.codeBlock, t.code.raw, 0)
 }
 #endif
 

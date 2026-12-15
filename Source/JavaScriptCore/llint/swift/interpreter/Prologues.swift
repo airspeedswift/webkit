@@ -112,9 +112,8 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_call(llintCPointer(cfrBits), llintCPointer(0))
-  if r.first != 0 {
-    become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
+  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_call, cfrBits: cfrBits) {
+    become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 0)
 }
@@ -123,9 +122,8 @@ func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UI
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_construct(llintCPointer(cfrBits), llintCPointer(0))
-  if r.first != 0 {
-    become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
+  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_construct, cfrBits: cfrBits) {
+    become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 1)
 }
@@ -134,13 +132,13 @@ func llintPrologueEntryOSRConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintPrologueEnterJIT(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ target: UInt) {
+func llintPrologueEnterJIT(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ target: PrologueJITCodePtr) {
   let cfr = prologueFrame()
   let callerFP = cfr.callerFP, returnPC = cfr.returnPC
   unsafe LLIntRegs.setSP(cfr.address &+ 16)
   unsafe LLIntRegs.setFP(callerFP)
   unsafe LLIntRegs.setLR(returnPC)
-  let jump = unsafe llintAsPrologueJITEntry(target)
+  let jump = target.entry
   become jump(a25, a26, a27, a28)
 }
 
@@ -291,9 +289,8 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_call_arityCheck(llintCPointer(cfrBits), llintCPointer(0))
-  if r.first != 0 {
-    become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
+  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_call_arityCheck, cfrBits: cfrBits) {
+    become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, prologueArityFlag)
 }
@@ -302,9 +299,8 @@ func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_construct_arityCheck(llintCPointer(cfrBits), llintCPointer(0))
-  if r.first != 0 {
-    become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
+  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr_function_for_construct_arityCheck, cfrBits: cfrBits) {
+    become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, 1 | prologueArityFlag)
 }
@@ -435,9 +431,8 @@ func llintEvalPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRProgram(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr(llintCPointer(cfrBits), llintCPointer(0))
-  if r.first != 0 {
-    become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
+  if let target = LLIntFrameOps.callEntryOSR(llint_entry_osr, cfrBits: cfrBits) {
+    become llintPrologueEnterJIT(a25, a26, a27, a28, target)
   }
   become llintPrologueSaveAndCheck(a25, a26, a27, a28, prologueNoProfileFlag)
 }
