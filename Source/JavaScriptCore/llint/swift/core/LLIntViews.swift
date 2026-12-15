@@ -73,12 +73,17 @@
 // LLIntFrameOps' frame builders).
 // A function here is @safe only where it checks what it is given, where the value it stores is a plain value, or where
 // its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
-// comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
-// MetadataTable.entry (bounds-checked: opcodeID < NUMBER_OF_BYTECODE_WITH_METADATA, size > 0, align power of two <= 8, and alignedStart + (id + 1) * size <= offset[opcodeID + 1] across both 16-bit and 32-bit offset tables), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
-// (a register operand; read checks [cfr - locals, cfr + 5 + parameters); write also excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
-// setProperty / setLexicalVar / setInternalField / setDirectArgument (setInternalField checks the cell's allocation size and
-// setDirectArgument checks max(m_length, m_minCapacity); the contract still includes the receiver: called on another kind of cell,
-// a small index writes its C++ fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
+// comment above each says which. Bounds-checked index contracts:
+// - MetadataTable.entry (opcodeID < NUMBER_OF_BYTECODE_WITH_METADATA, size > 0, align power of two <= 8, and alignedStart + (id + 1) * size <= offset[opcodeID + 1] across both 16-bit and 32-bit offset tables);
+// - MetadataTable.profileValue (1 <= index <= unlinkedMetadata->m_numValueProfiles);
+// - UnlinkedCodeBlockView.orBinaryProfile / orUnaryProfile (FixedVector storage non-null and unsigned index < m_size);
+// - FrameSpan.read / write (read checks [cfr - locals, cfr + 5 + parameters); write also excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals);
+// - lexicalVar / setLexicalVar (checks symbolTable()->scopeSize()), internalField / setInternalField (checks the cell's allocation size), and directArgument / setDirectArgument (checks max(m_length, m_minCapacity)).
+// Remaining uncounted contracts (a wild index or wrong receiver reaches outside the intended slot without `unsafe`):
+// the BytecodeStream reads and window (a pc plus an operand offset; bounds-checked under -D LLINT_FULL_SPAN_CHECKS),
+// structureChainMatches (a StructureID from metadata), property / setProperty (a cached offset from metadata),
+// receiver-type contracts on JSCellView slot accessors (called on another kind of cell, a small index reads/writes its
+// C++ fields, a JSFunction's executable for one), storeCallSiteIndex, and logShadowChicken's pc.
 // C calls are outside what -strict-memory-safety checks: an integer handed to C++ as a pointer (llintCPointer, a
 // view's cPtr; the imported SwiftLLIntCPtr init is refused outside the view files, so each is named at one of them)
 // is dereferenced there unchecked, and so is a uintptr_t argument.
@@ -680,11 +685,14 @@ public struct UnlinkedCodeBlockView {
 
   @inlinable @inline(always) internal func orArithProfile(_ vectorOffset: Int, _ index: Int, _ bits: UInt16) {
     let profiles: UInt = llintLoad(raw, offset: vectorOffset)
+    if _slowPath(profiles == 0) { Builtin.int_trap() }
+    let count = llintLoad(profiles, offset: LLINT_ARITH_PROFILE_VECTOR_SIZE_OFFSET, as: UInt32.self)
+    if _slowPath(UInt(bitPattern: index) >= UInt(count)) { Builtin.int_trap() }
     let off = index &* 2 &+ LLINT_ARITH_PROFILE_VECTOR_DATA_OFFSET
     llintStore(profiles, offset: off, llintLoad(profiles, offset: off, as: UInt16.self) | bits)
   }
 
-  // @safe (with orUnaryProfile): observed-type bits ORed into an arith profile, a plain value; the index is the metadata contract.
+  // @safe (with orUnaryProfile): observed-type bits ORed into an arith profile, a plain value; bounds-checked against FixedVector::size().
   @safe @inline(always) public func orBinaryProfile(_ index: Int, _ bits: UInt16) {
     orArithProfile(LLINT_UNLINKED_BINARY_ARITH_PROFILES, index, bits)
   }
@@ -1249,8 +1257,13 @@ public struct MetadataTable {
     return MetadataEntry(address &+ entryStart)
   }
 
-  // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:); the index is the validated-bytecode contract.
+  // @safe: the value is a JSValue (views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:));
+  // bounds-checked against UnlinkedMetadataTable::m_numValueProfiles (valid 1-based negative indices: 1 <= index <= numValueProfiles,
+  // so index == 0 cannot clobber LinkingData and index > numValueProfiles cannot underflow the allocation).
   @safe @inline(always) public func profileValue(_ index: UInt32, _ v: UInt64) {
+    let unlinked: UInt = unsafe raw.load(fromByteOffset: -LLINT_METADATA_LINKING_DATA_SIZE, as: UInt.self)
+    let count: UInt32 = llintLoad(unlinked, offset: LLINT_UNLINKED_METADATA_NUM_VALUE_PROFILES)
+    if _slowPath((index &- 1) >= count) { Builtin.int_trap() }
     unsafe raw.storeBytes(of: v, toByteOffset: -LLINT_VALUE_PROFILE_SIZE &* (Int(index) &+ 1), as: UInt64.self)
   }
 
@@ -1486,11 +1499,19 @@ public struct JSCellView {
   @inline(always) public var globalLexicalBindingEpoch: UInt32 {
     load(CellFields.globalObjectLexicalEpoch)
   }
-  @inline(always) public func lexicalVar(_ index: UInt64) -> UInt64 {
-    llintLoad(raw, offset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8)
+  @inlinable @inline(always) internal var lexicalScopeSize: UInt32 {
+    let symTable: UInt = llintLoad(raw, offset: LLINT_SYMBOL_TABLE_OBJECT_TABLE)
+    if _slowPath(symTable == 0) { Builtin.int_trap() }
+    let maxOffset: UInt32 = llintLoad(symTable, offset: LLINT_SYMBOL_TABLE_MAX_SCOPE_OFFSET)
+    return maxOffset &+ 1
   }
-  // @safe: as setProperty (the index is the bytecode's).
+  @inline(always) public func lexicalVar(_ index: UInt64) -> UInt64 {
+    if _slowPath(index >= UInt64(lexicalScopeSize)) { Builtin.int_trap() }
+    return llintLoad(raw, offset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8)
+  }
+  // @safe: bounds-checked against JSLexicalEnvironment::symbolTable()->scopeSize() (receiver-type contract remains as setProperty).
   @safe @inline(always) public func setLexicalVar(_ index: UInt64, _ v: UInt64) {
+    if _slowPath(index >= UInt64(lexicalScopeSize)) { Builtin.int_trap() }
     llintStore(raw, offset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8, v)
   }
   @inlinable @inline(always) internal var cellSize: UInt {
