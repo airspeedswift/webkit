@@ -552,6 +552,7 @@ static const intptr_t  IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED                  = 
 static const intptr_t  IPINT_WTF_CONFIG_LOWEST_ACCESSIBLE_ADDRESS_OFFSET      = 416; // WTF::startOffsetOfWTFConfig + static_cast<ptrdiff_t>(WTF::offsetOfWTFConfigLowestAccessibleAddress)
 static const intptr_t  IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET             = 168; // OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_maxFrameSizeInV128)
 static const intptr_t  IPINT_CALLEE_LOCAL_SIZE_TO_ALLOC_OFFSET                = 152; // OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localSizeToAlloc)
+static const intptr_t  IPINT_CALLEE_NUM_LOCALS_OFFSET                         = 160; // OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_numLocals)
 static const intptr_t  IPINT_CALLEE_SIGNATURE_RTT_OFFSET                      = 104; // OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_signatureRTT)
 static const intptr_t  IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET                = 88; // OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localInitBytecode) + Vector<uint8_t>::dataMemoryOffset()
 static const intptr_t  IPINT_RTT_ARGUMINT_BYTECODE_OFFSET                     = 56; // Wasm::RTT::offsetOfArgumINTBytecode()

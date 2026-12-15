@@ -601,6 +601,7 @@ ROWS = [
     # the function entry (IPIntEntry.swift, R4b)
     ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_maxFrameSizeInV128)", 0xa8, "entry: checkStackOverflow's frame size", "IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET"),
     ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localSizeToAlloc)", 0x98, "entry: the locals to allocate (the rethrow-slot count follows it)", "IPINT_CALLEE_LOCAL_SIZE_TO_ALLOC_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_numLocals)", 0xa0, "pushLocal / setLocal: total local slots (arguments + declared locals)", "IPINT_CALLEE_NUM_LOCALS_OFFSET"),
     ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_signatureRTT)", 0x68, "entry: the signature's RTT (its argumINT bytecode)", "IPINT_CALLEE_SIGNATURE_RTT_OFFSET"),
     ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localInitBytecode) + Vector<uint8_t>::dataMemoryOffset()", 0x58, "entry: the locals' initial values (0 or null per byte)", "IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET"),
     ("Wasm::RTT::offsetOfArgumINTBytecode()", 0x38, "entry: the RTT's argumINT bytecode", "IPINT_RTT_ARGUMINT_BYTECODE_OFFSET"),

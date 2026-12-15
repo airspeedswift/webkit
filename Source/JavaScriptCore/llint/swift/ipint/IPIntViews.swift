@@ -54,7 +54,8 @@
 // and anySlice / anyAtomic / anyAddress's memory index, which picks the base and size another memory is checked
 // against) are that view's contract, marked @safe where the guard sees a parameter reach an address, and are not
 // counted: a caller passing a wild index reaches any address without writing `unsafe`, except IPIntStack's slot
-// accessors (trapped at UInt(i) > 8, so at most 9 slots above the trusted sp) and lane/half accessors (masked to
+// accessors (trapped at UInt(i) > 8, so at most 9 slots above the trusted sp), IPIntFrame's pushLocal / setLocal
+// (checked against IPIntCallee::m_numLocals), and lane/half accessors (masked to
 // the 16-byte slot inside the view). A selector is not an index:
 // IPIntInstance.global / setGlobal take the binding mode that decides whether the global's slot is dereferenced, and
 // a mode-0 setGlobal stores any value there, so both are @unsafe. The moves of sp up (drop, dropSetInt, drop(count:)
@@ -896,16 +897,21 @@ public enum IPIntFrame {
                UInt32(truncatingIfNeeded: pc.address &- start))
   }
 
-  // pushLocal / setLocal: a local index from validated bytecode (below the function's local count, which sized the
-  // frame); @safe on that contract.
+  // pushLocal / setLocal: unsigned bounds check against IPIntCallee::m_numLocals (arguments + declared locals),
+  // which is <= m_localSizeToAlloc (rounded up to a multiple of 2) allocated by IPIntEntry below fp - IPINT_LOCALS_BASE_OFFSET.
+  // Any index >= m_numLocals (including wrap-around / negative bit patterns) traps via Builtin.int_trap().
+  @inlinable @inline(always) internal static func localAddress(_ index: UInt) -> UInt {
+    let numLocals: UInt32 = ipintLoad(unboxedCalleeAddress(), offset: IPINT_CALLEE_NUM_LOCALS_OFFSET)
+    if _slowPath(index >= UInt(numLocals)) { Builtin.int_trap() }
+    return IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
+  }
+
   @safe @inline(always) public static func pushLocal(_ index: UInt) {
-    let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
-    IPIntStack.pushV128(ipintLoad(addr))
+    IPIntStack.pushV128(ipintLoad(localAddress(index)))
   }
 
   @safe @inline(always) public static func setLocal(_ index: UInt, _ v: SIMD2<UInt64>) {
-    let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
-    ipintStore(addr, v)
+    ipintStore(localAddress(index), v)
   }
 
   @inlinable @inline(always) internal static func unboxedCalleeAddress() -> UInt {
