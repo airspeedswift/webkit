@@ -87,6 +87,8 @@ _TYPES_NEEDING_RUNTIME_CASTS = set([
     "Runtime.CollectionEntry",
     "Debugger.FunctionDetails",
     "Debugger.CallFrame",
+    "Browser.Extension",
+    "Storage.Cookie",
     # This should be a temporary hack. TimelineEvent should be created via generated C++ API.
     "Timeline.TimelineEvent",
     # For testing purposes only.
