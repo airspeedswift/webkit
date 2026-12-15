@@ -78,6 +78,8 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(UnlinkedCodeBlock, m_binaryArithProfiles)", 168, "Handlers orProfile: UnlinkedCodeBlock::m_binaryArithProfiles", "LLINT_UNLINKED_BINARY_ARITH_PROFILES"),
     ("OFFLINE_ASM_OFFSETOF(UnlinkedCodeBlock, m_unaryArithProfiles)", 176, "Handlers unaryArith: UnlinkedCodeBlock::m_unaryArithProfiles", "LLINT_UNLINKED_UNARY_ARITH_PROFILES"),
     ("UnlinkedMetadataTable::s_offset16TableSize", 108, "Handlers metadataEntry/metadataEntryW: MetadataOffsetTable32Offset", "LLINT_METADATA_OFFSET_TABLE_32_OFFSET"),
+    ("NUMBER_OF_BYTECODE_WITH_METADATA", 52, "MetadataTable.entry: opcodeID upper bound (offsetTable[op + 1] valid for op < 52)", "LLINT_NUMBER_OF_BYTECODE_WITH_METADATA"),
+    ("UnlinkedMetadataTable::s_offsetTableEntries", 53, "MetadataTable.entry: offset table length (NUMBER_OF_BYTECODE_WITH_METADATA + 1)"),
     ("sizeof(ValueProfile)", 16, "Handlers profileValue/profileValueW: sizeof(ValueProfile)", "LLINT_VALUE_PROFILE_SIZE"),
     # VM
     ("OFFLINE_ASM_OFFSETOF(VM, m_exception)", 0x8, "Handlers, 14, 16f, 16g, 16i: VM::m_exception", "LLINT_VM_EXCEPTION"),

@@ -74,7 +74,7 @@
 // A function here is @safe only where it checks what it is given, where the value it stores is a plain value, or where
 // its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
 // comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
-// MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
+// MetadataTable.entry (bounds-checked: opcodeID < NUMBER_OF_BYTECODE_WITH_METADATA, size > 0, align power of two <= 8, and alignedStart + (id + 1) * size <= offset[opcodeID + 1] across both 16-bit and 32-bit offset tables), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
 // (a register operand; read checks [cfr - locals, cfr + 5 + parameters); write also excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
 // setProperty / setLexicalVar / setInternalField / setDirectArgument (setInternalField checks the cell's allocation size and
 // setDirectArgument checks max(m_length, m_minCapacity); the contract still includes the receiver: called on another kind of cell,
@@ -1223,20 +1223,30 @@ public struct MetadataTable {
 
   @inline(always) public var address: UInt { unsafe UInt(bitPattern: raw) }
 
-  // @safe on the metadata contract: opcodeID and the entry index `id` come from validated bytecode, the offset table
-  // and entry sizes from the CodeBlock's own metadata layout (as the asm's metadata macro uses them). `align` is a
-  // mask, not an index: it traps unless it is a power of two no larger than 8 (a metadata entry's alignment), so the
-  // rounding cannot carry the entry past the next 8-byte boundary (every caller passes the constant 1, 4 or 8, and
-  // the check folds away).
+  // @safe: bounds-checks opcodeID (< NUMBER_OF_BYTECODE_WITH_METADATA), size (> 0), align (power of two <= 8), and
+  // alignedStart + (id + 1) * size <= offset[opcodeID + 1] across both 16-bit and 32-bit offset tables. Every
+  // caller passes constant opcodeID, size, and align so the prologue checks fold away; the runtime check uses a
+  // single 32-bit load for the adjacent 16-bit offset pair (or 64-bit load in the 32-bit table) and unsigned 64-bit
+  // arithmetic with overflow detection so no OOB metadata ID or arithmetic wrap can escape the opcode's slice.
   @safe @inline(always) public func entry(_ opcodeID: Int, _ id: UInt32, size: UInt32, align: UInt) -> MetadataEntry {
-    if _slowPath(align &- 1 > 7 || align & (align &- 1) != 0) { Builtin.int_trap() }
-    var offset = unsafe UInt32(raw.load(fromByteOffset: opcodeID &* 2, as: UInt16.self))
-    if _slowPath(offset == 0) {
-      offset = unsafe raw.load(fromByteOffset: LLINT_METADATA_OFFSET_TABLE_32_OFFSET &+ opcodeID &* 4, as: UInt32.self)
+    if _slowPath(UInt(bitPattern: opcodeID) >= UInt(LLINT_NUMBER_OF_BYTECODE_WITH_METADATA) || size == 0 || align &- 1 > 7 || align & (align &- 1) != 0) {
+      Builtin.int_trap()
     }
-    offset = offset &+ id &* size
-    let addr = (address &+ UInt(offset) &+ (align &- 1)) & ~(align &- 1)
-    return MetadataEntry(addr)
+    let pair16 = unsafe raw.loadUnaligned(fromByteOffset: opcodeID &* 2, as: UInt32.self)
+    var offset = pair16 & 0xffff
+    var nextOffset = pair16 >> 16
+    if _slowPath(pair16 == 0) {
+      let pair32 = unsafe raw.loadUnaligned(fromByteOffset: LLINT_METADATA_OFFSET_TABLE_32_OFFSET &+ opcodeID &* 4, as: UInt64.self)
+      offset = UInt32(truncatingIfNeeded: pair32)
+      nextOffset = UInt32(truncatingIfNeeded: pair32 >> 32)
+    }
+    let alignedStart = (UInt(offset) &+ (align &- 1)) & ~(align &- 1)
+    let entryStart = alignedStart &+ UInt(id) &* UInt(size)
+    let (entryEnd, ovf) = entryStart.addingReportingOverflow(UInt(size))
+    if _slowPath(ovf || entryEnd > UInt(nextOffset)) {
+      Builtin.int_trap()
+    }
+    return MetadataEntry(address &+ entryStart)
   }
 
   // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:); the index is the validated-bytecode contract.

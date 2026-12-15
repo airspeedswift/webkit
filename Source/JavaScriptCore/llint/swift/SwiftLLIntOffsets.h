@@ -64,6 +64,7 @@ static const intptr_t  LLINT_UNLINKED_RARE_DATA                               = 
 static const intptr_t  LLINT_UNLINKED_BINARY_ARITH_PROFILES                   = 168; // OFFLINE_ASM_OFFSETOF(UnlinkedCodeBlock, m_binaryArithProfiles)
 static const intptr_t  LLINT_UNLINKED_UNARY_ARITH_PROFILES                    = 176; // OFFLINE_ASM_OFFSETOF(UnlinkedCodeBlock, m_unaryArithProfiles)
 static const intptr_t  LLINT_METADATA_OFFSET_TABLE_32_OFFSET                  = 108; // UnlinkedMetadataTable::s_offset16TableSize
+static const intptr_t  LLINT_NUMBER_OF_BYTECODE_WITH_METADATA                 = 52; // NUMBER_OF_BYTECODE_WITH_METADATA
 static const intptr_t  LLINT_VALUE_PROFILE_SIZE                               = 16; // sizeof(ValueProfile)
 static const intptr_t  LLINT_VM_EXCEPTION                                     = 8; // OFFLINE_ASM_OFFSETOF(VM, m_exception)
 static const intptr_t  LLINT_VM_TOP_CALL_FRAME                                = 32; // OFFLINE_ASM_OFFSETOF(VM, topCallFrame)
