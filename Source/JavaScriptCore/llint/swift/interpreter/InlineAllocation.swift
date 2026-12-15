@@ -68,12 +68,12 @@ func createLexicalEnvironmentW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Ca
 // to 16 elements; false sends it to llint_slow_path_new_array.
 @inline(always)
 func newArrayW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable,
-                                _ pb: BytecodePtr, _ numberTag: UInt64) -> Bool {
+                                _ pb: BytecodePtr, _ numberTag: UInt64, _ bounds: LLIntBounds) -> Bool {
 #if LLINT_NO_INLINE_NEW_ARRAY
   return false
 #else
   let bs = pb.stream(x23.unlinked)
-  let f = cfr.open(x23)
+  let f = cfr.open(x23, bounds)
   let argv = W.reg(bs, pc, 2)
   let argc = Int(W.uns(bs, pc, 3))
   guard argc <= 16 else { return false }

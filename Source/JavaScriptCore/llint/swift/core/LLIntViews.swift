@@ -75,7 +75,7 @@
 // its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
 // comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
 // MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
-// (a register operand; write's bound excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
+// (a register operand; read checks [cfr - locals, cfr + 5 + parameters); write also excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
 // setProperty / setLexicalVar / setInternalField / setDirectArgument (setInternalField checks the cell's allocation size and
 // setDirectArgument checks max(m_length, m_minCapacity); the contract still includes the receiver: called on another kind of cell,
 // a small index writes its C++ fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
@@ -132,7 +132,7 @@ struct LLIntBounds {
   }
 
   // The same with the caller's local and parameter counts in place of the CodeBlock's (a prologue that has them in
-  // registers already): FrameSpan.write checks against these, so the init is @unsafe.
+  // registers already): FrameSpan.read / write check against these, so the init is @unsafe.
   @unsafe @inline(always)
   init(_ cb: CodeBlockView, _ ucb: UnlinkedCodeBlockView, locals locIn: UInt?, numParameters paramsIn: UInt?) {
     self.init(cb, ucb, loc: locIn ?? cb.numCalleeLocals, params: paramsIn ?? cb.numParameters)
@@ -952,12 +952,8 @@ struct FrameSpan {
   }
 
   @inline(always) func read(_ idx: Int) -> UInt64 {
-#if LLINT_FULL_SPAN_CHECKS
     let l = Int(UInt32(truncatingIfNeeded: locals))
     return checkedSpan()[idx &+ l]
-#else
-    return unsafe cfr.raw[idx]
-#endif
   }
 
   @_lifetime(immortal)

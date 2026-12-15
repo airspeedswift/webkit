@@ -2874,7 +2874,7 @@ func opStrcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @convention(preserve: "x19-x24,d8-d15")
 func opNewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if newArrayW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
+  if newArrayW(Narrow.self, pc, cfr, x23, md, pb, numberTag, bounds) {
     let next = pc &+ Narrow.length(5)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4089,7 +4089,7 @@ func opStrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @convention(preserve: "x19-x24,d8-d15")
 func opNewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if newArrayW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
+  if newArrayW(Wide16.self, pc, cfr, x23, md, pb, numberTag, bounds) {
     let next = pc &+ Wide16.length(5)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5350,7 +5350,7 @@ func opStrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @convention(preserve: "x19-x24,d8-d15")
 func opNewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if newArrayW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
+  if newArrayW(Wide32.self, pc, cfr, x23, md, pb, numberTag, bounds) {
     let next = pc &+ Wide32.length(5)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }

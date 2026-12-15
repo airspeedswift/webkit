@@ -184,7 +184,7 @@ ENUM8 = {'get_property_enumerator': 'getPropertyEnumeratorW(%s.self, pc, cfr, x2
 # slowcall7 opcodes with an inline fast path tried before the C call.
 FAST7 = {'create_this': 'createThisW(%s.self, pc, cfr, x23, md, pb, notCellMask, bounds)',
          'create_direct_arguments': 'createDirectArgumentsW(%s.self, pc, cfr, x23, pb)',
-         'new_array': 'newArrayW(%s.self, pc, cfr, x23, md, pb, numberTag)',
+         'new_array': 'newArrayW(%s.self, pc, cfr, x23, md, pb, numberTag, bounds)',
          'new_func': 'newFunctionW(%s.self, isExpression: false, pc, cfr, x23, pb)',
          'new_func_exp': 'newFunctionW(%s.self, isExpression: true, pc, cfr, x23, pb)',
          'typeof_is_object': 'typeofIsObjectW(%s.self, pc, cfr, x23, pb, numberTag, notCellMask)',
