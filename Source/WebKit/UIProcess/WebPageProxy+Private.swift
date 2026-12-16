@@ -777,6 +777,18 @@ extension WebKit.WebPageProxy {
         !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty()
     }
 
+    @cxx
+    @implementation
+    func fixedLayoutSize() -> WebCore.IntSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize
+    }
+
+    @cxx
+    @implementation
+    func viewExposedRect() -> WebKit.OptionalFloatRect {
+        WebKit.WebPageProxy.Internals.fromPage(self).viewExposedRect
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

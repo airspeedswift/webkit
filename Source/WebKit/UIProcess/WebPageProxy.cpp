@@ -7823,11 +7823,6 @@ void WebPageProxy::setContentInversion(ContentInversion contentInversion)
     });
 }
 
-IntSize WebPageProxy::fixedLayoutSize() const
-{
-    return internals().fixedLayoutSize;
-}
-
 void WebPageProxy::fixedLayoutSizeDidChange(IntSize size)
 {
     internals().fixedLayoutSize = size;
@@ -7883,11 +7878,6 @@ void WebPageProxy::setMaximumUnobscuredSize(FloatSize size)
         return;
 
     send(Messages::WebPage::SetMaximumUnobscuredSize(internals().maximumUnobscuredSize));
-}
-
-std::optional<FloatRect> WebPageProxy::viewExposedRect() const
-{
-    return internals().viewExposedRect;
 }
 
 void WebPageProxy::setViewExposedRect(std::optional<WebCore::FloatRect> viewExposedRect)
