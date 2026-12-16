@@ -675,6 +675,48 @@ extension WebKit.WebPageProxy {
         notifyClientOfProcessTermination(reason, .MainFrame)
     }
 
+    @cxx
+    @implementation
+    func canRunModal() -> Bool {
+        hasRunningProcess() && m_canRunModal
+    }
+
+    // FIXME (118840): We should probably only support this for text documents, not all non-image documents.
+    @cxx
+    @implementation
+    func supportsTextEncoding() -> Bool {
+        guard let mainFrame = mainFrame() else {
+            return false
+        }
+        return !mainFrame.isDisplayingStandaloneImageDocument()
+    }
+
+    // FIXME (118840): This should also return false for standalone media and plug-in documents.
+    @cxx
+    @implementation
+    func supportsTextZoom() -> Bool {
+        guard let mainFrame = mainFrame() else {
+            return false
+        }
+        return !mainFrame.isDisplayingStandaloneImageDocument()
+    }
+
+    // Zoom factor for non-PDF pages persists across page loads. A separate member holds the PDF zoom, so a normal page
+    // never uses it.
+    @cxx
+    @implementation
+    func pageZoomFactor() -> Double {
+        m_mainFramePluginHandlesPageScaleGesture ? m_pluginZoomFactor : m_pageZoomFactor
+    }
+
+    // PDF documents use zoom and scale factors to size themselves in the window. They are stored separately, and the
+    // main frame decides which one is returned.
+    @cxx
+    @implementation
+    func pageScaleFactor() -> Double {
+        m_mainFramePluginHandlesPageScaleGesture ? m_pluginScaleFactor : m_pageScaleFactor
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

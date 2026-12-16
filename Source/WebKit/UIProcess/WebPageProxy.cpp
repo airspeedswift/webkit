@@ -7500,13 +7500,6 @@ void WebPageProxy::resume(CompletionHandler<void(bool)>&& completionHandler)
     }
 }
 
-bool WebPageProxy::supportsTextEncoding() const
-{
-    // FIXME (118840): We should probably only support this for text documents, not all non-image documents.
-    RefPtr mainFrame = m_mainFrame;
-    return mainFrame && !mainFrame->isDisplayingStandaloneImageDocument();
-}
-
 void WebPageProxy::setCustomTextEncodingName(String encodingName)
 {
     if (m_customTextEncodingName == encodingName)
@@ -7582,16 +7575,6 @@ RefPtr<API::Navigation> WebPageProxy::restoreFromSessionState(SessionState sessi
     return nullptr;
 }
 
-bool WebPageProxy::supportsTextZoom() const
-{
-    // FIXME (118840): This should also return false for standalone media and plug-in documents.
-    RefPtr mainFrame = m_mainFrame;
-    if (!mainFrame || mainFrame->isDisplayingStandaloneImageDocument())
-        return false;
-
-    return true;
-}
-
 void WebPageProxy::setTextZoomFactor(double zoomFactor)
 {
     if (!m_mainFramePluginHandlesPageScaleGesture && m_textZoomFactor == zoomFactor)
@@ -7630,15 +7613,6 @@ void WebPageProxy::setPageAndTextZoomFactors(double pageZoomFactor, double textZ
     setTextZoomFactor(textZoomFactor);
 }
 
-double WebPageProxy::pageZoomFactor() const
-{
-    // Zoom factor for non-PDF pages persists across page loads. We maintain a separate member variable for PDF
-    // zoom which ensures that we don't use the PDF zoom for a normal page.
-    if (m_mainFramePluginHandlesPageScaleGesture)
-        return m_pluginZoomFactor;
-    return m_pageZoomFactor;
-}
-
 // // FIXME: <webkit.org/b/287508> Respect the plugin-specific min/max limits.
 double WebPageProxy::minPageZoomFactor() const
 {
@@ -7648,15 +7622,6 @@ double WebPageProxy::minPageZoomFactor() const
 double WebPageProxy::maxPageZoomFactor() const
 {
     return m_pluginMaxZoomFactor.value_or(ViewGestureController::defaultMaxMagnification);
-}
-
-double WebPageProxy::pageScaleFactor() const
-{
-    // PDF documents use zoom and scale factors to size themselves appropriately in the window. We store them
-    // separately but decide which to return based on the main frame.
-    if (m_mainFramePluginHandlesPageScaleGesture)
-        return m_pluginScaleFactor;
-    return m_pageScaleFactor;
 }
 
 bool WebPageProxy::delegatesScalingToUIProcess() const
@@ -18458,11 +18423,6 @@ void WebPageProxy::setCanRunModal(bool canRunModal)
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::SetCanRunModal(m_canRunModal), pageID);
     });
-}
-
-bool WebPageProxy::canRunModal()
-{
-    return hasRunningProcess() && m_canRunModal;
 }
 
 void WebPageProxy::beginPrinting(WebFrameProxy* frame, const PrintInfo& printInfo)
