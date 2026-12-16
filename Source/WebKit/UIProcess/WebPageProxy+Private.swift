@@ -896,6 +896,36 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func simulateDeviceMotionChange(
+        _ xAcceleration: Double,
+        _ yAcceleration: Double,
+        _ zAcceleration: Double,
+        _ xAccelerationIncludingGravity: Double,
+        _ yAccelerationIncludingGravity: Double,
+        _ zAccelerationIncludingGravity: Double,
+        _ xRotationRate: Double,
+        _ yRotationRate: Double,
+        _ zRotationRate: Double
+    ) {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSimulateDeviceMotionChange(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                xAcceleration,
+                yAcceleration,
+                zAcceleration,
+                xAccelerationIncludingGravity,
+                yAccelerationIncludingGravity,
+                zAccelerationIncludingGravity,
+                xRotationRate,
+                yRotationRate,
+                zRotationRate
+            )
+        }
+    }
+
+    @cxx
+    @implementation
     func simulateDeviceOrientationChange(_ alpha: Double, _ beta: Double, _ gamma: Double) {
         for page in webContentProcessPages() {
             Messages.WebPage.sendSimulateDeviceOrientationChange(page.process.ptr(), page.pageID.toUInt64(), alpha, beta, gamma)
