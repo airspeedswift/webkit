@@ -75,7 +75,11 @@ header: <WebCore/OrganizationStorageAccessPromptQuirk.h>
     Markable<double> defaultRequestTimeoutInterval;
 }
 
-enum class WebKit::LoadedWebArchive : bool
+header: "LoadedWebArchive.h"
+[Swift] enum class WebKit::LoadedWebArchive : bool {
+    No,
+    Yes
+}
 header: "DidFilterKnownLinkDecoration.h"
 [Swift] enum class WebKit::DidFilterKnownLinkDecoration : bool {
     No,
