@@ -742,6 +742,36 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setRubberBandableEdges(_ edges: WebKit.BoolRectEdges) {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges = edges
+    }
+
+    @cxx
+    @implementation
+    func setRubberBandsAtLeft(_ rubberBandsAtLeft: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setLeft(rubberBandsAtLeft)
+    }
+
+    @cxx
+    @implementation
+    func setRubberBandsAtRight(_ rubberBandsAtRight: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setRight(rubberBandsAtRight)
+    }
+
+    @cxx
+    @implementation
+    func setRubberBandsAtTop(_ rubberBandsAtTop: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setTop(rubberBandsAtTop)
+    }
+
+    @cxx
+    @implementation
+    func setRubberBandsAtBottom(_ rubberBandsAtBottom: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setBottom(rubberBandsAtBottom)
+    }
+
+    @cxx
+    @implementation
     func canRunModal() -> Bool {
         hasRunningProcess() && m_canRunModal
     }

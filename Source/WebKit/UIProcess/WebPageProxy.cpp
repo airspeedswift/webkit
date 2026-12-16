@@ -7744,11 +7744,6 @@ void WebPageProxy::setScrollbarStyleOverride(std::optional<WebCore::ScrollbarSty
     });
 }
 
-void WebPageProxy::setRubberBandableEdges(RectEdges<bool> edges)
-{
-    internals().rubberBandableEdges = edges;
-}
-
 RectEdges<bool> WebPageProxy::rubberBandableEdgesRespectingHistorySwipe(const WebWheelEvent& wheelEvent) const
 {
     auto rubberBandableEdges = this->rubberBandableEdges();
@@ -7779,26 +7774,6 @@ RectEdges<bool> WebPageProxy::rubberBandableEdgesRespectingHistorySwipe(const We
     rubberBandableEdges.setRight(!backForwardList().forwardItem());
 
     return rubberBandableEdges;
-}
-
-void WebPageProxy::setRubberBandsAtLeft(bool rubberBandsAtLeft)
-{
-    internals().rubberBandableEdges.setLeft(rubberBandsAtLeft);
-}
-
-void WebPageProxy::setRubberBandsAtRight(bool rubberBandsAtRight)
-{
-    internals().rubberBandableEdges.setRight(rubberBandsAtRight);
-}
-
-void WebPageProxy::setRubberBandsAtTop(bool rubberBandsAtTop)
-{
-    internals().rubberBandableEdges.setTop(rubberBandsAtTop);
-}
-
-void WebPageProxy::setRubberBandsAtBottom(bool rubberBandsAtBottom)
-{
-    internals().rubberBandableEdges.setBottom(rubberBandsAtBottom);
 }
 
 void WebPageProxy::didSetPageScaleFactor(IPC::Connection& connection, double scaleFactor)
