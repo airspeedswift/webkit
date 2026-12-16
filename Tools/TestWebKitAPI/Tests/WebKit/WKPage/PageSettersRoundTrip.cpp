@@ -143,6 +143,11 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetMaintainsInactiveSelection(page, true);
     WKPageSetMaintainsInactiveSelection(page, false);
 
+    // These send to every web content process of the page; with nothing to hide or clear, they change nothing.
+    WKPageHideFindUI(page);
+    WKPageClearLoadedSubresourceDomains(page);
+    WKPageHideFindUI(page);
+
     // The page still answers after all the messages above.
     waitForWebProcess(page);
 }
