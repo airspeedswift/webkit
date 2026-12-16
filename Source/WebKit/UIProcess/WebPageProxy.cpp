@@ -7596,11 +7596,6 @@ void WebPageProxy::windowScreenDidChange(PlatformDisplayID displayID)
 #endif
 }
 
-float WebPageProxy::deviceScaleFactor() const
-{
-    return m_customDeviceScaleFactor.value_or(m_intrinsicDeviceScaleFactor);
-}
-
 void WebPageProxy::setCustomDeviceScaleFactor(float customScaleFactor, CompletionHandler<void()>&& completionHandler)
 {
     if (m_customDeviceScaleFactor && m_customDeviceScaleFactor.value() == customScaleFactor) {
@@ -7639,11 +7634,6 @@ void WebPageProxy::accessibilitySettingsDidChange()
     forEachWebContentProcess([](auto& process, auto pageID) {
         process.send(Messages::WebPage::AccessibilitySettingsDidChange(), pageID);
     });
-}
-
-ContentInversion WebPageProxy::contentInversion() const
-{
-    return internals().contentInversion;
 }
 
 void WebPageProxy::fixedLayoutSizeDidChange(IntSize size)

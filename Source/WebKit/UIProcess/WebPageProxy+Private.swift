@@ -1255,6 +1255,18 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func deviceScaleFactor() -> Float {
+        customDeviceScaleFactor().value ?? intrinsicDeviceScaleFactor()
+    }
+
+    @cxx
+    @implementation
+    func contentInversion() -> WebKit.ContentInversion {
+        WebKit.WebPageProxy.Internals.fromPage(self).contentInversion
+    }
+
+    @cxx
+    @implementation
     func setContentInversion(_ contentInversion: WebKit.ContentInversion) {
         let internals = WebKit.WebPageProxy.Internals.fromPage(self)
         guard contentInversion != internals.contentInversion else {
