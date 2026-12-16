@@ -46,6 +46,11 @@ static void didEvaluateScript(WKTypeRef, WKErrorRef, void*)
     didRunScript = true;
 }
 
+static void didProcessPendingEvents(void* context)
+{
+    *static_cast<bool*>(context) = true;
+}
+
 // Waits for a reply from the web process, which arrives after every message it sent before it.
 static void waitForWebProcess(WKPageRef page)
 {
@@ -153,6 +158,24 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetMayStartMediaWhenInWindow(page, false);
     WKPageSetMayStartMediaWhenInWindow(page, false);
     WKPageSetMayStartMediaWhenInWindow(page, true);
+
+    WKSize fixedLayoutSize = WKPageFixedLayoutSize(page);
+    WKPageSetFixedLayoutSize(page, WKSizeMake(320, 240));
+    EXPECT_EQ(320, WKPageFixedLayoutSize(page).width);
+    EXPECT_EQ(240, WKPageFixedLayoutSize(page).height);
+    WKPageSetFixedLayoutSize(page, fixedLayoutSize);
+    EXPECT_EQ(fixedLayoutSize.width, WKPageFixedLayoutSize(page).width);
+    EXPECT_EQ(fixedLayoutSize.height, WKPageFixedLayoutSize(page).height);
+
+    // With no event pending, each callback runs once the queue is found empty.
+    bool didProcessMouseEvents = false;
+    WKPageDoAfterProcessingAllPendingMouseEvents(page, &didProcessMouseEvents, didProcessPendingEvents);
+    Util::run(&didProcessMouseEvents);
+#if !PLATFORM(COCOA)
+    bool didProcessKeyEvents = false;
+    WKPageDoAfterProcessingAllPendingKeyEvents(page, &didProcessKeyEvents, didProcessPendingEvents);
+    Util::run(&didProcessKeyEvents);
+#endif
 
     // The page still answers after all the messages above.
     waitForWebProcess(page);
