@@ -40,6 +40,7 @@
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -97,7 +98,7 @@ public:
     virtual ~NetworkDataTaskClient() { }
 };
 
-class NetworkDataTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<NetworkDataTask, WTF::DestructionThread::Main> {
+class SWIFT_NONSENDABLE NetworkDataTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<NetworkDataTask, WTF::DestructionThread::Main> {
 public:
     static Ref<NetworkDataTask> create(NetworkSession&, NetworkDataTaskClient&, const NetworkLoadParameters&);
 
@@ -197,6 +198,18 @@ protected:
     bool m_dataTaskIsForMainFrameNavigation { false };
     bool m_failureScheduled { false };
     bool m_isInitiatedByWorker { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkDataTask, derefNetworkDataTask);
 
 } // namespace WebKit
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+SWIFT_UNSAFE inline void refNetworkDataTask(WebKit::NetworkDataTask* WTF_NONNULL task)
+{
+    task->ref();
+}
+
+SWIFT_UNSAFE inline void derefNetworkDataTask(WebKit::NetworkDataTask* WTF_NONNULL task)
+{
+    task->deref();
+}
+#endif
