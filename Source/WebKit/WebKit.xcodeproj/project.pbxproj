@@ -1576,6 +1576,7 @@
 		51A55601128C6D92009ABCEC /* WKContextMenuItemTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 51A55600128C6D92009ABCEC /* WKContextMenuItemTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		51A728DE1B1BAD3800102EEE /* WKBundleNavigationActionPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 51A728DC1B1BAD2D00102EEE /* WKBundleNavigationActionPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		51A7F2F3125BF820008AEB1D /* Logging.h in Headers */ = {isa = PBXBuildFile; fileRef = 51A7F2F2125BF820008AEB1D /* Logging.h */; };
+		7B5E0A1C2F3D4E5600A1B2C4 /* ExpectedValueOrError.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B5E0A1C2F3D4E5600A1B2C3 /* ExpectedValueOrError.h */; };
 		51A9E10B1315CD18009E7031 /* WKKeyValueStorageManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 51A9E1091315CD18009E7031 /* WKKeyValueStorageManager.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		51ACBB82127A8BAD00D203B9 /* WebContextMenuProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = 51ACBB81127A8BAD00D203B9 /* WebContextMenuProxy.h */; };
 		51ACBBA0127A8F2C00D203B9 /* WebContextMenuProxyMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 51ACBB9E127A8F2C00D203B9 /* WebContextMenuProxyMac.h */; };
@@ -9661,6 +9662,7 @@
 		EBF4E32D2C2E0E7D00FAC85C /* MacForwardedNotifications.def */ = {isa = PBXFileReference; lastKnownFileType = text; path = MacForwardedNotifications.def; sourceTree = "<group>"; };
 		EBF4E32E2C2E0E7D00FAC85C /* NonForwardedNotifications.def */ = {isa = PBXFileReference; lastKnownFileType = text; path = NonForwardedNotifications.def; sourceTree = "<group>"; };
 		EBF4E32F2C2E105A00FAC85C /* NotificationAllowLists.xcfilelist */ = {isa = PBXFileReference; lastKnownFileType = text.xcfilelist; path = NotificationAllowLists.xcfilelist; sourceTree = "<group>"; };
+		7B5E0A1C2F3D4E5600A1B2C3 /* ExpectedValueOrError.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExpectedValueOrError.h; sourceTree = "<group>"; };
 		ECA680D31E6904B500731D20 /* ExtraPrivateSymbolsForTAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ExtraPrivateSymbolsForTAPI.h; sourceTree = "<group>"; };
 		ECBFC1DB1E6A4D66000300C7 /* ExtraPublicSymbolsForTAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraPublicSymbolsForTAPI.h; sourceTree = "<group>"; };
 		EE0D3CDC2D3709BE00072978 /* WKStageMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WKStageMode.swift; sourceTree = "<group>"; };
@@ -18160,6 +18162,7 @@
 				CE1A0BCA1A48E6C60054EF74 /* spi */,
 				51B15A7D138439B200321AD8 /* unix */,
 				221419632FEB73BA00C7E2ED /* EditingRangeClamping.cpp */,
+				7B5E0A1C2F3D4E5600A1B2C3 /* ExpectedValueOrError.h */,
 				ECA680D31E6904B500731D20 /* ExtraPrivateSymbolsForTAPI.h */,
 				ECBFC1DB1E6A4D66000300C7 /* ExtraPublicSymbolsForTAPI.h */,
 				E3C788F02D035CED00D6C13D /* LogClient.cpp */,
@@ -19899,6 +19902,7 @@
 				4659F25F275FF6B200BBB369 /* LockdownModeObserver.h in Headers */,
 				E3C788F22D035CED00D6C13D /* LogClient.h in Headers */,
 				51A7F2F3125BF820008AEB1D /* Logging.h in Headers */,
+				7B5E0A1C2F3D4E5600A1B2C4 /* ExpectedValueOrError.h in Headers */,
 				0FDCD7F71D47E92A009F08BC /* LogInitialization.h in Headers */,
 				E326F4DD2CA6C44F00182187 /* LogStream.h in Headers */,
 				E38034DC2C63D6670095F1E0 /* LogStreamMessages.h in Headers */,
