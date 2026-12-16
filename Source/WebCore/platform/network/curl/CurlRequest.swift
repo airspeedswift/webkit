@@ -552,11 +552,10 @@ extension CurlRequestTransfer {
         guard kind == .HeaderOut else {
             return
         }
-        let requestHeader = WTF.makeStringFromLatin1Characters(data)
         CurlActor.shared.assumeIsolated { scheduler in
             let state = scheduler.requestStates.state(identifier)
-            state.requestHeaderSize = Int(requestHeader.length())
-            WebCore.curlAddSentRequestHeaders(requestHeader, &state.requestHeaders)
+            state.requestHeaderSize = data.count
+            curlAddSentRequestHeaders(data, &state.requestHeaders)
         }
     }
 
@@ -725,7 +724,7 @@ extension CurlRequestTransfer {
             var response = WebCore.CurlResponse()
             response.url = url
             response.statusCode = 200
-            response.headers.append(consuming: WebCore.curlConcatenate(curlWTFString("Content-Type: "), mimeType))
+            response.headers.append(consuming: curlConcatenate(curlWTFString("Content-Type: "), mimeType))
 
             transfer.invokeDidReceiveResponse(response) {
                 transfer.startWithJobManager()
@@ -767,8 +766,7 @@ extension CurlRequestTransfer {
 
     private func contentLength(_ state: CurlRequestTransferState) -> Int64? {
         for header in state.response.headers {
-            var length: UInt64 = 0
-            if WebCore.curlContentLengthOfHeader(header, &length) {
+            if let length = curlContentLengthOfHeader(header) {
                 return Int64(truncatingIfNeeded: length)
             }
         }
@@ -1019,6 +1017,60 @@ private func curlHeaderNameStartsWith<CodeUnit: FixedWidthInteger & UnsignedInte
         }
     }
     return true
+}
+
+private let curlContentLengthPrefix: [UInt8] = Array("content-length:".utf8)
+
+// A "Content-Length:" response header's length (CurlRequest::getContentLength's, per header); nil for another header or
+// a value that does not parse.
+private func curlContentLengthOfHeader(_ header: borrowing WTF.String) -> UInt64? {
+    let characters: Span<UInt8> = WebCore.securityPoliciesSpan8(header)
+    let isContentLength: Bool
+    if !characters.isEmpty {
+        isContentLength = curlMultipartStartsWithIgnoringASCIICase(characters, curlContentLengthPrefix)
+    } else {
+        isContentLength = curlMultipartStartsWithIgnoringASCIICase(header.checkedSpan16(), curlContentLengthPrefix)
+    }
+    // The prefix has the first colon, and the value follows it.
+    guard isContentLength else {
+        return nil
+    }
+    let value = header.substring(UInt32(curlContentLengthPrefix.count)).trim { WTF.deprecatedIsSpaceOrNewline($0) }
+    let valueCharacters: Span<UInt8> = WebCore.securityPoliciesSpan8(value)
+    if !valueCharacters.isEmpty {
+        return httpContentLengthValue(valueCharacters)
+    }
+    return httpContentLengthValue(value.checkedSpan16())
+}
+
+// The header fields of the request header curl sent (CURLINFO_HEADER_OUT, Latin-1), its request line dropped, added to
+// the map: String::split("\r\n"), which skips empty entries, then each entry cut at its first colon and trimmed.
+private func curlAddSentRequestHeaders(_ requestHeader: Span<UInt8>, _ headers: inout WebCore.HTTPHeaderMap) {
+    var isRequestLine = true
+    var start = 0
+    while start < requestHeader.count {
+        // A line ends at a carriage return and a line feed, or at the end.
+        var end = start
+        while end < requestHeader.count && !(requestHeader[end] == 0x0D && end + 1 < requestHeader.count && requestHeader[end + 1] == 0x0A) {
+            end += 1
+        }
+        if end > start {
+            if isRequestLine {
+                isRequestLine = false
+            } else {
+                curlAddSentRequestHeader(requestHeader.extracting(start..<end), &headers)
+            }
+        }
+        start = end + 2
+    }
+}
+
+private func curlAddSentRequestHeader(_ line: Span<UInt8>, _ headers: inout WebCore.HTTPHeaderMap) {
+    let header = WTF.makeStringFromLatin1Characters(line)
+    guard let position = UInt32(exactly: header.find(UInt16(UInt8(ascii: ":")))) else {
+        return
+    }
+    headers.add(header.left(position).trim { WTF.deprecatedIsSpaceOrNewline($0) }, header.substring(position + 1).trim { WTF.deprecatedIsSpaceOrNewline($0) })
 }
 
 private func curlIsAppendableHeaderName<CodeUnit: FixedWidthInteger & UnsignedInteger>(_ name: Span<CodeUnit>) -> Bool {

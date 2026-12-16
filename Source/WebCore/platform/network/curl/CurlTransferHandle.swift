@@ -30,6 +30,11 @@ func curlWTFString(_ ascii: Swift.String) -> WTF.String {
     WTF.makeStringFromLatin1Characters(ascii.utf8.span)
 }
 
+// `makeString(first, second)`: the two strings' code units joined (a null String joins as an empty one).
+func curlConcatenate(_ first: borrowing WTF.String, _ second: borrowing WTF.String) -> WTF.String {
+    cookieString((cookieCodeUnits(first) ?? []) + (cookieCodeUnits(second) ?? []))
+}
+
 // ALPN Protocol ID (RFC7301) https://tools.ietf.org/html/rfc7301
 private let httpVersion10 = "http/1.0"
 private let httpVersion11 = "http/1.1"
@@ -184,16 +189,16 @@ struct CurlTransferHandle: ~Copyable {
         let header: WTF.String
         if value.isEmpty() {
             // Insert the ; to tell curl that this header has an empty value.
-            header = WebCore.curlConcatenate(name, curlWTFString(";"))
+            header = curlConcatenate(name, curlWTFString(";"))
         } else {
-            header = WebCore.curlConcatenate(WebCore.curlConcatenate(name, curlWTFString(": ")), value)
+            header = curlConcatenate(curlConcatenate(name, curlWTFString(": ")), value)
         }
         appendRequestHeader(header)
     }
 
     func removeRequestHeader(_ name: WTF.String) {
         // Add a header with no content, the internally used header will get disabled.
-        appendRequestHeader(WebCore.curlConcatenate(name, curlWTFString(":")))
+        appendRequestHeader(curlConcatenate(name, curlWTFString(":")))
     }
 
     func appendRequestHeader(_ header: WTF.String) {

@@ -320,8 +320,6 @@ struct CurlFeatures {
 CurlFeatures curlFeatures();
 String curlErrorDescription(CURLcode);
 
-// The pieces Swift's makeString calls join (Swift has no variadic makeString).
-inline String curlConcatenate(const String& first, const String& second) { return makeString(first, second); }
 // The URL as curl is given it, in UTF-8: without its fragment, which curl would send, and for a file URL without its
 // query.
 inline UTF8CString curlRequestURLString(const URL& url)
@@ -361,22 +359,6 @@ inline void curlSetRequestHeaderMetrics(NetworkLoadMetrics& metrics, uint64_t re
         additionalMetrics->requestHeaders = requestHeaders;
     }
 }
-// A "Content-Length:" response header's length (CurlRequest::getContentLength's, per header), set in length; false for
-// another header or a value that does not parse. An out argument, since on Windows Swift must not use
-// std::optional<uint64_t> through CxxOptional.
-inline bool curlContentLengthOfHeader(const String& header, uint64_t& length)
-{
-    if (!header.startsWithIgnoringASCIICase("content-length:"_s))
-        return false;
-    auto splitPosition = header.find(':');
-    if (splitPosition == notFound)
-        return false;
-    auto parsedLength = parseContentLength(header.substring(splitPosition + 1).trim(deprecatedIsSpaceOrNewline));
-    if (!parsedLength)
-        return false;
-    length = *parsedLength;
-    return true;
-}
 // The scheduler's thread, which Swift holds by this reference: WTF::Thread is not a Swift shared reference. Swift keeps it
 // behind a lock and never hands it across threads, and compares threads by their identifiers.
 struct CurlSchedulerThread {
@@ -389,19 +371,6 @@ SWIFT_UNSAFE CurlSchedulerThread curlCreateSchedulerThread();
 void curlCallOnMainThread(uint64_t hop);
 inline uint32_t curlCurrentThreadIdentifier() { return Thread::currentSingleton().uid(); }
 inline void curlWaitForCompletion(const CurlSchedulerThread& thread) { thread.thread->waitForCompletion(); }
-
-// The header fields of the request header curl sent (CURLINFO_HEADER_OUT), its request line dropped, added to the map.
-inline void curlAddSentRequestHeaders(const String& requestHeader, HTTPHeaderMap& headers)
-{
-    auto headerFields = requestHeader.split("\r\n"_s);
-    if (headerFields.size())
-        headerFields.removeAt(0);
-    for (auto& header : headerFields) {
-        auto position = header.find(':');
-        if (position != notFound)
-            headers.add(header.left(position).trim(deprecatedIsSpaceOrNewline), header.substring(position + 1).trim(deprecatedIsSpaceOrNewline));
-    }
-}
 
 // CStringBase::isNull, which Swift does not find through the per-encoding CString template.
 inline bool curlIsNull(const UTF8CString& string) { return string.isNull(); }
