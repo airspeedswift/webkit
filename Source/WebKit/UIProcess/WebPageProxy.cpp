@@ -16234,14 +16234,6 @@ void WebPageProxy::markProcessesIneligibleForWebProcessCache()
     });
 }
 
-void WebPageProxy::mainFrameProcessDidTerminate(WebProcessProxy& process)
-{
-    clearStateForTerminatedProcess(process);
-
-    if (protect(preferences())->siteIsolationEnabled())
-        protect(browsingContextGroup())->processDidTerminate(*this, process);
-}
-
 void WebPageProxy::nonMainFrameProcessDidTerminate(WebProcessProxy& process)
 {
     stopAllURLSchemeTasks(&process);
@@ -16260,28 +16252,6 @@ bool WebPageProxy::hasCommittedFrameInProcess(const WebProcessProxy& process) co
             return true;
     }
     return false;
-}
-
-void WebPageProxy::dispatchProcessDidTerminate(ProcessID processID, ProcessTerminationScope scope, ProcessTerminationReason reason)
-{
-    if (scope != ProcessTerminationScope::MainFrame && reason == ProcessTerminationReason::Crash)
-        reason = ProcessTerminationReason::NonMainFrameWebContentProcessCrash;
-
-    WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "dispatchProcessDidTerminate: terminatedPID=%d (%" PUBLIC_LOG_STRING "), reason=%" PUBLIC_LOG_STRING, processID, processTerminationScopeToString(scope).characters(), processTerminationReasonToString(reason).characters());
-
-    if (m_isClosed)
-        return;
-
-    switch (scope) {
-    case ProcessTerminationScope::NoFrames:
-        break;
-    case ProcessTerminationScope::Subframes:
-        coalesceSubframeProcessTerminationEvent(reason);
-        break;
-    case ProcessTerminationScope::MainFrame:
-        notifyClientOfMainFrameProcessTerminationEvent(reason);
-        break;
-    }
 }
 
 void WebPageProxy::coalesceSubframeProcessTerminationEvent(ProcessTerminationReason reason)
@@ -16328,12 +16298,6 @@ void WebPageProxy::notifyClientOfCoalescedSubframeTerminationEvent(unsigned term
     auto& terminationEvent = *internals().subframeTerminationEvent;
     terminationEvent.clientNotified = true;
     notifyClientOfProcessTermination(terminationEvent.reason, ProcessTerminationScope::Subframes);
-}
-
-void WebPageProxy::notifyClientOfMainFrameProcessTerminationEvent(ProcessTerminationReason reason)
-{
-    internals().subframeTerminationEvent = std::nullopt;
-    notifyClientOfProcessTermination(reason, ProcessTerminationScope::MainFrame);
 }
 
 void WebPageProxy::notifyClientOfProcessTermination(ProcessTerminationReason reason, ProcessTerminationScope scope)

@@ -623,6 +623,58 @@ extension WebKit.WebPageProxy {
         #endif
     }
 
+    @cxx
+    @implementation
+    func mainFrameProcessDidTerminate(_ process: WebKit.WebProcessProxy) {
+        clearStateForTerminatedProcess(process)
+
+        if preferences().siteIsolationEnabled() {
+            browsingContextGroup().processDidTerminate(self, process)
+        }
+    }
+
+    @cxx
+    @implementation
+    func dispatchProcessDidTerminate(
+        _ processID: ProcessID,
+        _ scope: WebKit.ProcessTerminationScope,
+        _ reason: WebKit.ProcessTerminationReason
+    ) {
+        var reason = reason
+        if scope != .MainFrame && reason == .Crash {
+            reason = .NonMainFrameWebContentProcessCrash
+        }
+
+        let scopeName = WTF.String(WebKit.processTerminationScopeToString(scope)).description
+        let reasonName = WTF.String(WebKit.processTerminationReasonToString(reason)).description
+        let log = WebKit.LogChannel.Loading().releaseLog
+        log.error(
+            "\(releaseLogPrefix(), privacy: .public)dispatchProcessDidTerminate: terminatedPID=\(processID, privacy: .public) (\(scopeName, privacy: .public)), reason=\(reasonName, privacy: .public)"
+        )
+
+        if m_isClosed {
+            return
+        }
+
+        switch scope {
+        case .NoFrames:
+            break
+        case .Subframes:
+            coalesceSubframeProcessTerminationEvent(reason)
+        case .MainFrame:
+            notifyClientOfMainFrameProcessTerminationEvent(reason)
+        @unknown default:
+            break
+        }
+    }
+
+    @cxx
+    @implementation
+    func notifyClientOfMainFrameProcessTerminationEvent(_ reason: WebKit.ProcessTerminationReason) {
+        WebKit.WebPageProxy.Internals.fromPage(self).subframeTerminationEvent = .init()
+        notifyClientOfProcessTermination(reason, .MainFrame)
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"
