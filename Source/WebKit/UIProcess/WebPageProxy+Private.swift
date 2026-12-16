@@ -914,6 +914,68 @@ extension WebKit.WebPageProxy {
         WebKit.WebPageProxy.Internals.fromPage(self).viewExposedRect
     }
 
+    @cxx
+    @implementation
+    func resumeActiveDOMObjectsAndAnimations() {
+        guard hasRunningProcess(), m_areActiveDOMObjectsAndAnimationsSuspended else {
+            return
+        }
+
+        m_areActiveDOMObjectsAndAnimationsSuspended = false
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendResumeActiveDOMObjectsAndAnimations(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func suspendActiveDOMObjectsAndAnimations() {
+        guard hasRunningProcess(), !m_areActiveDOMObjectsAndAnimationsSuspended else {
+            return
+        }
+
+        m_areActiveDOMObjectsAndAnimationsSuspended = true
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSuspendActiveDOMObjectsAndAnimations(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func setAlwaysShowsHorizontalScroller(_ alwaysShowsHorizontalScroller: Bool) {
+        guard alwaysShowsHorizontalScroller != m_alwaysShowsHorizontalScroller else {
+            return
+        }
+
+        m_alwaysShowsHorizontalScroller = alwaysShowsHorizontalScroller
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetAlwaysShowsHorizontalScroller(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                alwaysShowsHorizontalScroller
+            )
+        }
+    }
+
+    @cxx
+    @implementation
+    func setAlwaysShowsVerticalScroller(_ alwaysShowsVerticalScroller: Bool) {
+        guard alwaysShowsVerticalScroller != m_alwaysShowsVerticalScroller else {
+            return
+        }
+
+        m_alwaysShowsVerticalScroller = alwaysShowsVerticalScroller
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetAlwaysShowsVerticalScroller(page.process.ptr(), page.pageID.toUInt64(), alwaysShowsVerticalScroller)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

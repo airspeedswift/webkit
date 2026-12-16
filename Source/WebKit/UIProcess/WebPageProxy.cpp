@@ -7402,30 +7402,6 @@ void WebPageProxy::setCustomUserAgent(String&& customUserAgent)
         setUserAgent(String { m_customUserAgent }, IsCustomUserAgent::Yes);
 }
 
-void WebPageProxy::resumeActiveDOMObjectsAndAnimations()
-{
-    if (!hasRunningProcess() || !m_areActiveDOMObjectsAndAnimationsSuspended)
-        return;
-
-    m_areActiveDOMObjectsAndAnimationsSuspended = false;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::ResumeActiveDOMObjectsAndAnimations(), pageID);
-    });
-}
-
-void WebPageProxy::suspendActiveDOMObjectsAndAnimations()
-{
-    if (!hasRunningProcess() || m_areActiveDOMObjectsAndAnimationsSuspended)
-        return;
-
-    m_areActiveDOMObjectsAndAnimationsSuspended = true;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SuspendActiveDOMObjectsAndAnimations(), pageID);
-    });
-}
-
 void WebPageProxy::suspend(CompletionHandler<void(bool)>&& completionHandler)
 {
     WEBPAGEPROXY_RELEASE_LOG(Loading, "suspend:");
@@ -7864,36 +7840,6 @@ void WebPageProxy::setViewExposedRect(std::optional<WebCore::FloatRect> viewExpo
     if (RefPtr drawingArea = m_drawingArea)
         drawingArea->didChangeViewExposedRect();
 #endif
-}
-
-void WebPageProxy::setAlwaysShowsHorizontalScroller(bool alwaysShowsHorizontalScroller)
-{
-    if (alwaysShowsHorizontalScroller == m_alwaysShowsHorizontalScroller)
-        return;
-
-    m_alwaysShowsHorizontalScroller = alwaysShowsHorizontalScroller;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetAlwaysShowsHorizontalScroller(alwaysShowsHorizontalScroller), pageID);
-    });
-}
-
-void WebPageProxy::setAlwaysShowsVerticalScroller(bool alwaysShowsVerticalScroller)
-{
-    if (alwaysShowsVerticalScroller == m_alwaysShowsVerticalScroller)
-        return;
-
-    m_alwaysShowsVerticalScroller = alwaysShowsVerticalScroller;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetAlwaysShowsVerticalScroller(alwaysShowsVerticalScroller), pageID);
-    });
 }
 
 void WebPageProxy::listenForLayoutMilestones(OptionSet<WebCore::LayoutMilestone> milestones)
