@@ -20799,11 +20799,6 @@ void WebPageProxy::createMediaSessionCoordinator(Ref<MediaSessionCoordinatorProx
 }
 #endif
 
-bool WebPageProxy::shouldEnableLockdownMode() const
-{
-    return m_configuration->lockdownModeEnabled();
-}
-
 EnhancedSecurity WebPageProxy::currentEnhancedSecurityState(const API::WebsitePolicies* websitePolicies) const
 {
     if (protect(preferences())->forceEnhancedSecurity())
