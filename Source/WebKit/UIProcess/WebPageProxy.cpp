@@ -8705,21 +8705,6 @@ void WebPageProxy::updateRenderingWithForcedRepaint(CompletionHandler<void()>&& 
     });
 }
 
-void WebPageProxy::setDevicePostureType(WebCore::DevicePostureType type)
-{
-    if (type == internals().currentDevicePostureType)
-        return;
-
-    internals().currentDevicePostureType = type;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::SetDevicePostureType(type), pageID);
-    });
-}
-
 #if HAVE(WINDOW_CAPTURE)
 RefPtr<TabCaptureWindow> WebPageProxy::tabCaptureWindow()
 {
