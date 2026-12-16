@@ -199,6 +199,14 @@ public:
             return m_networkLoadMetrics.get();
         return nullptr;
     }
+    // An isolated copy for Swift, which imports the pointer getter as an unsafe pointer, and treats the result as
+    // disconnected, so that it may send it to another thread: the metrics hold a non-atomic RefPtr, which a plain copy shares.
+    std::optional<NetworkLoadMetrics> deprecatedNetworkLoadMetricsCopy() const
+    {
+        if (m_networkLoadMetrics)
+            return m_networkLoadMetrics->isolatedCopy();
+        return std::nullopt;
+    }
     void setDeprecatedNetworkLoadMetrics(Box<NetworkLoadMetrics>&& metrics)
     {
         m_networkLoadMetrics = WTF::move(metrics);

@@ -182,6 +182,8 @@ public:
     WEBCORE_EXPORT void setIsTopSite(bool);
 
     WEBCORE_EXPORT const String& httpMethod() const LIFETIME_BOUND;
+    // By value for Swift, which imports the const& getter as a pointer.
+    String httpMethodCopy() const { return httpMethod(); }
     WEBCORE_EXPORT void setHTTPMethod(const String& httpMethod);
     
     WEBCORE_EXPORT const HTTPHeaderMap& httpHeaderFields() const LIFETIME_BOUND;

@@ -64,6 +64,9 @@ public:
     int errorCode() const { lazyInit(); return m_errorCode; }
     const URL& failingURL() const { lazyInit(); return m_failingURL; }
     const String& localizedDescription() const { lazyInit(); return m_localizedDescription; }
+    // By value for Swift, which imports the const& getters as pointers.
+    String domainCopy() const { return domain(); }
+    String localizedDescriptionCopy() const { return localizedDescription(); }
 
     String sanitizedDescription() const { return m_isSanitized  == IsSanitized::Yes ? m_localizedDescription : "Load failed"_s; }
 
