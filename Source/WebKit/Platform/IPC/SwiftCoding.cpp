@@ -108,6 +108,11 @@ bool SwiftDecoder::decodeCacheInfos(WebCore::DOMCacheEngine::CacheInfos& infos)
     return true;
 }
 
+std::optional<SharedBufferReference> SwiftDecoder::decodeSharedBufferReference()
+{
+    return borrowed().decode<SharedBufferReference>();
+}
+
 bool SwiftDecoder::decodeString(String& string)
 {
     auto decoded = borrowed().decode<String>();
@@ -231,6 +236,11 @@ void SwiftReplyEncoder::encodeDOMCacheIdentifier(const WebCore::DOMCacheIdentifi
 void SwiftReplyEncoder::encodeCacheInfos(const WebCore::DOMCacheEngine::CacheInfos& infos)
 {
     encodeWithArgumentCoder(infos);
+}
+
+void SwiftReplyEncoder::encodeSharedBufferReference(const SharedBufferReference& reference)
+{
+    encodeWithArgumentCoder(reference);
 }
 
 void SwiftReplyEncoder::encodeString(const String& string)
