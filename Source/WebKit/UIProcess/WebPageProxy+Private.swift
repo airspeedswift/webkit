@@ -1124,6 +1124,20 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setUserInterfaceLayoutDirection(_ direction: WebCore.UserInterfaceLayoutDirection) {
+        guard hasRunningProcess() else {
+            return
+        }
+        // The message carries the direction as its raw value: LTR is 0, RTL is 1. This equals the C++
+        // static_cast<uint32_t> because UserInterfaceLayoutDirection's underlying type is bool.
+        let rawDirection: UInt32 = direction == .RTL ? 1 : 0
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetUserInterfaceLayoutDirection(page.process.ptr(), page.pageID.toUInt64(), rawDirection)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

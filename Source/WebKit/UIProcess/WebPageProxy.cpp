@@ -19557,16 +19557,6 @@ WebCore::UserInterfaceLayoutDirection WebPageProxy::userInterfaceLayoutDirection
     return protect(pageClient())->userInterfaceLayoutDirection();
 }
 
-void WebPageProxy::setUserInterfaceLayoutDirection(WebCore::UserInterfaceLayoutDirection userInterfaceLayoutDirection)
-{
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetUserInterfaceLayoutDirection(static_cast<uint32_t>(userInterfaceLayoutDirection)), pageID);
-    });
-}
-
 void WebPageProxy::hideValidationMessage()
 {
 #if PLATFORM(COCOA) || PLATFORM(GTK)
