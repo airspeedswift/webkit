@@ -1108,6 +1108,22 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setMediaVolume(_ volume: Float) {
+        guard volume != m_mediaVolume else {
+            return
+        }
+
+        m_mediaVolume = volume
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetMediaVolume(page.process.ptr(), page.pageID.toUInt64(), volume)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

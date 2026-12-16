@@ -159,6 +159,10 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetMayStartMediaWhenInWindow(page, false);
     WKPageSetMayStartMediaWhenInWindow(page, true);
 
+    WKPageSetMediaVolume(page, 0.5);
+    WKPageSetMediaVolume(page, 0.5);
+    WKPageSetMediaVolume(page, 1);
+
     // Setting the same zoom factor again sends nothing; each change is sent to every web content process.
     double textZoomFactor = WKPageGetTextZoomFactor(page);
     WKPageSetTextZoomFactor(page, 2);

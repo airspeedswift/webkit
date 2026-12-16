@@ -13690,21 +13690,6 @@ void WebPageProxy::printFrame(IPC::Connection& connection, FrameIdentifier frame
     });
 }
 
-void WebPageProxy::setMediaVolume(float volume)
-{
-    if (volume == m_mediaVolume)
-        return;
-
-    m_mediaVolume = volume;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::SetMediaVolume(volume), pageID);
-    });
-}
-
 #if ENABLE(MEDIA_STREAM)
 NODELETE static WebCore::MediaProducerMutedStateFlags applyWebAppDesiredMutedKinds(WebCore::MediaProducerMutedStateFlags state, OptionSet<WebCore::MediaProducerMediaCaptureKind> desiredMutedKinds)
 {
