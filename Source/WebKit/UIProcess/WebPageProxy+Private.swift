@@ -1147,6 +1147,15 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setOverriddenMediaType(_ mediaType: WTF.String) {
+        m_overriddenMediaType = mediaType
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetOverriddenMediaType(page.process.ptr(), page.pageID.toUInt64(), mediaType)
+        }
+    }
+
+    @cxx
+    @implementation
     func setContentInversion(_ contentInversion: WebKit.ContentInversion) {
         let internals = WebKit.WebPageProxy.Internals.fromPage(self)
         guard contentInversion != internals.contentInversion else {

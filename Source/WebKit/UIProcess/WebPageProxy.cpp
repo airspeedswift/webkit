@@ -20565,14 +20565,6 @@ std::optional<RegistrableDomain> WebPageProxy::unpartitionedStorageSiteForNaviga
 #endif
 }
 
-void WebPageProxy::setOverriddenMediaType(String mediaType)
-{
-    m_overriddenMediaType = mediaType;
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetOverriddenMediaType(mediaType), pageID);
-    });
-}
-
 void WebPageProxy::loadServiceWorker(const URL& url, bool usingModules, CompletionHandler<void(bool success)>&& completionHandler)
 {
     if (m_isClosed)
