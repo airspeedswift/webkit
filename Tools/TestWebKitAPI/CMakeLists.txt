@@ -560,6 +560,7 @@ if (ENABLE_WEBKIT)
         Tests/WebKit/WKPage/PageLoadEmptyURL.cpp
         Tests/WebKit/WKPage/PageLoadState.cpp
         Tests/WebKit/WKPage/PageSettersRoundTrip.cpp
+        Tests/WebKit/WKPage/PageTryCloseTimeout.cpp
         Tests/WebKit/WKPage/ParentFrame.cpp
         Tests/WebKit/WKPage/PendingAPIRequestURL.cpp
         Tests/WebKit/WKPage/PreventEmptyUserAgent.cpp

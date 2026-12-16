@@ -1189,6 +1189,7 @@
 				WebKit/WKPage/PageLoadEmptyURL.cpp,
 				WebKit/WKPage/PageLoadState.cpp,
 				WebKit/WKPage/PageSettersRoundTrip.cpp,
+				WebKit/WKPage/PageTryCloseTimeout.cpp,
 				WebKit/WKPage/ParentFrame.cpp,
 				WebKit/WKPage/PendingAPIRequestURL.cpp,
 				WebKit/WKPage/PreventEmptyUserAgent.cpp,
