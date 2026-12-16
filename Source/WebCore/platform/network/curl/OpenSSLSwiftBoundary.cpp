@@ -35,16 +35,6 @@
 
 namespace WebCore {
 
-std::optional<Vector<uint8_t>> OpenSSLMemoryBuffer::contents() const
-{
-    char* data = nullptr;
-    auto length = BIO_get_mem_data(m_bio.get(), &data);
-    if (length < 0)
-        return std::nullopt;
-    // BIO_get_mem_data's bytes are the BIO's, length long, until it is next written.
-    return Vector<uint8_t>(byteCast<uint8_t>(unsafeMakeSpan(data, static_cast<size_t>(length))));
-}
-
 namespace {
 
 struct GeneralNamesFree {
@@ -155,12 +145,18 @@ CertificateInfo::CertificateChain OpenSSLCertificateStack::pemChain() const
 {
     CertificateInfo::CertificateChain chain;
     for (int index = 0; index < count(); ++index) {
-        OpenSSLMemoryBuffer buffer;
-        PEM_write_bio_X509(buffer.bio(), sk_X509_value(m_certificates, index));
-        auto pem = buffer.contents();
-        if (!pem)
+        struct BIOFree {
+            void operator()(BIO* bio) const { BIO_free(bio); }
+        };
+        // A memory BIO, which OpenSSL writes the certificate's PEM into; its bytes are copied out.
+        std::unique_ptr<BIO, BIOFree> bio { BIO_new(BIO_s_mem()) };
+        PEM_write_bio_X509(bio.get(), sk_X509_value(m_certificates, index));
+        char* data = nullptr;
+        auto length = BIO_get_mem_data(bio.get(), &data);
+        if (length < 0)
             return { };
-        chain.append(WTF::move(*pem));
+        // BIO_get_mem_data's bytes are the BIO's, length long, until it is next written.
+        chain.append(Vector<uint8_t>(byteCast<uint8_t>(unsafeMakeSpan(data, static_cast<size_t>(length)))));
     }
     return chain;
 }

@@ -39,26 +39,6 @@
 
 namespace WebCore {
 
-// A memory BIO, which OpenSSL writes text into; its contents are copied out. Only the C++ here uses it.
-class OpenSSLMemoryBuffer {
-    WTF_MAKE_NONCOPYABLE(OpenSSLMemoryBuffer);
-public:
-    OpenSSLMemoryBuffer() = default;
-    // Swift imports a noncopyable C++ type only where it can be moved.
-    OpenSSLMemoryBuffer(OpenSSLMemoryBuffer&&) = default;
-
-    BIO* bio() const { return m_bio.get(); }
-
-    // BIO_get_mem_data's bytes, copied; nullopt where it reports a negative length.
-    std::optional<Vector<uint8_t>> contents() const;
-
-private:
-    struct Free {
-        void operator()(BIO* bio) const { BIO_free(bio); }
-    };
-    std::unique_ptr<BIO, Free> m_bio { BIO_new(BIO_s_mem()) };
-};
-
 // A subject alternative name the summary shows, copied: a dNSName keeps only whether it is null (the summary prints
 // the pointer as a bool, as the C++ did), an iPAddress its bytes. Other types, and an iPAddress with no bytes, are left
 // out.
