@@ -5151,16 +5151,6 @@ void WebPageProxy::flushPendingMouseEventCallbacks()
         callback();
 }
 
-void WebPageProxy::doAfterProcessingAllPendingKeyEvents(CompletionHandler<void()>&& action)
-{
-    if (!isProcessingKeyboardEvents()) {
-        action();
-        return;
-    }
-
-    internals().callbackHandlersAfterProcessingPendingKeyEvents.append(WTF::move(action));
-}
-
 void WebPageProxy::flushPendingKeyEventCallbacks()
 {
     for (auto&& callback : std::exchange(internals().callbackHandlersAfterProcessingPendingKeyEvents, { }))

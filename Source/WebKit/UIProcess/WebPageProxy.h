@@ -1622,7 +1622,9 @@ public:
     void didFinishProcessingAllPendingMouseEvents();
     void flushPendingMouseEventCallbacks();
 
-    void doAfterProcessingAllPendingKeyEvents(CompletionHandler<void()>&&);
+    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names this through an alias.
+    using CompletionHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+    void doAfterProcessingAllPendingKeyEvents(CompletionHandlerArgument);
     void didFinishProcessingAllPendingKeyEvents();
     void flushPendingKeyEventCallbacks();
 

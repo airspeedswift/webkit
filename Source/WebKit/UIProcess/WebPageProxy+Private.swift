@@ -771,6 +771,19 @@ extension WebKit.WebPageProxy {
         !WebKit.WebPageProxy.Internals.fromPage(self).keyEventQueue.isEmpty()
     }
 
+    // Runs `action` now when no key event is queued, or else when the last queued one has been processed.
+    @cxx
+    @implementation
+    func doAfterProcessingAllPendingKeyEvents(_ action: WebKit.WebPageProxy.CompletionHandlerArgument) {
+        var handler = action.take()
+        if !isProcessingKeyboardEvents() {
+            handler()
+            return
+        }
+        WebKit.WebPageProxy.Internals.fromPage(self).callbackHandlersAfterProcessingPendingKeyEvents
+            .append(consuming: handler)
+    }
+
     @cxx
     @implementation
     func isProcessingMouseEvents() -> Bool {
