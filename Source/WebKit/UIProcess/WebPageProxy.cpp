@@ -6086,13 +6086,6 @@ void WebPageProxy::touchWithIdentifierWasRemoved(WebCore::PointerID pointerId)
     });
 }
 
-void WebPageProxy::resetPointerCapture()
-{
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::ResetPointerCapture(), pageID);
-    });
-}
-
 #if ENABLE(APP_BOUND_DOMAINS)
 static bool shouldTreatURLProtocolAsAppBound(const URL& requestURL, bool isRunningTest)
 {
@@ -8277,20 +8270,6 @@ void WebPageProxy::scrollTextRangeToVisible(const WebFoundTextRange& range)
         return;
 
     sendToProcessContainingFrame(containingFrame->frameID(), Messages::WebPage::ScrollTextRangeToVisible(range));
-}
-
-void WebPageProxy::clearAllDecoratedFoundText()
-{
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::ClearAllDecoratedFoundText(), pageID);
-    });
-}
-
-void WebPageProxy::didBeginTextSearchOperation()
-{
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::DidBeginTextSearchOperation(), pageID);
-    });
 }
 
 void WebPageProxy::requestRectForFoundTextRange(const WebFoundTextRange& range, CompletionHandler<void(WebCore::FloatRect)>&& callbackFunction)
@@ -20399,13 +20378,6 @@ void WebPageProxy::simulateDeviceMotionChange(double xAcceleration, double yAcce
     });
 }
 
-void WebPageProxy::simulateDeviceOrientationChange(double alpha, double beta, double gamma)
-{
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::SimulateDeviceOrientationChange(alpha, beta, gamma), pageID);
-    });
-}
-
 #if ENABLE(DATA_DETECTION)
 
 void WebPageProxy::detectDataInAllFrames(OptionSet<WebCore::DataDetectorType> types, CompletionHandler<void(DataDetectionResult&&)>&& completionHandler)
@@ -20811,14 +20783,6 @@ void WebPageProxy::setOverriddenMediaType(String mediaType)
     m_overriddenMediaType = mediaType;
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::SetOverriddenMediaType(mediaType), pageID);
-    });
-}
-
-void WebPageProxy::setIsTakingSnapshotsForApplicationSuspension(bool isTakingSnapshotsForApplicationSuspension)
-{
-    m_isTakingSnapshotsForApplicationSuspension = isTakingSnapshotsForApplicationSuspension;
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetIsTakingSnapshotsForApplicationSuspension(isTakingSnapshotsForApplicationSuspension), pageID);
     });
 }
 

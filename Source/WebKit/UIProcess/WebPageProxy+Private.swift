@@ -859,6 +859,51 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func clearAllDecoratedFoundText() {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendClearAllDecoratedFoundText(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func didBeginTextSearchOperation() {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendDidBeginTextSearchOperation(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func resetPointerCapture() {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendResetPointerCapture(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func setIsTakingSnapshotsForApplicationSuspension(_ isTakingSnapshotsForApplicationSuspension: Bool) {
+        m_isTakingSnapshotsForApplicationSuspension = isTakingSnapshotsForApplicationSuspension
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetIsTakingSnapshotsForApplicationSuspension(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                isTakingSnapshotsForApplicationSuspension
+            )
+        }
+    }
+
+    @cxx
+    @implementation
+    func simulateDeviceOrientationChange(_ alpha: Double, _ beta: Double, _ gamma: Double) {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSimulateDeviceOrientationChange(page.process.ptr(), page.pageID.toUInt64(), alpha, beta, gamma)
+        }
+    }
+
+    @cxx
+    @implementation
     func fixedLayoutSize() -> WebCore.IntSize {
         WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize
     }
