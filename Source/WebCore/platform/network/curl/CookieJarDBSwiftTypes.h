@@ -26,15 +26,12 @@
 #pragma once
 
 // What the curl back end's cookie database (CookieJarDB.swift) needs from C++ that Swift cannot spell itself: the
-// containers it hands back to CookieJarDB.cpp, SQLite's result codes, and by-value forms of the calls that take a
-// StringView, read a URL's StringView parts or take default arguments.
+// containers it hands back to CookieJarDB.cpp, and by-value forms of the calls that take a StringView, read a URL's
+// StringView parts or take default arguments.
 
 #include "Cookie.h"
-#include "SQLiteDatabase.h"
-#include "SQLiteStatement.h"
 #include "SameSiteInfo.h"
 #include <optional>
-#include <sqlite3.h>
 #include <wtf/HashSet.h>
 #include <wtf/URL.h>
 #include <wtf/Vector.h>
@@ -54,17 +51,6 @@ struct CurlCookieSearchResult {
     bool isValid { false };
 };
 
-inline constexpr int curlCookieSQLiteOK = SQLITE_OK;
-inline constexpr int curlCookieSQLiteRow = SQLITE_ROW;
-inline constexpr int curlCookieSQLiteDone = SQLITE_DONE;
-inline constexpr int curlCookieSQLiteCorrupt = SQLITE_CORRUPT;
-inline constexpr int curlCookieSQLiteError = SQLITE_ERROR;
-inline constexpr int curlCookieSQLiteFormat = SQLITE_FORMAT;
-inline constexpr int curlCookieSQLiteNotADatabase = SQLITE_NOTADB;
-
-inline bool curlCookieOpenDatabase(SQLiteDatabase& database, const String& path) { return database.open(path); }
-inline void curlCookieSetSynchronousNormal(SQLiteDatabase& database) { database.setSynchronous(SQLiteDatabase::SyncNormal); }
-
 inline void curlCookieAppend(CurlCookieVector& cookies, const Cookie& cookie) { cookies.append(cookie); }
 inline void curlCookieAddDomain(CurlCookieDomainSet& domains, const String& domain) { domains.add(domain); }
 inline bool curlCookieHasExpires(const Cookie& cookie) { return !!cookie.expires; }
@@ -82,13 +68,9 @@ inline void curlCookieSetSameSite(Cookie& cookie, int sameSite) { cookie.sameSit
 // The parts of a URL the database reads, as Strings.
 inline String curlCookieURLHost(const URL& url) { return url.host().toString(); }
 inline String curlCookieURLPath(const URL& url) { return url.path().toString(); }
-inline bool curlCookieURLIsEmpty(const URL& url) { return url.isEmpty(); }
 inline URL curlCookieURLFromString(const String& string) { return URL({ }, string); }
-inline bool curlCookieURLIsValid(const URL& url) { return url.isValid(); }
 
-// The calls into WebCore CookieJarDB.cpp defines: RegistrableDomain::string() is LIFETIME_BOUND (Swift sees a pointer),
-// and LOG_ERROR is a macro.
-String curlCookieRegistrableDomain(const URL&);
+// The call into WebCore CookieJarDB.cpp defines: LOG_ERROR is a macro.
 void curlCookieLogError(const String&);
 
 } // namespace WebCore

@@ -30,7 +30,6 @@
 
 #include "CookieJarDBSwiftTypes.h"
 #include "Logging.h"
-#include "RegistrableDomain.h"
 #include "SameSiteInfo.h"
 #include "WebCore-Swift.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -134,11 +133,6 @@ bool CookieJarDB::deleteAllCookies()
 }
 
 // The calls CookieJarDB.swift makes through CookieJarDBSwiftTypes.h: what Swift cannot spell itself.
-
-String curlCookieRegistrableDomain(const URL& url)
-{
-    return RegistrableDomain { url }.string();
-}
 
 void curlCookieLogError(const String& message)
 {

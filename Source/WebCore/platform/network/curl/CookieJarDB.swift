@@ -26,9 +26,9 @@ internal import WebCore_Private.Core.Cookie
 internal import WebCore_Private.Core.CookieJarDBSwiftTypes
 internal import WebCore_Private.Core.CurlParsersSwiftTypes
 internal import WebCore_Private.Core.RegistrableDomain
-internal import WebCore_Private.Core.SQLiteDatabase
+internal import WebCore_Private.Core.SQLiteConnection
+internal import WebCore_Private.Core.SQLiteDatabase // Its <sqlite3.h> gives the SQLITE_ codes.
 internal import WebCore_Private.Core.SQLiteFileSystem
-internal import WebCore_Private.Core.SQLiteStatement
 internal import wtf.Core.FileSystem
 internal import wtf.Core.MonotonicTime
 internal import wtf.Core.URL
@@ -50,8 +50,9 @@ final class CurlCookieDatabase {
         case exclusivelyFromMainDocumentDomain = 3
     }
 
-    // The statements prepared when the database opens and reset at each use.
-    private enum PreparedQuery: Int, CaseIterable {
+    // The statements prepared when the database opens, each cached on the connection and reset when its use ends.
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum PreparedQuery: UInt32, CaseIterable, SQLiteStatementKey {
         case setCookie
         case checkExistsCookie
         case checkExistsHTTPOnlyCookie
@@ -60,12 +61,14 @@ final class CurlCookieDatabase {
         case deleteCookiesByDomain
         case deleteCookiesByDomainExceptHTTPOnly
 
-        var sql: Swift.String {
+        var sql: SQLText {
             switch self {
             case .setCookie:
-                "INSERT OR REPLACE INTO Cookie "
-                    + "(name, value, domain, path, expires, size, session, httponly, secure, sameSite) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);"
+                """
+                INSERT OR REPLACE INTO Cookie \
+                (name, value, domain, path, expires, size, session, httponly, secure, sameSite) \
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                """
             case .checkExistsCookie:
                 "SELECT domain FROM Cookie WHERE ((domain = ?) OR (domain GLOB ?));"
             case .checkExistsHTTPOnlyCookie:
@@ -101,18 +104,17 @@ final class CurlCookieDatabase {
     private let isOnMemory: Bool
     private var acceptPolicy = AcceptPolicy.always
     private var detectedDatabaseCorruption = false
-    private let databaseOwner = WebCore.makeSQLiteDatabase()
-    private var statements: InlineArray<7, WebCore.SQLiteStatementOwner?> = InlineArray { _ in nil }
-    // searchCookies' query, made once; the C++ prepared it at each search too.
-    private let searchCookiesSQL = cookieJarString(
-        "SELECT name, value, domain, path, expires, httponly, secure, session, sameSite FROM Cookie WHERE "
-            + "(NOT ((session = 0) AND (expires < ?)))"
-            + "AND (httponly = COALESCE(NULLIF(?, -1), httponly)) "
-            + "AND (secure = COALESCE(NULLIF(?, -1), secure)) "
-            + "AND (session = COALESCE(NULLIF(?, -1), session)) "
-            + "AND ((domain = ?) OR (domain GLOB ?)) "
-            + "ORDER BY length(path) DESC, lastupdated"
-    )
+    private let database = SQLiteDatabase()
+    // searchCookies' query, as the C++ prepared it at each search.
+    private let searchCookiesSQL: SQLText = """
+        SELECT name, value, domain, path, expires, httponly, secure, session, sameSite FROM Cookie WHERE \
+        (NOT ((session = 0) AND (expires < ?)))\
+        AND (httponly = COALESCE(NULLIF(?, -1), httponly)) \
+        AND (secure = COALESCE(NULLIF(?, -1), secure)) \
+        AND (session = COALESCE(NULLIF(?, -1), session)) \
+        AND ((domain = ?) OR (domain GLOB ?)) \
+        ORDER BY length(path) DESC, lastupdated
+        """
 
     @_expose(Cxx)
     init(databasePath: consuming WTF.String) {
@@ -128,7 +130,7 @@ final class CurlCookieDatabase {
 
     @_expose(Cxx)
     func open() {
-        if !database.isOpen() {
+        if !database.isOpen {
             _ = checkDatabaseCorruptionAndRemoveIfNeeded()
             _ = openDatabase()
         }
@@ -157,12 +159,12 @@ final class CurlCookieDatabase {
     @_expose(Cxx)
     func allDomains() -> WebCore.CurlCookieDomainSet {
         var domains = WebCore.CurlCookieDomainSet()
-        let owner = database.prepareStatementForString(cookieJarString("SELECT DISTINCT domain FROM Cookie;"))
-        guard let statement = owner.get() else {
+        guard var statement = try? database.prepare("SELECT DISTINCT domain FROM Cookie;") else {
             return domains
         }
-        while statement.step() == WebCore.curlCookieSQLiteRow {
-            WebCore.curlCookieAddDomain(&domains, statement.columnText(0))
+        // A step error ends the loop, with the domains read so far.
+        _ = try? statement.forEachRow { row in
+            WebCore.curlCookieAddDomain(&domains, row.text(0))
         }
         return domains
     }
@@ -178,7 +180,7 @@ final class CurlCookieDatabase {
         session: WebCore.CurlCookieQueryFlag
     ) -> WebCore.CurlCookieSearchResult {
         var result = WebCore.CurlCookieSearchResult()
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return result
         }
 
@@ -196,124 +198,148 @@ final class CurlCookieDatabase {
             requestPath = cookieRootPath
         }
 
-        let registrableDomain = cookieCodeUnits(WebCore.curlCookieRegistrableDomain(requestURL)) ?? []
+        let registrableDomain = cookieCodeUnits(registrableDomainString(requestURL)) ?? []
 
-        let owner = database.prepareStatementForString(searchCookiesSQL)
-        guard let statement = owner.get() else {
+        guard var statement = try? database.prepare(searchCookiesSQL) else {
             return result
         }
 
+        // A bind that fails leaves the parameter NULL, as the C++'s ignored result did.
         let requestHostString = cookieString(requestHost)
-        _ = statement.bindInt64(1, Int64(WTF.WallTime.now().secondsSinceEpoch().milliseconds()))
-        _ = statement.bindInt(2, cookieQueryValue(httpOnly))
-        _ = statement.bindInt(3, cookieQueryValue(secure))
-        _ = statement.bindInt(4, cookieQueryValue(session))
-        _ = statement.bindString(5, requestHostString)
+        _ = try? statement.bind(Int64(WTF.WallTime.now().secondsSinceEpoch().milliseconds()), at: 1)
+        _ = try? statement.bind(cookieQueryValue(httpOnly), at: 2)
+        _ = try? statement.bind(cookieQueryValue(secure), at: 3)
+        _ = try? statement.bind(cookieQueryValue(session), at: 4)
+        _ = try? statement.bind(text: requestHostString, at: 5)
 
         if WebCore.curlCookieHostIsIPAddress(requestHostString) || cookieFind(UInt16(UInt8(ascii: ".")), in: requestHost) == nil
             || registrableDomain.isEmpty
         {
-            _ = statement.bindNull(6)
+            _ = try? statement.bindNull(at: 6)
         } else {
-            _ = statement.bindString(6, cookieString(cookieSubdomainGlobPrefix + registrableDomain))
+            _ = try? statement.bind(text: cookieString(cookieSubdomainGlobPrefix + registrableDomain), at: 6)
         }
 
         result.isValid = true
         var count = 0
-        while statement.step() == WebCore.curlCookieSQLiteRow {
-            if count > Self.maxCookiesPerDomain {
+        // One row a step: a step error ends the loop, with the cookies read so far, as the C++'s did.
+        while true {
+            let outcome: SearchRowOutcome?
+            do {
+                outcome = try statement.firstRow { row in
+                    if count > Self.maxCookiesPerDomain {
+                        return SearchRowOutcome.stop
+                    }
+
+                    // The name, value and path are kept as the Strings the row holds; only the domain and path are
+                    // read as code units, to match them.
+                    var fields = ParsedCookieFields()
+                    let expires = Double(row.int64(4))
+                    fields.httpOnly = row.int32(5) == 1
+                    fields.secure = row.int32(6) == 1
+                    fields.session = row.int32(7) == 1
+                    fields.sameSite = row.int32(8)
+
+                    // A request from another site gets no Strict cookie, and a Lax one only for a safe top level
+                    // navigation.
+                    if !sameSiteInfo.isSameSite {
+                        if fields.sameSite == cookieSameSiteStrict {
+                            return SearchRowOutcome.skip
+                        }
+                        if fields.sameSite == cookieSameSiteLax
+                            && (!sameSiteInfo.isTopSite || !sameSiteInfo.isSafeHTTPMethod)
+                        {
+                            return SearchRowOutcome.skip
+                        }
+                    }
+
+                    let storedDomain = row.text(2)
+                    let storedDomainUnits = cookieCodeUnits(storedDomain)
+                    let domain = cookieASCIILowercase(storedDomainUnits)
+                    if !cookieDomainMatch(domain, requestHost) {
+                        return SearchRowOutcome.skip
+                    }
+
+                    // RFC 6265, section 5.1.4, "Paths and Path-Match".
+                    let path = row.text(3)
+                    let cookiePath = cookieCodeUnits(path) ?? []
+                    let isPathMatched =
+                        cookiePath == requestPath
+                        || (cookieStartsWith(requestPath, cookiePath)
+                            && cookieEndsWith(cookiePath, UInt16(UInt8(ascii: "/"))))
+                        || (cookieStartsWith(requestPath, cookiePath) && requestPath.count > cookiePath.count
+                            && requestPath[cookiePath.count] == UInt16(UInt8(ascii: "/")))
+                    if !isPathMatched {
+                        return SearchRowOutcome.skip
+                    }
+
+                    if expires != 0 {
+                        fields.expires = expires
+                    }
+                    let cookie = makeCookie(
+                        fields,
+                        name: row.text(0),
+                        value: row.text(1),
+                        domain: cookieLowercasedDomain(storedDomain, storedDomainUnits, domain),
+                        path: path
+                    )
+                    WebCore.curlCookieAppend(&result.cookies, cookie)
+                    count += 1
+                    return SearchRowOutcome.keep
+                }
+            } catch {
                 break
             }
-
-            // The name, value and path are kept as the Strings the row holds; only the domain and path are read
-            // as code units, to match them.
-            var fields = ParsedCookieFields()
-            let expires = Double(statement.columnInt64(4))
-            fields.httpOnly = statement.columnInt(5) == 1
-            fields.secure = statement.columnInt(6) == 1
-            fields.session = statement.columnInt(7) == 1
-            fields.sameSite = statement.columnInt(8)
-
-            // A request from another site gets no Strict cookie, and a Lax one only for a safe top level navigation.
-            if !sameSiteInfo.isSameSite {
-                if fields.sameSite == cookieSameSiteStrict {
-                    continue
-                }
-                if fields.sameSite == cookieSameSiteLax && (!sameSiteInfo.isTopSite || !sameSiteInfo.isSafeHTTPMethod) {
-                    continue
-                }
+            guard let outcome, outcome != .stop else {
+                break
             }
-
-            let storedDomain = statement.columnText(2)
-            let storedDomainUnits = cookieCodeUnits(storedDomain)
-            let domain = cookieASCIILowercase(storedDomainUnits)
-            if !cookieDomainMatch(domain, requestHost) {
-                continue
-            }
-
-            // RFC 6265, section 5.1.4, "Paths and Path-Match".
-            let path = statement.columnText(3)
-            let cookiePath = cookieCodeUnits(path) ?? []
-            let isPathMatched =
-                cookiePath == requestPath
-                || (cookieStartsWith(requestPath, cookiePath) && cookieEndsWith(cookiePath, UInt16(UInt8(ascii: "/"))))
-                || (cookieStartsWith(requestPath, cookiePath) && requestPath.count > cookiePath.count
-                    && requestPath[cookiePath.count] == UInt16(UInt8(ascii: "/")))
-            if !isPathMatched {
-                continue
-            }
-
-            if expires != 0 {
-                fields.expires = expires
-            }
-            let cookie = makeCookie(
-                fields,
-                name: statement.columnText(0),
-                value: statement.columnText(1),
-                domain: cookieLowercasedDomain(storedDomain, storedDomainUnits, domain),
-                path: path
-            )
-            WebCore.curlCookieAppend(&result.cookies, cookie)
-            count += 1
         }
         return result
+    }
+
+    // What searchCookies did with a row: a row that does not match is skipped; one past the limit ends the search.
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum SearchRowOutcome {
+        case skip
+        case keep
+        case stop
     }
 
     @_expose(Cxx)
     func getAllCookies() -> WebCore.CurlCookieVector {
         var cookies = WebCore.CurlCookieVector()
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return cookies
         }
 
-        let owner = database.prepareStatementForString(
-            cookieJarString(
+        guard
+            var statement = try? database.prepare(
                 "SELECT name, value, domain, path, expires, httponly, secure, session, sameSite FROM Cookie"
             )
-        )
-        guard let statement = owner.get() else {
+        else {
             return cookies
         }
 
-        while statement.step() == WebCore.curlCookieSQLiteRow {
+        // A step error ends the loop, with the cookies read so far.
+        _ = try? statement.forEachRow { row in
             var fields = ParsedCookieFields()
-            let storedDomain = statement.columnText(2)
+            let storedDomain = row.text(2)
             let storedDomainUnits = cookieCodeUnits(storedDomain)
             let domain = cookieLowercasedDomain(storedDomain, storedDomainUnits, cookieASCIILowercase(storedDomainUnits))
-            let expires = Double(statement.columnInt64(4))
+            let expires = Double(row.int64(4))
             if expires != 0 {
                 fields.expires = expires
             }
-            fields.httpOnly = statement.columnInt(5) == 1
-            fields.secure = statement.columnInt(6) == 1
-            fields.session = statement.columnInt(7) == 1
-            fields.sameSite = statement.columnInt(8)
+            fields.httpOnly = row.int32(5) == 1
+            fields.secure = row.int32(6) == 1
+            fields.session = row.int32(7) == 1
+            fields.sameSite = row.int32(8)
             let cookie = makeCookie(
                 fields,
-                name: statement.columnText(0),
-                value: statement.columnText(1),
+                name: row.text(0),
+                value: row.text(1),
                 domain: domain,
-                path: statement.columnText(3)
+                path: row.text(3)
             )
             WebCore.curlCookieAppend(&cookies, cookie)
         }
@@ -333,11 +359,11 @@ final class CurlCookieDatabase {
     ) -> Bool {
         // A use below consumes the string (the compiler names no use); a copy is a reference count increment.
         let body = copy body
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return false
         }
 
-        if WebCore.curlCookieURLIsEmpty(url) || body.length() == 0 {
+        if url.isEmpty() || body.length() == 0 {
             return false
         }
 
@@ -394,7 +420,7 @@ final class CurlCookieDatabase {
 
     @_expose(Cxx)
     func deleteCookie(url: borrowing WTF.String, name: borrowing WTF.String) -> Bool {
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return false
         }
 
@@ -404,7 +430,7 @@ final class CurlCookieDatabase {
         }
 
         let urlObject = WebCore.curlCookieURLFromString(cookieString(urlUnits))
-        if WebCore.curlCookieURLIsValid(urlObject) {
+        if urlObject.isValid() {
             return deleteCookieInternal(
                 name: cookieCodeUnits(name),
                 domain: cookieCodeUnits(WebCore.curlCookieURLHost(urlObject)),
@@ -422,25 +448,25 @@ final class CurlCookieDatabase {
 
     @_expose(Cxx)
     func deleteCookiesForHostname(_ hostname: borrowing WTF.String, includeHTTPOnlyCookies: Bool) -> Bool {
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return false
         }
 
         let query: PreparedQuery = includeHTTPOnlyCookies ? .deleteCookiesByDomain : .deleteCookiesByDomainExceptHTTPOnly
-        guard let statement = preparedStatement(query) else {
+        guard var statement = preparedStatement(query) else {
             return false
         }
-        _ = statement.bindString(1, hostname)
-        return checkSQLiteReturnCode(statement.step())
+        _ = try? statement.bind(text: hostname, at: 1)
+        return checkSQLiteReturnCode(stepResult(&statement))
     }
 
     @_expose(Cxx)
     func deleteAllCookies() -> Bool {
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return false
         }
         do {
-            try executeSQLStatement(database.prepareStatementForString(cookieJarString("DELETE FROM Cookie;")))
+            try executeSQLStatement("DELETE FROM Cookie;")
             return true
         } catch {
             return false
@@ -449,16 +475,8 @@ final class CurlCookieDatabase {
 
     // MARK: Opening and closing
 
-    // Never nil: the owner makes its database when it is made, and nothing resets it.
-    private var database: WebCore.SQLiteDatabase {
-        guard let database = databaseOwner.get() else {
-            fatalError("The cookie database owner holds no database")
-        }
-        return database
-    }
-
     private func openDatabase() -> Bool {
-        if database.isOpen() {
+        if database.isOpen {
             return true
         }
 
@@ -495,60 +513,63 @@ final class CurlCookieDatabase {
             throw .unavailable
         }
 
-        if !WebCore.curlCookieOpenDatabase(database, databasePath) {
+        do {
+            try database.open(path: sqliteSwiftString(databasePath))
+        } catch {
             logError(
                 "Failed to open cookie database ",
                 databasePath,
                 cookieJarString(": "),
-                database.lastErrorMessage()
+                lastErrorMessage()
             )
-            throw Self.error(forSQLiteResult: database.lastError())
+            throw Self.error(forSQLiteResult: error.extendedCode)
         }
 
         if existsDatabaseFile {
             try checkDatabaseValidity()
         }
 
-        if !isOnMemory && !database.turnOnIncrementalAutoVacuum() {
+        if !isOnMemory && !turnOnIncrementalAutoVacuum() {
             logError(
                 "Unable to turn on incremental auto-vacuum (",
-                WTF.String.number(Int64(database.lastError())),
+                WTF.String.number(Int64(database.lastErrorCode)),
                 cookieJarString(" "),
-                database.lastErrorMessage(),
+                lastErrorMessage(),
                 cookieJarString(")")
             )
         }
 
         if existsDatabaseFile {
             try verifySchemaVersion()
-            try executeSQLStatement(
-                database.prepareStatementForString(cookieJarString("DELETE FROM Cookie WHERE session = 1;"))
-            )
+            try executeSQLStatement("DELETE FROM Cookie WHERE session = 1;")
         } else {
-            let createStatements = [
-                "CREATE TABLE IF NOT EXISTS Cookie ("
-                    + "  name TEXT NOT NULL,"
-                    + "  value TEXT,"
-                    + "  domain TEXT NOT NULL,"
-                    + "  path TEXT NOT NULL,"
-                    + "  expires INTEGER NOT NULL,"
-                    + "  size INTEGER NOT NULL,"
-                    + "  session INTEGER NOT NULL,"
-                    + "  httponly INTEGER NOT NULL DEFAULT 0,"
-                    + "  secure INTEGER NOT NULL DEFAULT 0,"
-                    + "  sameSite INTEGER NOT NULL DEFAULT 0,"
-                    + "  lastupdated INTEGER NOT NULL DEFAULT CURRENT_TIMESTAMP, "
-                    + "  UNIQUE(name, domain, path));",
+            let createStatements: [SQLText] = [
+                """
+                CREATE TABLE IF NOT EXISTS Cookie (\
+                  name TEXT NOT NULL,\
+                  value TEXT,\
+                  domain TEXT NOT NULL,\
+                  path TEXT NOT NULL,\
+                  expires INTEGER NOT NULL,\
+                  size INTEGER NOT NULL,\
+                  session INTEGER NOT NULL,\
+                  httponly INTEGER NOT NULL DEFAULT 0,\
+                  secure INTEGER NOT NULL DEFAULT 0,\
+                  sameSite INTEGER NOT NULL DEFAULT 0,\
+                  lastupdated INTEGER NOT NULL DEFAULT CURRENT_TIMESTAMP, \
+                  UNIQUE(name, domain, path));
+                """,
                 "CREATE INDEX IF NOT EXISTS domain_index ON Cookie(domain);",
                 "CREATE INDEX IF NOT EXISTS path_index ON Cookie(path);",
-                "PRAGMA user_version=" + Swift.String(Self.schemaVersion),
+                "PRAGMA user_version=\(Self.schemaVersion)",
             ]
             for sql in createStatements {
-                try executeSQLStatement(database.prepareStatementForString(cookieJarString(sql)))
+                try executeSQLStatement(sql)
             }
         }
 
-        WebCore.curlCookieSetSynchronousNormal(database)
+        // PRAGMA synchronous = 1 (SQLiteDatabase::SyncNormal).
+        _ = try? database.execute("PRAGMA synchronous = 1")
 
         for query in PreparedQuery.allCases {
             try keepPreparedStatement(query)
@@ -556,11 +577,41 @@ final class CurlCookieDatabase {
     }
 
     private func closeDatabase() {
-        if database.isOpen() {
-            for index in statements.indices {
-                statements[index] = nil
+        if database.isOpen {
+            // The cached statements go with the open database; none is in use between calls.
+            _ = try? database.close()
+        }
+    }
+
+    // SQLiteDatabase::turnOnIncrementalAutoVacuum: false, with the connection's last error left in place, when the
+    // mode cannot be read or set.
+    private func turnOnIncrementalAutoVacuum() -> Bool {
+        let autoVacuumNone: Int32 = 0
+        let autoVacuumFull: Int32 = 1
+        let autoVacuumIncremental: Int32 = 2
+
+        var autoVacuumMode = autoVacuumNone
+        do {
+            var statement = try database.prepare("PRAGMA auto_vacuum")
+            // A busy database is left as it is for the next open; any other failure is reported.
+            guard let mode = try statement.firstRow({ $0.int32(0) }) else {
+                return false
             }
-            database.close()
+            autoVacuumMode = mode
+        } catch {
+            return false
+        }
+
+        switch autoVacuumMode {
+        case autoVacuumIncremental:
+            return true
+        case autoVacuumFull:
+            return (try? database.execute("PRAGMA auto_vacuum = 2")) != nil
+        default:
+            if (try? database.execute("PRAGMA auto_vacuum = 2")) == nil {
+                return false
+            }
+            return (try? database.execute("VACUUM;")) != nil
         }
     }
 
@@ -570,7 +621,7 @@ final class CurlCookieDatabase {
 
     private static func error(forSQLiteResult code: Int32) -> DatabaseError {
         switch primarySQLiteResultCode(code) {
-        case WebCore.curlCookieSQLiteCorrupt, WebCore.curlCookieSQLiteFormat, WebCore.curlCookieSQLiteNotADatabase:
+        case SQLITE_CORRUPT, SQLITE_FORMAT, SQLITE_NOTADB:
             .corrupt
         default:
             .unavailable
@@ -578,7 +629,7 @@ final class CurlCookieDatabase {
     }
 
     private static func error(forSchemaResult code: Int32) -> DatabaseError {
-        if primarySQLiteResultCode(code) == WebCore.curlCookieSQLiteError {
+        if primarySQLiteResultCode(code) == SQLITE_ERROR {
             return .invalidSchema
         }
         return error(forSQLiteResult: code)
@@ -588,7 +639,7 @@ final class CurlCookieDatabase {
         let version = try readSchemaVersion()
         if version == Self.schemaVersion {
             if let code = prepareFailure(of: "SELECT sameSite FROM Cookie LIMIT 0") {
-                logError("Failed to verify cookie database schema: ", database.lastErrorMessage())
+                logError("Failed to verify cookie database schema: ", lastErrorMessage())
                 throw Self.error(forSchemaResult: code)
             }
             return
@@ -599,52 +650,45 @@ final class CurlCookieDatabase {
             logError("Unsupported cookie database version: ", WTF.String.number(Int64(version)))
             throw .invalidSchema
         }
-        var transaction = WebCore.SQLiteTransaction(database, false)
-        transaction.beginTransaction()
-        if !transaction.inProgress() {
-            throw Self.error(forSQLiteResult: database.lastError())
+        // A write transaction, as SQLiteTransaction(database, false) began: BEGIN IMMEDIATE. It rolls back when this
+        // function throws before the commit.
+        let transaction: SQLiteOpenTransaction
+        do {
+            transaction = try database.beginTransaction(.immediate)
+        } catch {
+            throw Self.error(forSQLiteResult: error.extendedCode)
         }
 
-        try executeSQLStatement(
-            database.prepareStatementForString(
-                cookieJarString("ALTER TABLE Cookie ADD COLUMN sameSite INTEGER NOT NULL DEFAULT 0")
-            )
-        )
+        try executeSQLStatement("ALTER TABLE Cookie ADD COLUMN sameSite INTEGER NOT NULL DEFAULT 0")
 
         // Update version.
-        try executeSQLStatement(
-            database.prepareStatementForString(
-                cookieJarString("PRAGMA user_version=" + Swift.String(Self.schemaVersion))
-            )
-        )
-        transaction.commit()
-        if transaction.inProgress() {
+        try executeSQLStatement("PRAGMA user_version=\(Self.schemaVersion)")
+        do {
+            try transaction.commit()
+        } catch {
             logError("Failed to commit cookie database schema migration")
-            throw Self.error(forSQLiteResult: database.lastError())
+            throw Self.error(forSQLiteResult: error.extendedCode)
         }
     }
 
     // The statement that reads the version is gone when this returns, before the migration changes the schema.
     private func readSchemaVersion() throws(DatabaseError) -> Int32 {
-        let owner = database.prepareStatementForString(cookieJarString("PRAGMA user_version"))
-        guard let statement = owner.get() else {
-            logError("Failed to prepare cookie database schema version query: ", database.lastErrorMessage())
-            throw Self.error(forSchemaResult: database.lastError())
+        guard var statement = try? database.prepare("PRAGMA user_version") else {
+            logError("Failed to prepare cookie database schema version query: ", lastErrorMessage())
+            throw Self.error(forSchemaResult: database.lastErrorCode)
         }
 
-        let resultCode = statement.step()
-        if resultCode != WebCore.curlCookieSQLiteRow {
-            logError("Failed to read cookie database schema version: ", database.lastErrorMessage())
-            throw Self.error(forSQLiteResult: resultCode)
+        guard let version = try? statement.firstRow({ $0.int32(0) }) else {
+            logError("Failed to read cookie database schema version: ", lastErrorMessage())
+            throw Self.error(forSQLiteResult: database.lastErrorCode)
         }
-        return statement.columnInt(0)
+        return version
     }
 
     // SQLite's error code when the SQL does not prepare, else nil; the statement is not kept.
-    private func prepareFailure(of sql: Swift.String) -> Int32? {
-        let owner = database.prepareStatementForString(cookieJarString(sql))
-        if owner.get() == nil {
-            return database.lastError()
+    private func prepareFailure(of sql: SQLText) -> Int32? {
+        if (try? database.prepare(sql)) == nil {
+            return database.lastErrorCode
         }
         return nil
     }
@@ -678,42 +722,58 @@ final class CurlCookieDatabase {
         }
 
         let primaryCode = Self.primarySQLiteResultCode(code)
-        return primaryCode == WebCore.curlCookieSQLiteOK || primaryCode == WebCore.curlCookieSQLiteDone
-            || primaryCode == WebCore.curlCookieSQLiteRow
+        return primaryCode == SQLITE_OK || primaryCode == SQLITE_DONE || primaryCode == SQLITE_ROW
+    }
+
+    // The statement's next step as SQLite's result code: SQLITE_ROW, SQLITE_DONE, or the error's.
+    private func stepResult(_ statement: inout SQLiteStatement) -> Int32 {
+        do {
+            return try statement.step() ? SQLITE_ROW : SQLITE_DONE
+        } catch {
+            return error.extendedCode
+        }
+    }
+
+    // The connection's last error message, as the C++'s database.lastErrorMessage() was.
+    private func lastErrorMessage() -> WTF.String {
+        database.connection.lastErrorMessage()
     }
 
     private func checkDatabaseValidity() throws(DatabaseError) {
         if let code = prepareFailure(
-            of: "SELECT name, value, domain, path, expires, size, session, httponly, secure, lastupdated "
-                + "FROM Cookie LIMIT 0"
+            of: """
+                SELECT name, value, domain, path, expires, size, session, httponly, secure, lastupdated \
+                FROM Cookie LIMIT 0
+                """
         ) {
-            logError("Failed to verify cookie database schema: ", database.lastErrorMessage())
+            logError("Failed to verify cookie database schema: ", lastErrorMessage())
             throw Self.error(forSchemaResult: code)
         }
 
-        let owner = database.prepareStatementForString(cookieJarString("PRAGMA quick_check;"))
-        guard let integrity = owner.get() else {
+        guard var integrity = try? database.prepare("PRAGMA quick_check;") else {
             logError("Failed to execute database integrity check")
-            throw Self.error(forSchemaResult: database.lastError())
+            throw Self.error(forSchemaResult: database.lastErrorCode)
         }
 
-        let resultCode = integrity.step()
-        if resultCode != WebCore.curlCookieSQLiteRow {
+        // The first row's text, or the step's result code when there is no row.
+        var resultText = WTF.String()
+        var resultCode = SQLITE_ROW
+        do {
+            if let text = try integrity.firstRow({ $0.text(0) }) {
+                resultText = text
+            } else {
+                resultCode = SQLITE_DONE
+            }
+        } catch {
+            resultCode = error.extendedCode
+        }
+        if resultCode != SQLITE_ROW {
             logError("Integrity quick_check step returned ", WTF.String.number(Int64(resultCode)))
             throw Self.error(forSQLiteResult: resultCode)
         }
 
-        let columns = integrity.columnCount()
-        if columns != 1 {
-            logError(
-                "Received ",
-                WTF.String.number(Int64(columns)),
-                cookieJarString(" columns performing integrity check, should be 1")
-            )
-            throw .corrupt
-        }
-
-        let resultText = integrity.columnText(0)
+        // PRAGMA quick_check yields one column, so the C++'s check of the column count ("Received N columns ...")
+        // has no case left that the text below does not cover.
         if cookieCodeUnits(resultText) != cookieString(ascii: "ok") {
             logError("Cookie database integrity check failed - ", resultText)
             throw .corrupt
@@ -776,29 +836,29 @@ final class CurlCookieDatabase {
             return false
         }
 
-        let registrableDomain = cookieCodeUnits(WebCore.curlCookieRegistrableDomain(url)) ?? []
-        guard let statement = preparedStatement(.checkExistsCookie) else {
+        let registrableDomain = cookieCodeUnits(registrableDomainString(url)) ?? []
+        guard var statement = preparedStatement(.checkExistsCookie) else {
             return false
         }
 
         if cookieIsIPAddress(host) || cookieFind(UInt16(UInt8(ascii: ".")), in: host) == nil || registrableDomain.isEmpty {
-            _ = statement.bindString(1, hostString)
-            _ = statement.bindNull(2)
+            _ = try? statement.bind(text: hostString, at: 1)
+            _ = try? statement.bindNull(at: 2)
         } else {
-            _ = statement.bindString(1, cookieString(registrableDomain))
-            _ = statement.bindString(2, cookieString(cookieSubdomainGlobPrefix + registrableDomain))
+            _ = try? statement.bind(text: cookieString(registrableDomain), at: 1)
+            _ = try? statement.bind(text: cookieString(cookieSubdomainGlobPrefix + registrableDomain), at: 2)
         }
-        return statement.step() == WebCore.curlCookieSQLiteRow
+        return stepResult(&statement) == SQLITE_ROW
     }
 
     private func hasHTTPOnlyCookie(name: CookieCodeUnits?, domain: CookieCodeUnits?, path: CookieCodeUnits?) -> Bool {
-        guard let statement = preparedStatement(.checkExistsHTTPOnlyCookie) else {
+        guard var statement = preparedStatement(.checkExistsHTTPOnlyCookie) else {
             return false
         }
-        _ = statement.bindString(1, cookieString(name))
-        _ = statement.bindString(2, cookieString(domain))
-        _ = statement.bindString(3, cookieString(path))
-        return statement.step() == WebCore.curlCookieSQLiteRow
+        _ = try? statement.bind(text: cookieString(name), at: 1)
+        _ = try? statement.bind(text: cookieString(domain), at: 2)
+        _ = try? statement.bind(text: cookieString(path), at: 3)
+        return stepResult(&statement) == SQLITE_ROW
     }
 
     private func checkSecureCookie(_ cookie: ParsedCookieFields) -> Bool {
@@ -844,7 +904,7 @@ final class CurlCookieDatabase {
 
     // setCookie(const Cookie&)'s body.
     private func store(_ cookie: ParsedCookieFields) -> Bool {
-        if !isEnabled() || !database.isOpen() {
+        if !isEnabled() || !database.isOpen {
             return false
         }
 
@@ -854,75 +914,87 @@ final class CurlCookieDatabase {
             return deleteCookieInternal(name: cookie.name, domain: cookie.domain, path: cookie.path)
         }
 
-        guard let statement = preparedStatement(.setCookie) else {
+        guard var statement = preparedStatement(.setCookie) else {
             return false
         }
 
         // FIXME: Some eviction policy when a domain goes over maxCookiesPerDomain.
-        _ = statement.bindString(1, cookieString(cookie.name))
-        _ = statement.bindString(2, cookieString(cookie.value))
-        _ = statement.bindString(3, cookieString(cookie.domain))
-        _ = statement.bindString(4, cookieString(cookie.path))
-        _ = statement.bindInt64(5, cookie.session ? 0 : cookieExpiresAsInt64(expires))
+        _ = try? statement.bind(text: cookieString(cookie.name), at: 1)
+        _ = try? statement.bind(text: cookieString(cookie.value), at: 2)
+        _ = try? statement.bind(text: cookieString(cookie.domain), at: 3)
+        _ = try? statement.bind(text: cookieString(cookie.path), at: 4)
+        _ = try? statement.bind(cookie.session ? 0 : cookieExpiresAsInt64(expires), at: 5)
         // A String's length is below 2^31, so it fits.
-        _ = statement.bindInt(6, Int32(truncatingIfNeeded: (cookie.value ?? []).count))
-        _ = statement.bindInt(7, cookie.session ? 1 : 0)
-        _ = statement.bindInt(8, cookie.httpOnly ? 1 : 0)
-        _ = statement.bindInt(9, cookie.secure ? 1 : 0)
-        _ = statement.bindInt(10, cookie.sameSite)
-        return checkSQLiteReturnCode(statement.step())
+        _ = try? statement.bind(Int32(truncatingIfNeeded: (cookie.value ?? []).count), at: 6)
+        _ = try? statement.bind(cookie.session ? 1 : 0 as Int32, at: 7)
+        _ = try? statement.bind(cookie.httpOnly ? 1 : 0 as Int32, at: 8)
+        _ = try? statement.bind(cookie.secure ? 1 : 0 as Int32, at: 9)
+        _ = try? statement.bind(cookie.sameSite, at: 10)
+        return checkSQLiteReturnCode(stepResult(&statement))
     }
 
     private func deleteCookieInternal(name: CookieCodeUnits?, domain: CookieCodeUnits?, path: CookieCodeUnits?) -> Bool {
         let hasPath = !(path ?? []).isEmpty
-        guard let statement = preparedStatement(hasPath ? .deleteCookieByNameDomainPath : .deleteCookieByNameDomain) else {
+        guard var statement = preparedStatement(hasPath ? .deleteCookieByNameDomainPath : .deleteCookieByNameDomain) else {
             return false
         }
-        _ = statement.bindString(1, cookieString(name))
-        _ = statement.bindString(2, cookieString(domain))
+        _ = try? statement.bind(text: cookieString(name), at: 1)
+        _ = try? statement.bind(text: cookieString(domain), at: 2)
         if hasPath {
-            _ = statement.bindString(3, cookieString(path))
+            _ = try? statement.bind(text: cookieString(path), at: 3)
         }
-        return checkSQLiteReturnCode(statement.step())
+        return checkSQLiteReturnCode(stepResult(&statement))
     }
 
     // MARK: Statements
 
-    // The prepared statement, reset; nil when the database never opened, or the statement did not prepare. The C++
-    // dereferenced a null statement there: this reports the statement as failed instead.
-    private func preparedStatement(_ query: PreparedQuery) -> WebCore.SQLiteStatement? {
-        guard let statement = statements[query.rawValue]?.get() else {
-            return nil
-        }
-        _ = statement.reset()
-        return statement
+    // The query's cached statement, reset with its bindings cleared; nil when the database never opened, or the statement
+    // did not prepare. The C++ dereferenced a null statement there: this reports the statement as failed instead.
+    private func preparedStatement(_ query: PreparedQuery) -> SQLiteStatement? {
+        try? database.statement(query)
     }
 
     private func keepPreparedStatement(_ query: PreparedQuery) throws(DatabaseError) {
-        let owner = database.prepareStatementForString(cookieJarString(query.sql))
-        if owner.get() == nil {
-            let error = database.lastError()
-            _ = checkSQLiteReturnCode(error)
-            logError("Failed to prepare cookie database statement: ", database.lastErrorMessage())
-            throw Self.error(forSchemaResult: error)
-        }
-        statements[query.rawValue] = consume owner
-    }
-
-    // A statement that did not prepare fails.
-    private func executeSQLStatement(_ owner: consuming WebCore.SQLiteStatementOwner) throws(DatabaseError) {
-        guard let statement = owner.get() else {
-            let error = database.lastError()
-            _ = checkSQLiteReturnCode(error)
-            logError("Failed to prepare sql statement with error: ", database.lastErrorMessage())
-            throw Self.error(forSchemaResult: error)
-        }
-
-        let code = statement.step()
-        if !checkSQLiteReturnCode(code) {
-            logError("Failed to execute SQL error: ", database.lastErrorMessage())
+        // The statement is cached by the connection when it is first made, and reset when this ends.
+        do {
+            _ = try database.statement(query)
+        } catch {
+            let code = error.extendedCode
+            _ = checkSQLiteReturnCode(code)
+            logError("Failed to prepare cookie database statement: ", lastErrorMessage())
             throw Self.error(forSchemaResult: code)
         }
+    }
+
+    // A statement that does not prepare, or does not step to a result, fails.
+    private func executeSQLStatement(_ sql: SQLText) throws(DatabaseError) {
+        var statement: SQLiteStatement
+        do {
+            statement = try database.prepare(sql)
+        } catch {
+            let code = error.extendedCode
+            _ = checkSQLiteReturnCode(code)
+            logError("Failed to prepare sql statement with error: ", lastErrorMessage())
+            throw Self.error(forSchemaResult: code)
+        }
+
+        let code = stepResult(&statement)
+        if !checkSQLiteReturnCode(code) {
+            logError("Failed to execute SQL error: ", lastErrorMessage())
+            throw Self.error(forSchemaResult: code)
+        }
+    }
+
+    // RegistrableDomain::string() as a String of its own: the domain, or "nullOrigin" for none.
+    private func registrableDomainString(_ url: borrowing WTF.URL) -> WTF.String {
+        let domain = WebCore.RegistrableDomain(url)
+        #if compiler(>=6.2) && hasFeature(ImportUnsafeCxxMethodsAsAlwaysUnsafe)
+        // Safety: string() returns a reference into the domain, which this reads and copies out while the domain is alive.
+        return unsafe domain.string().pointee
+        #else
+        // Safety: string() returns a reference into the domain, which this reads and copies out while the domain is alive.
+        return unsafe domain.__stringUnsafe().pointee
+        #endif
     }
 
     private func logError(_ message: StaticString, _ parts: WTF.String...) {
