@@ -7479,12 +7479,6 @@ RefPtr<API::Navigation> WebPageProxy::restoreFromSessionState(SessionState sessi
     return nullptr;
 }
 
-void WebPageProxy::setPageAndTextZoomFactors(double pageZoomFactor, double textZoomFactor)
-{
-    setPageZoomFactor(pageZoomFactor);
-    setTextZoomFactor(textZoomFactor);
-}
-
 // // FIXME: <webkit.org/b/287508> Respect the plugin-specific min/max limits.
 double WebPageProxy::minPageZoomFactor() const
 {

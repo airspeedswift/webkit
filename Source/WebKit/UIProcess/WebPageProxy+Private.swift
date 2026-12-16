@@ -1110,6 +1110,13 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setPageAndTextZoomFactors(_ pageZoomFactor: Double, _ textZoomFactor: Double) {
+        setPageZoomFactor(pageZoomFactor)
+        setTextZoomFactor(textZoomFactor)
+    }
+
+    @cxx
+    @implementation
     func setMediaVolume(_ volume: Float) {
         guard volume != m_mediaVolume else {
             return

@@ -183,6 +183,13 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetPageZoomFactor(page, pageZoomFactor);
     EXPECT_EQ(pageZoomFactor, WKPageGetPageZoomFactor(page));
 
+    WKPageSetPageAndTextZoomFactors(page, 1.25, 1.5);
+    EXPECT_EQ(1.25, WKPageGetPageZoomFactor(page));
+    EXPECT_EQ(1.5, WKPageGetTextZoomFactor(page));
+    WKPageSetPageAndTextZoomFactors(page, pageZoomFactor, textZoomFactor);
+    EXPECT_EQ(pageZoomFactor, WKPageGetPageZoomFactor(page));
+    EXPECT_EQ(textZoomFactor, WKPageGetTextZoomFactor(page));
+
     WKSize fixedLayoutSize = WKPageFixedLayoutSize(page);
     WKPageSetFixedLayoutSize(page, WKSizeMake(320, 240));
     EXPECT_EQ(320, WKPageFixedLayoutSize(page).width);
