@@ -1138,6 +1138,23 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setContentInversion(_ contentInversion: WebKit.ContentInversion) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        guard contentInversion != internals.contentInversion else {
+            return
+        }
+
+        internals.contentInversion = contentInversion
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetContentInversion(page.process.ptr(), page.pageID.toUInt64(), contentInversion)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

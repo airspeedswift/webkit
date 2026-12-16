@@ -7695,21 +7695,6 @@ ContentInversion WebPageProxy::contentInversion() const
     return internals().contentInversion;
 }
 
-void WebPageProxy::setContentInversion(ContentInversion contentInversion)
-{
-    if (internals().contentInversion == contentInversion)
-        return;
-
-    internals().contentInversion = contentInversion;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([contentInversion](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetContentInversion(contentInversion), pageID);
-    });
-}
-
 void WebPageProxy::fixedLayoutSizeDidChange(IntSize size)
 {
     internals().fixedLayoutSize = size;
