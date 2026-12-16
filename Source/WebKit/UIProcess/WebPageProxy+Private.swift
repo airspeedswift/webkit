@@ -759,6 +759,24 @@ extension WebKit.WebPageProxy {
         m_mainFramePluginHandlesPageScaleGesture ? m_pluginScaleFactor : m_pageScaleFactor
     }
 
+    @cxx
+    @implementation
+    func hasQueuedKeyEvent() -> Bool {
+        !WebKit.WebPageProxy.Internals.fromPage(self).keyEventQueue.isEmpty()
+    }
+
+    @cxx
+    @implementation
+    func isProcessingKeyboardEvents() -> Bool {
+        !WebKit.WebPageProxy.Internals.fromPage(self).keyEventQueue.isEmpty()
+    }
+
+    @cxx
+    @implementation
+    func isProcessingMouseEvents() -> Bool {
+        !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty()
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

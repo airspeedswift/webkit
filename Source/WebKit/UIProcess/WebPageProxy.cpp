@@ -5515,11 +5515,6 @@ WebWheelEventCoalescer& WebPageProxy::wheelEventCoalescer()
     return *m_wheelEventCoalescer;
 }
 
-bool WebPageProxy::hasQueuedKeyEvent() const
-{
-    return !internals().keyEventQueue.isEmpty();
-}
-
 const NativeWebKeyboardEvent& WebPageProxy::firstQueuedKeyEvent() const
 {
     return internals().keyEventQueue.first();
@@ -14864,16 +14859,6 @@ void WebPageProxy::startDeferringIntersectionObservations()
 void WebPageProxy::flushDeferredIntersectionObservations()
 {
     sendToEveryWebContentProcess<Messages::WebPage::FlushDeferredIntersectionObservations>();
-}
-
-bool WebPageProxy::isProcessingKeyboardEvents() const
-{
-    return !internals().keyEventQueue.isEmpty();
-}
-
-bool WebPageProxy::isProcessingMouseEvents() const
-{
-    return !internals().mouseEventQueue.isEmpty();
 }
 
 bool WebPageProxy::isProcessingWheelEvents() const
