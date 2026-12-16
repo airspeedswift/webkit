@@ -4219,21 +4219,6 @@ void WebPageProxy::updateFontAttributesAfterEditorStateChange()
     });
 }
 
-void WebPageProxy::setNeedsFontAttributes(bool needsFontAttributes)
-{
-    if (m_needsFontAttributes == needsFontAttributes)
-        return;
-
-    m_needsFontAttributes = needsFontAttributes;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetNeedsFontAttributes(needsFontAttributes), pageID);
-    });
-}
-
 bool WebPageProxy::maintainsInactiveSelection() const
 {
     // Regardless of what the client wants to do, keep selections if a local Inspector is open.
@@ -4331,21 +4316,6 @@ void WebPageProxy::requestFontAttributesAtSelectionStart(CompletionHandler<void(
     sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::RequestFontAttributesAtSelectionStart(), [this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (const WebCore::FontAttributes& attributes) mutable {
         internals().cachedFontAttributesAtSelectionStart = attributes;
         callback(attributes);
-    });
-}
-
-void WebPageProxy::setEditable(bool editable)
-{
-    if (editable == m_isEditable)
-        return;
-
-    m_isEditable = editable;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetEditable(editable), pageID);
     });
 }
 
@@ -14073,21 +14043,6 @@ void WebPageProxy::resumeAllMediaPlayback(CompletionHandler<void()>&& completion
     auto aggregator = CallbackAggregator::create(WTF::move(completionHandler));
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
         webProcess.sendWithAsyncReply(Messages::WebPage::ResumeAllMediaPlayback(), [aggregator] { }, pageID);
-    });
-}
-
-void WebPageProxy::setMayStartMediaWhenInWindow(bool mayStartMedia)
-{
-    if (mayStartMedia == m_mayStartMediaWhenInWindow)
-        return;
-
-    m_mayStartMediaWhenInWindow = mayStartMedia;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetMayStartMediaWhenInWindow(mayStartMedia), pageID);
     });
 }
 

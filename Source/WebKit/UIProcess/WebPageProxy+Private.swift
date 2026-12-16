@@ -976,6 +976,54 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setNeedsFontAttributes(_ needsFontAttributes: Bool) {
+        guard needsFontAttributes != m_needsFontAttributes else {
+            return
+        }
+
+        m_needsFontAttributes = needsFontAttributes
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetNeedsFontAttributes(page.process.ptr(), page.pageID.toUInt64(), needsFontAttributes)
+        }
+    }
+
+    @cxx
+    @implementation
+    func setEditable(_ editable: Bool) {
+        guard editable != m_isEditable else {
+            return
+        }
+
+        m_isEditable = editable
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetEditable(page.process.ptr(), page.pageID.toUInt64(), editable)
+        }
+    }
+
+    @cxx
+    @implementation
+    func setMayStartMediaWhenInWindow(_ mayStartMedia: Bool) {
+        guard mayStartMedia != m_mayStartMediaWhenInWindow else {
+            return
+        }
+
+        m_mayStartMediaWhenInWindow = mayStartMedia
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetMayStartMediaWhenInWindow(page.process.ptr(), page.pageID.toUInt64(), mayStartMedia)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

@@ -148,6 +148,12 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageClearLoadedSubresourceDomains(page);
     WKPageHideFindUI(page);
 
+    // Setting the value the page already has sends nothing; each change is sent to every web content process.
+    WKPageSetMayStartMediaWhenInWindow(page, true);
+    WKPageSetMayStartMediaWhenInWindow(page, false);
+    WKPageSetMayStartMediaWhenInWindow(page, false);
+    WKPageSetMayStartMediaWhenInWindow(page, true);
+
     // The page still answers after all the messages above.
     waitForWebProcess(page);
 }
