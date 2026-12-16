@@ -818,6 +818,7 @@ using ImmersiveElementDetails = Variant<
 using BoolRectEdges = WebCore::RectEdges<bool>;
 using LayerHostingContextID = uint32_t;
 using NetworkResourceLoadIdentifier = ObjectIdentifier<NetworkResourceLoadIdentifierType>;
+using OptionalFloatRect = std::optional<WebCore::FloatRect>;
 using OptionalInt = std::optional<int>;
 using PDFPluginIdentifier = ObjectIdentifier<PDFPluginIdentifierType>;
 using PlaybackSessionContextIdentifier = WebCore::ProcessQualified<WebCore::HTMLMediaElementIdentifier>;
@@ -1764,7 +1765,7 @@ public:
     void setUseFixedLayout(bool);
     void setFixedLayoutSize(const WebCore::IntSize&);
     bool useFixedLayout() const { return m_useFixedLayout; };
-    NODELETE const WebCore::IntSize& fixedLayoutSize() const LIFETIME_BOUND;
+    NODELETE WebCore::IntSize fixedLayoutSize() const;
 
     void setDefaultUnobscuredSize(const WebCore::FloatSize&);
     NODELETE WebCore::FloatSize defaultUnobscuredSize() const;
@@ -1774,7 +1775,7 @@ public:
     NODELETE WebCore::FloatSize maximumUnobscuredSize() const;
 
     void setViewExposedRect(std::optional<WebCore::FloatRect>);
-    NODELETE std::optional<WebCore::FloatRect> viewExposedRect() const;
+    NODELETE OptionalFloatRect viewExposedRect() const;
 
     void setAlwaysShowsHorizontalScroller(bool);
     void setAlwaysShowsVerticalScroller(bool);
