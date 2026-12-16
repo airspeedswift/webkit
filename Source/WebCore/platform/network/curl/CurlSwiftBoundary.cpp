@@ -28,6 +28,7 @@
 
 #include "BlobRegistry.h"
 #include "BlobRegistryImpl.h"
+#include "CurlContext.h"
 #include "CurlStreamSwiftBoundary.h"
 #include "OpenSSLSwiftBoundary.h"
 #include "WebCore-Swift.h"
@@ -132,47 +133,65 @@ CurlEasyHandle::CurlEasyHandle(CurlTransferIdentifier identifier)
 
 CurlEasyHandle::~CurlEasyHandle() = default;
 
-bool curlEasySetTransferCallbacks(CurlTransferIdentifier identifier)
+CURLcode curlEasySet(CurlTransferIdentifier identifier, CURLoption option, int64_t number)
 {
     RefPtr easy = curlEasyHandle(identifier);
     if (!easy)
-        return false;
+        return CURLE_FAILED_INIT;
+    // Each call is made only where the ones before it succeeded.
+    CURLcode result = CURLE_OK;
+    auto set = [&](CURLoption name, auto value) {
+        if (result == CURLE_OK)
+            result = curl_easy_setopt(easy->handle(), name, value);
+    };
     void* userData = easy->callbackData();
-    return curl_easy_setopt(easy->handle(), CURLOPT_HEADERFUNCTION, (curlDataTrampoline<curlTransferDidReceiveHeaderLine, curlWriteResult, 0>)) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_HEADERDATA, userData) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_WRITEFUNCTION, (curlDataTrampoline<curlTransferDidReceiveData, curlWriteResult, 0>)) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_WRITEDATA, userData) == CURLE_OK;
+    switch (option) {
+    case CURLOPT_PROTOCOLS_STR:
+        set(option, "file,http,https");
+        break;
+    case CURLOPT_SHARE:
+        set(option, curlShareHandle().handle());
+        break;
+    case CURLOPT_STDERR:
+#ifndef NDEBUG
+        if (auto* file = curlContextLogFile())
+            set(option, file);
+#endif
+        break;
+    case CURLOPT_HEADERFUNCTION:
+        set(option, curlDataTrampoline<curlTransferDidReceiveHeaderLine, curlWriteResult, 0>);
+        set(CURLOPT_HEADERDATA, userData);
+        set(CURLOPT_WRITEFUNCTION, curlDataTrampoline<curlTransferDidReceiveData, curlWriteResult, 0>);
+        set(CURLOPT_WRITEDATA, userData);
+        break;
+    case CURLOPT_READFUNCTION:
+        set(option, curlDataTrampoline<curlTransferWillSendData, curlReadCallbackResult, CURL_READFUNC_ABORT>);
+        set(CURLOPT_READDATA, userData);
+        break;
+    case CURLOPT_DEBUGFUNCTION:
+        set(option, curlDebugTrampoline);
+        set(CURLOPT_DEBUGDATA, userData);
+        set(CURLOPT_VERBOSE, 1L);
+        break;
+    case CURLOPT_SSL_CTX_FUNCTION:
+        set(CURLOPT_SSL_CTX_DATA, userData);
+        set(option, curlSSLContextTrampoline);
+        break;
+    default:
+        if (option >= CURLOPTTYPE_OFF_T)
+            set(option, static_cast<curl_off_t>(number));
+        else if (option >= CURLOPTTYPE_OBJECTPOINT)
+            set(option, number ? "" : static_cast<const char*>(nullptr));
+        else
+            set(option, static_cast<long>(number));
+    }
+    return result;
 }
 
-bool curlEasySetReadCallback(CurlTransferIdentifier identifier)
+CURLcode curlEasySet(CurlTransferIdentifier identifier, CURLoption option, const ASCIICString& value)
 {
     RefPtr easy = curlEasyHandle(identifier);
-    return easy
-        && curl_easy_setopt(easy->handle(), CURLOPT_READFUNCTION, (curlDataTrampoline<curlTransferWillSendData, curlReadCallbackResult, CURL_READFUNC_ABORT>)) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_READDATA, easy->callbackData()) == CURLE_OK;
-}
-
-bool curlEasySetDebugCallback(CurlTransferIdentifier identifier)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy
-        && curl_easy_setopt(easy->handle(), CURLOPT_DEBUGFUNCTION, curlDebugTrampoline) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_DEBUGDATA, easy->callbackData()) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_VERBOSE, 1L) == CURLE_OK;
-}
-
-bool curlEasySetSSLContextCallback(CurlTransferIdentifier identifier)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy
-        && curl_easy_setopt(easy->handle(), CURLOPT_SSL_CTX_DATA, easy->callbackData()) == CURLE_OK
-        && curl_easy_setopt(easy->handle(), CURLOPT_SSL_CTX_FUNCTION, curlSSLContextTrampoline) == CURLE_OK;
-}
-
-CURLcode curlEasySetShareHandle(CurlTransferIdentifier identifier)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), CURLOPT_SHARE, curlShareHandle().handle()) : CURLE_FAILED_INIT;
+    return easy ? curl_easy_setopt(easy->handle(), option, value.data()) : CURLE_FAILED_INIT;
 }
 
 CURLcode curlEasySetCACertBlob(CurlTransferIdentifier identifier, std::span<const uint8_t> bytes)
@@ -202,26 +221,23 @@ static CURLcode curlAppendToList(const CurlEasyHandle& easy, CurlStringList& lis
     return curl_easy_setopt(easy.handle(), option, list.head());
 }
 
-CURLcode curlEasyAppendRequestHeader(CurlTransferIdentifier identifier, const UTF8CString& header)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curlAppendToList(*easy, easy->requestHeaders(), CURLOPT_HTTPHEADER, header) : CURLE_FAILED_INIT;
-}
-
-CURLcode curlEasyAppendProxyRequestHeader(CurlTransferIdentifier identifier, const UTF8CString& header)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curlAppendToList(*easy, easy->proxyRequestHeaders(), CURLOPT_PROXYHEADER, header) : CURLE_FAILED_INIT;
-}
-
-CURLcode curlEasySetResolve(CurlTransferIdentifier identifier, const UTF8CString& alias)
+CURLcode curlEasySet(CurlTransferIdentifier identifier, CURLoption option, const UTF8CString& value)
 {
     RefPtr easy = curlEasyHandle(identifier);
     if (!easy)
         return CURLE_FAILED_INIT;
-    easy->resolveList().clear();
-    easy->resolveList().append(alias);
-    return curl_easy_setopt(easy->handle(), CURLOPT_RESOLVE, easy->resolveList().head());
+    switch (option) {
+    case CURLOPT_HTTPHEADER:
+        return curlAppendToList(*easy, easy->requestHeaders(), option, value);
+    case CURLOPT_PROXYHEADER:
+        return curlAppendToList(*easy, easy->proxyRequestHeaders(), option, value);
+    case CURLOPT_RESOLVE:
+        easy->resolveList().clear();
+        easy->resolveList().append(value);
+        return curl_easy_setopt(easy->handle(), option, easy->resolveList().head());
+    default:
+        return curl_easy_setopt(easy->handle(), option, byteCast<char>(value.data()));
+    }
 }
 
 // The one maker of the key the three Swift entries take (CurlSwiftBoundaryTypes.h): only the three functions below use

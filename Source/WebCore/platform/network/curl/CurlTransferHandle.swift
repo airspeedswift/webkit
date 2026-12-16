@@ -84,7 +84,7 @@ struct CurlTransferHandle: ~Copyable {
         self.identifier = identifier
         let settings = CurlContextSettings.shared
         setLong(CURLOPT_NOSIGNAL, 1)
-        _ = easySetNullString(CURLOPT_COOKIEFILE)
+        _ = easySet(CURLOPT_COOKIEFILE, 0)
         enableShareHandle()
         enableAcceptEncoding()
         enableAllowedProtocols()
@@ -115,14 +115,14 @@ struct CurlTransferHandle: ~Copyable {
     }
 
     func enableShareHandle() {
-        _ = easySetShareHandle()
+        _ = easySet(CURLOPT_SHARE)
     }
 
     mutating func setURL(_ url: WTF.URL, _ localhostAlias: LocalhostAlias) {
         self.url = url.isolatedCopy()
 
         // Without the fragment, which curl would send, and for a local file without the query.
-        _ = easySetString(CURLOPT_URL, WebCore.curlRequestURLString(url))
+        _ = easySet(CURLOPT_URL, WebCore.curlRequestURLString(url))
         if url.curlProtocolIs("https") {
             enableSSL()
         }
@@ -132,7 +132,7 @@ struct CurlTransferHandle: ~Copyable {
             guard !WebCore.curlIsNull(alias) else {
                 return
             }
-            _ = easySetResolve(alias)
+            _ = easySet(CURLOPT_RESOLVE, alias)
         }
     }
 
@@ -147,12 +147,12 @@ struct CurlTransferHandle: ~Copyable {
             setSslVerifyHost(.strictNameCheck)
         }
 
-        _ = easySetString(CURLOPT_SSL_CIPHER_LIST, settings.cipherList)
+        _ = easySet(CURLOPT_SSL_CIPHER_LIST, settings.cipherList)
         if !WebCore.curlIsNull(settings.ecCurves) {
-            _ = easySetString(CURLOPT_SSL_EC_CURVES, settings.ecCurves)
+            _ = easySet(CURLOPT_SSL_EC_CURVES, settings.ecCurves)
         }
 
-        _ = easySetSSLContextCallback()
+        _ = easySet(CURLOPT_SSL_CTX_FUNCTION)
 
         #if os(Windows)
         setLong(CURLOPT_SSL_OPTIONS, Int(CURLSSLOPT_NATIVE_CA))
@@ -209,10 +209,10 @@ struct CurlTransferHandle: ~Copyable {
             ? HTTPHeaderCodeUnits.startsWithLettersIgnoringASCIICase(header.checkedSpan16(), proxyPrefix)
             : HTTPHeaderCodeUnits.startsWithLettersIgnoringASCIICase(latin1Header, proxyPrefix)
         if isProxyHeader {
-            _ = easyAppendProxyRequestHeader(WTF.makeUTF8CString(header))
+            _ = easySet(CURLOPT_PROXYHEADER, WTF.makeUTF8CString(header))
             return
         }
-        _ = easyAppendRequestHeader(WTF.makeUTF8CString(header))
+        _ = easySet(CURLOPT_HTTPHEADER, WTF.makeUTF8CString(header))
     }
 
     // MARK: Method
@@ -241,42 +241,42 @@ struct CurlTransferHandle: ~Copyable {
     func enableHttpPostRequest(_ size: Int64) {
         enableHttp()
         setLong(CURLOPT_POST, 1)
-        _ = easySetOffset(CURLOPT_POSTFIELDSIZE_LARGE, size)
+        _ = easySet(CURLOPT_POSTFIELDSIZE_LARGE, size)
     }
 
     func enableHttpPutRequest(_ size: Int64) {
         enableHttp()
         setLong(CURLOPT_UPLOAD, 1)
-        _ = easySetOffset(CURLOPT_INFILESIZE_LARGE, size)
+        _ = easySet(CURLOPT_INFILESIZE_LARGE, size)
     }
 
     func setHttpCustomRequest(_ method: WTF.String) {
         enableHttp()
-        _ = easySetString(CURLOPT_CUSTOMREQUEST, method.ascii())
+        _ = easySet(CURLOPT_CUSTOMREQUEST, method.ascii())
     }
 
     func enableReadCallback() {
-        _ = easySetReadCallback()
+        _ = easySet(CURLOPT_READFUNCTION)
     }
 
     // The header and write callbacks, which the request sets after its method, as the C++ CurlRequest did.
     func enableTransferCallbacks() {
-        _ = easySetTransferCallbacks()
+        _ = easySet(CURLOPT_HEADERFUNCTION)
     }
 
     func enableDebugCallback() {
-        _ = easySetDebugCallback()
+        _ = easySet(CURLOPT_DEBUGFUNCTION)
     }
 
     // MARK: Options
 
     func enableAcceptEncoding() {
         // enable all supported built-in compressions (gzip and deflate) through Accept-Encoding:
-        _ = easySetEmptyString(CURLOPT_ACCEPT_ENCODING)
+        _ = easySet(CURLOPT_ACCEPT_ENCODING, 1)
     }
 
     func enableAllowedProtocols() {
-        _ = easySetAllowedProtocols()
+        _ = easySet(CURLOPT_PROTOCOLS_STR)
     }
 
     func enableAltSvc() {
@@ -293,19 +293,19 @@ struct CurlTransferHandle: ~Copyable {
         altSvcCtrl |= settings.isHttp2Enabled ? Int(CURLALTSVC_H2) : 0
         altSvcCtrl |= settings.isHttp3Enabled ? Int(CURLALTSVC_H3) : 0
 
-        _ = easySetString(CURLOPT_ALTSVC, WTF.makeUTF8CString(file))
+        _ = easySet(CURLOPT_ALTSVC, WTF.makeUTF8CString(file))
         setLong(CURLOPT_ALTSVC_CTRL, altSvcCtrl)
     }
 
     func setHttpAuthUserPass(_ user: WTF.String, _ password: WTF.String, _ authType: Int) {
-        _ = easySetString(CURLOPT_USERNAME, WTF.makeUTF8CString(user))
-        _ = easySetString(CURLOPT_PASSWORD, WTF.makeUTF8CString(password))
+        _ = easySet(CURLOPT_USERNAME, WTF.makeUTF8CString(user))
+        _ = easySet(CURLOPT_PASSWORD, WTF.makeUTF8CString(password))
         setLong(CURLOPT_HTTPAUTH, authType)
     }
 
     func setCACertPath(_ path: WTF.UTF8CString) {
         if !WebCore.curlIsNull(path) {
-            _ = easySetString(CURLOPT_CAINFO, path)
+            _ = easySet(CURLOPT_CAINFO, path)
         }
     }
 
@@ -323,18 +323,18 @@ struct CurlTransferHandle: ~Copyable {
         case .Default:
             // For the proxy set by environment variable
             if !proxy.user().isEmpty() {
-                _ = easySetString(CURLOPT_PROXYUSERNAME, WTF.makeUTF8CString(proxy.user()))
+                _ = easySet(CURLOPT_PROXYUSERNAME, WTF.makeUTF8CString(proxy.user()))
             }
             if !proxy.password().isEmpty() {
-                _ = easySetString(CURLOPT_PROXYPASSWORD, WTF.makeUTF8CString(proxy.password()))
+                _ = easySet(CURLOPT_PROXYPASSWORD, WTF.makeUTF8CString(proxy.password()))
             }
             setLong(CURLOPT_PROXYAUTH, Int(proxy.authMethod()))
         case .NoProxy:
             // Disable the use of a proxy, even if there is an environment variable set for it.
-            _ = easySetEmptyString(CURLOPT_PROXY)
+            _ = easySet(CURLOPT_PROXY, 1)
         case .Custom:
-            _ = easySetString(CURLOPT_PROXY, WTF.makeUTF8CString(proxy.urlCopy()))
-            _ = easySetString(CURLOPT_NOPROXY, WTF.makeUTF8CString(proxy.ignoreHostsCopy()))
+            _ = easySet(CURLOPT_PROXY, WTF.makeUTF8CString(proxy.urlCopy()))
+            _ = easySet(CURLOPT_NOPROXY, WTF.makeUTF8CString(proxy.ignoreHostsCopy()))
             setLong(CURLOPT_PROXYAUTH, Int(proxy.authMethod()))
         @unknown default:
             break
@@ -380,10 +380,8 @@ struct CurlTransferHandle: ~Copyable {
     }
 
     private func enableStdErrIfUsed() {
-        if let logFile = WebCore.curlContextLogFile() {
-            // Safe: this handle's own, on its owner's thread (Easy handle, below); curl only writes to the file.
-            _ = unsafe WebCore.curlEasySetStandardError(identifier, logFile)
-        }
+        // Where the context has a log file, which curl only writes to.
+        _ = easySet(CURLOPT_STDERR)
     }
     #endif
 
@@ -399,8 +397,7 @@ struct CurlTransferHandle: ~Copyable {
 
     // curl reads a long, which is 32 bits on Windows: the value is truncated to it, as the C++'s conversion did.
     private func setLong(_ option: CURLoption, _ value: Int) {
-        // Safe: this handle's own, on its owner's thread (Easy handle, below).
-        _ = unsafe WebCore.curlEasySetLong(identifier, option, CLong(truncatingIfNeeded: value))
+        _ = easySet(option, Int64(truncatingIfNeeded: value))
     }
 
     private func long(_ info: CURLINFO) -> Int? {
@@ -595,39 +592,19 @@ struct CurlTransferHandle: ~Copyable {
         unsafe WebCore.curlEasyPause(identifier, bitmask)
     }
 
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetShareHandle() -> CURLcode {
-        unsafe WebCore.curlEasySetShareHandle(identifier)
+    // Safe: this handle's own, on its owner's thread. A string option takes 0 for NULL and 1 for the empty string, and the options that set more than themselves (curlEasySet) take 0.
+    private func easySet(_ option: CURLoption, _ number: Int64 = 0) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, number)
+    }
+
+    // Safe: this handle's own, on its owner's thread; curl copies the string, and the lists are the handle's.
+    private func easySet(_ option: CURLoption, _ value: WTF.UTF8CString) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, value)
     }
 
     // Safe: this handle's own, on its owner's thread; curl copies the string.
-    private func easySetString(_ option: CURLoption, _ value: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasySetString(identifier, option, value)
-    }
-
-    // Safe: this handle's own, on its owner's thread; curl copies the string.
-    private func easySetString(_ option: CURLoption, _ value: WTF.ASCIICString) -> CURLcode {
-        unsafe WebCore.curlEasySetString(identifier, option, value)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetEmptyString(_ option: CURLoption) -> CURLcode {
-        unsafe WebCore.curlEasySetEmptyString(identifier, option)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetNullString(_ option: CURLoption) -> CURLcode {
-        unsafe WebCore.curlEasySetNullString(identifier, option)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetAllowedProtocols() -> CURLcode {
-        unsafe WebCore.curlEasySetAllowedProtocols(identifier)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetOffset(_ option: CURLoption, _ value: Int64) -> CURLcode {
-        unsafe WebCore.curlEasySetOffset(identifier, option, value)
+    private func easySet(_ option: CURLoption, _ value: WTF.ASCIICString) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, value)
     }
 
     #if !os(Windows)
@@ -636,41 +613,6 @@ struct CurlTransferHandle: ~Copyable {
         unsafe WebCore.curlEasySetCACertBlob(identifier, bytes)
     }
     #endif
-
-    // Safe: this handle's own, on its owner's thread; the list is the handle's.
-    private func easyAppendRequestHeader(_ header: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasyAppendRequestHeader(identifier, header)
-    }
-
-    // Safe: this handle's own, on its owner's thread; the list is the handle's.
-    private func easyAppendProxyRequestHeader(_ header: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasyAppendProxyRequestHeader(identifier, header)
-    }
-
-    // Safe: this handle's own, on its owner's thread; the list is the handle's.
-    private func easySetResolve(_ alias: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasySetResolve(identifier, alias)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetTransferCallbacks() -> Bool {
-        unsafe WebCore.curlEasySetTransferCallbacks(identifier)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetReadCallback() -> Bool {
-        unsafe WebCore.curlEasySetReadCallback(identifier)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetDebugCallback() -> Bool {
-        unsafe WebCore.curlEasySetDebugCallback(identifier)
-    }
-
-    // Safe: this handle's own, on its owner's thread.
-    private func easySetSSLContextCallback() -> Bool {
-        unsafe WebCore.curlEasySetSSLContextCallback(identifier)
-    }
 
     // Safe: this handle's own, on its owner's thread.
     private func easyGetLong(_ info: CURLINFO, _ value: inout CLong) -> CURLcode {

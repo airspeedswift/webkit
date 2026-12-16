@@ -201,11 +201,11 @@ final class CurlStreamHandle {
     private func setUpDefaults() {
         let settings = CurlContextSettings.shared
         setLong(CURLOPT_NOSIGNAL, 1)
-        _ = setNullString(CURLOPT_COOKIEFILE)
-        _ = setShareHandle()
+        _ = set(CURLOPT_COOKIEFILE, 0)
+        _ = set(CURLOPT_SHARE)
         // enable all supported built-in compressions (gzip and deflate) through Accept-Encoding:
-        _ = setEmptyString(CURLOPT_ACCEPT_ENCODING)
-        _ = setAllowedProtocols()
+        _ = set(CURLOPT_ACCEPT_ENCODING, 1)
+        _ = set(CURLOPT_PROTOCOLS_STR)
         enableAltSvc(settings)
         setLong(CURLOPT_DNS_CACHE_TIMEOUT, Self.safeTimeValue(settings.dnsCacheTimeout.seconds()))
         setLong(CURLOPT_CONNECTTIMEOUT, Self.safeTimeValue(settings.connectTimeout.seconds()))
@@ -220,7 +220,7 @@ final class CurlStreamHandle {
 
     private func setURL(_ url: WTF.URL, enableLocalhostAlias: Bool) {
         // Without the fragment, which curl would send, and for a local file without the query.
-        _ = setString(CURLOPT_URL, WebCore.curlRequestURLString(url))
+        _ = set(CURLOPT_URL, WebCore.curlRequestURLString(url))
         if url.curlProtocolIs("https") {
             enableSSL()
         }
@@ -228,7 +228,7 @@ final class CurlStreamHandle {
         if enableLocalhostAlias {
             let alias = WebCore.curlLocalhostAlias(url)
             if !WebCore.curlIsNull(alias) {
-                _ = setResolve(alias)
+                _ = set(CURLOPT_RESOLVE, alias)
             }
         }
     }
@@ -248,12 +248,12 @@ final class CurlStreamHandle {
         setLong(CURLOPT_SSL_VERIFYPEER, settings.ignoreSSLErrors ? 0 : 1)
         setLong(CURLOPT_SSL_VERIFYHOST, settings.ignoreSSLErrors ? 0 : 2)
 
-        _ = setString(CURLOPT_SSL_CIPHER_LIST, settings.cipherList)
+        _ = set(CURLOPT_SSL_CIPHER_LIST, settings.cipherList)
         if !WebCore.curlIsNull(settings.ecCurves) {
-            _ = setString(CURLOPT_SSL_EC_CURVES, settings.ecCurves)
+            _ = set(CURLOPT_SSL_EC_CURVES, settings.ecCurves)
         }
 
-        _ = setSSLContextCallback()
+        _ = set(CURLOPT_SSL_CTX_FUNCTION)
 
         #if os(Windows)
         setLong(CURLOPT_SSL_OPTIONS, Int(CURLSSLOPT_NATIVE_CA))
@@ -261,7 +261,7 @@ final class CurlStreamHandle {
         if !settings.caCertPath.isNull() {
             let path = WTF.makeUTF8CString(settings.caCertPath)
             if !WebCore.curlIsNull(path) {
-                _ = setString(CURLOPT_CAINFO, path)
+                _ = set(CURLOPT_CAINFO, path)
             }
         } else if let caCertData = settings.caCertData.value {
             _ = setCACertBlob(caCertData.span)
@@ -282,7 +282,7 @@ final class CurlStreamHandle {
         altSvcCtrl |= settings.isHttp2Enabled ? Int(CURLALTSVC_H2) : 0
         altSvcCtrl |= settings.isHttp3Enabled ? Int(CURLALTSVC_H3) : 0
 
-        _ = setString(CURLOPT_ALTSVC, WTF.makeUTF8CString(file))
+        _ = set(CURLOPT_ALTSVC, WTF.makeUTF8CString(file))
         setLong(CURLOPT_ALTSVC_CTRL, altSvcCtrl)
     }
 
@@ -292,18 +292,18 @@ final class CurlStreamHandle {
         case .Default:
             // For the proxy set by environment variable
             if !proxy.user().isEmpty() {
-                _ = setString(CURLOPT_PROXYUSERNAME, WTF.makeUTF8CString(proxy.user()))
+                _ = set(CURLOPT_PROXYUSERNAME, WTF.makeUTF8CString(proxy.user()))
             }
             if !proxy.password().isEmpty() {
-                _ = setString(CURLOPT_PROXYPASSWORD, WTF.makeUTF8CString(proxy.password()))
+                _ = set(CURLOPT_PROXYPASSWORD, WTF.makeUTF8CString(proxy.password()))
             }
             setLong(CURLOPT_PROXYAUTH, Int(proxy.authMethod()))
         case .NoProxy:
             // Disable the use of a proxy, even if there is an environment variable set for it.
-            _ = setEmptyString(CURLOPT_PROXY)
+            _ = set(CURLOPT_PROXY, 1)
         case .Custom:
-            _ = setString(CURLOPT_PROXY, WTF.makeUTF8CString(proxy.urlCopy()))
-            _ = setString(CURLOPT_NOPROXY, WTF.makeUTF8CString(proxy.ignoreHostsCopy()))
+            _ = set(CURLOPT_PROXY, WTF.makeUTF8CString(proxy.urlCopy()))
+            _ = set(CURLOPT_NOPROXY, WTF.makeUTF8CString(proxy.ignoreHostsCopy()))
             setLong(CURLOPT_PROXYAUTH, Int(proxy.authMethod()))
         @unknown default:
             break
@@ -344,49 +344,23 @@ final class CurlStreamHandle {
     }
 
     // curl reads a long, which is 32 bits on Windows: the value is truncated to it, as the C++'s conversion did.
-    // Safe: the stream's own handle, on its thread (above).
     private func setLong(_ option: CURLoption, _ value: Int) {
-        _ = unsafe WebCore.curlEasySetLong(identifier, option, CLong(truncatingIfNeeded: value))
+        _ = set(option, Int64(truncatingIfNeeded: value))
+    }
+
+    // Safe: the stream's own handle, on its thread (above). A string option takes 0 for NULL and 1 for the empty string, and the options that set more than themselves (curlEasySet) take 0.
+    private func set(_ option: CURLoption, _ number: Int64 = 0) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, number)
+    }
+
+    // Safe: the stream's own handle, on its thread (above); curl copies the string, and the list is the handle's.
+    private func set(_ option: CURLoption, _ value: WTF.UTF8CString) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, value)
     }
 
     // Safe: the stream's own handle, on its thread (above); curl copies the string.
-    private func setString(_ option: CURLoption, _ value: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasySetString(identifier, option, value)
-    }
-
-    // Safe: the stream's own handle, on its thread (above); curl copies the string.
-    private func setString(_ option: CURLoption, _ value: WTF.ASCIICString) -> CURLcode {
-        unsafe WebCore.curlEasySetString(identifier, option, value)
-    }
-
-    // Safe: the stream's own handle, on its thread (above).
-    private func setEmptyString(_ option: CURLoption) -> CURLcode {
-        unsafe WebCore.curlEasySetEmptyString(identifier, option)
-    }
-
-    // Safe: the stream's own handle, on its thread (above).
-    private func setNullString(_ option: CURLoption) -> CURLcode {
-        unsafe WebCore.curlEasySetNullString(identifier, option)
-    }
-
-    // Safe: the stream's own handle, on its thread (above).
-    private func setAllowedProtocols() -> CURLcode {
-        unsafe WebCore.curlEasySetAllowedProtocols(identifier)
-    }
-
-    // Safe: the stream's own handle, on its thread (above).
-    private func setShareHandle() -> CURLcode {
-        unsafe WebCore.curlEasySetShareHandle(identifier)
-    }
-
-    // Safe: the stream's own handle, on its thread (above); the list is the handle's.
-    private func setResolve(_ alias: WTF.UTF8CString) -> CURLcode {
-        unsafe WebCore.curlEasySetResolve(identifier, alias)
-    }
-
-    // Safe: the stream's own handle, on its thread (above).
-    private func setSSLContextCallback() -> Bool {
-        unsafe WebCore.curlEasySetSSLContextCallback(identifier)
+    private func set(_ option: CURLoption, _ value: WTF.ASCIICString) -> CURLcode {
+        unsafe WebCore.curlEasySet(identifier, option, value)
     }
 
     #if !os(Windows)
@@ -398,11 +372,8 @@ final class CurlStreamHandle {
 
     #if DEBUG
     private func enableStdErrIfUsed() {
-        if let logFile = WebCore.curlContextLogFile() {
-            // Safe: the stream's own handle, on its thread (above); curl only writes to the file, which the context
-            // keeps open for the process's life.
-            _ = unsafe WebCore.curlEasySetStandardError(identifier, logFile)
-        }
+        // Where the context has a log file, which curl only writes to and the context keeps open for the process's life.
+        _ = set(CURLOPT_STDERR)
     }
     #endif
 }

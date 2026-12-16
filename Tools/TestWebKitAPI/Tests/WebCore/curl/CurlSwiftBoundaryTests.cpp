@@ -90,24 +90,25 @@ TEST(CurlSwiftBoundary, UnknownTransferFails)
 
     // A download.
     ASSERT_TRUE(curlEasyCreate(unknown));
-    EXPECT_EQ(curlEasySetAllowedProtocols(unknown), CURLE_OK);
-    EXPECT_EQ(curlEasySetString(unknown, CURLOPT_URL, url), CURLE_OK);
-    EXPECT_TRUE(curlEasySetTransferCallbacks(unknown));
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_PROTOCOLS_STR, 0), CURLE_OK);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_URL, url), CURLE_OK);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_HEADERFUNCTION, 0), CURLE_OK);
     EXPECT_EQ(curlEasyPerform(unknown), CURLE_WRITE_ERROR);
     curlEasyDestroy(unknown);
 
     // An upload.
     ASSERT_TRUE(curlEasyCreate(unknown));
-    EXPECT_EQ(curlEasySetAllowedProtocols(unknown), CURLE_OK);
-    EXPECT_EQ(curlEasySetString(unknown, CURLOPT_URL, url), CURLE_OK);
-    EXPECT_EQ(curlEasySetLong(unknown, CURLOPT_UPLOAD, 1), CURLE_OK);
-    EXPECT_TRUE(curlEasySetReadCallback(unknown));
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_PROTOCOLS_STR, 0), CURLE_OK);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_URL, url), CURLE_OK);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_UPLOAD, 1), CURLE_OK);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_READFUNCTION, 0), CURLE_OK);
     EXPECT_EQ(curlEasyPerform(unknown), CURLE_ABORTED_BY_CALLBACK);
     curlEasyDestroy(unknown);
 
     // A handle that is gone fails every call.
     EXPECT_EQ(curlEasyPerform(unknown), CURLE_FAILED_INIT);
-    EXPECT_FALSE(curlEasySetTransferCallbacks(unknown));
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_HEADERFUNCTION, 0), CURLE_FAILED_INIT);
+    EXPECT_EQ(curlEasySet(unknown, CURLOPT_URL, url), CURLE_FAILED_INIT);
 
     FileSystem::deleteFile(path);
 }

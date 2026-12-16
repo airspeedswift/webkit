@@ -110,7 +110,7 @@ public:
     CURL* handle() const { return m_handle.get(); }
     bool isValid() const { return !!m_handle; }
 
-    // The identifier's address, which curl gives the callbacks as their user data (curlEasySetTransferCallbacks).
+    // The identifier's address, which curl gives the callbacks as their user data (curlEasySet with CURLOPT_HEADERFUNCTION).
     void* callbackData() const { return m_identifier.get(); }
     // The header lists, which the handle owns while curl reads them (curlEasyAppendRequestHeader).
     CurlStringList& requestHeaders() const { return *m_requestHeaders; }
@@ -149,73 +149,23 @@ SWIFT_UNSAFE void curlEasyDestroy(CurlTransferIdentifier);
 // on the thread that uses it, so these are unsafe in Swift, where only the owner's private members call them, with its
 // own identifier: CurlTransferHandle's for a transfer, CurlStreamHandle's for a stream's, on the stream thread.
 
-// curl_easy_setopt, by the type of the option's value.
-SWIFT_UNSAFE inline CURLcode curlEasySetLong(CurlTransferIdentifier identifier, CURLoption option, long value)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, value) : CURLE_FAILED_INIT;
-}
-
-SWIFT_UNSAFE inline CURLcode curlEasySetOffset(CurlTransferIdentifier identifier, CURLoption option, curl_off_t value)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, value) : CURLE_FAILED_INIT;
-}
-
-// curl copies the string (CURLOPT_* string options since 7.17), so it need not outlive the call.
-SWIFT_UNSAFE inline CURLcode curlEasySetString(CurlTransferIdentifier identifier, CURLoption option, const UTF8CString& value)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, byteCast<char>(value.data())) : CURLE_FAILED_INIT;
-}
-
-SWIFT_UNSAFE inline CURLcode curlEasySetString(CurlTransferIdentifier identifier, CURLoption option, const ASCIICString& value)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, value.data()) : CURLE_FAILED_INIT;
-}
-
-SWIFT_UNSAFE inline CURLcode curlEasySetEmptyString(CurlTransferIdentifier identifier, CURLoption option)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, "") : CURLE_FAILED_INIT;
-}
-
-SWIFT_UNSAFE inline CURLcode curlEasySetNullString(CurlTransferIdentifier identifier, CURLoption option)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), option, static_cast<char*>(nullptr)) : CURLE_FAILED_INIT;
-}
-
-SWIFT_UNSAFE inline CURLcode curlEasySetAllowedProtocols(CurlTransferIdentifier identifier)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), CURLOPT_PROTOCOLS_STR, "file,http,https") : CURLE_FAILED_INIT;
-}
-
-// The share handle every easy handle uses (curlShareHandle()).
-SWIFT_UNSAFE CURLcode curlEasySetShareHandle(CurlTransferIdentifier);
-
-SWIFT_UNSAFE inline CURLcode curlEasySetStandardError(CurlTransferIdentifier identifier, FILE* file)
-{
-    RefPtr easy = curlEasyHandle(identifier);
-    return easy ? curl_easy_setopt(easy->handle(), CURLOPT_STDERR, file) : CURLE_FAILED_INIT;
-}
-
+// curl_easy_setopt, by the type of the option's value: the typed forwarders the variadic function needs. A number is
+// a long (truncated to its width) or, for an offset option, a curl_off_t; for an option that takes a string, 0 is NULL
+// and any other number the empty string. A string is copied by curl (CURLOPT_* string options since 7.17), so it need
+// not outlive the call; CURLOPT_HTTPHEADER, CURLOPT_PROXYHEADER and CURLOPT_RESOLVE (whose list holds only this
+// alias) are the handle's own lists while curl reads them, a list given to curl again only when it was empty, as curl
+// keeps its head. These options take a number, ignored, and set more than themselves: CURLOPT_PROTOCOLS_STR (file,
+// http and https), CURLOPT_SHARE (the share handle every easy handle uses, curlShareHandle()), CURLOPT_STDERR (the
+// context's log file, where a debug build has one), CURLOPT_HEADERFUNCTION (the header and write callbacks, which
+// call the transfer's Swift by identifier), CURLOPT_READFUNCTION (the read callback alone, for a request with a body),
+// CURLOPT_DEBUGFUNCTION (the debug callback, with CURLOPT_VERBOSE on, which gives the transfer's Swift the request
+// header curl sent) and CURLOPT_SSL_CTX_FUNCTION (the callback that sets the OpenSSL verifier up on the context
+// before the handshake).
+SWIFT_UNSAFE CURLcode curlEasySet(CurlTransferIdentifier, CURLoption, int64_t number);
+SWIFT_UNSAFE CURLcode curlEasySet(CurlTransferIdentifier, CURLoption, const UTF8CString&);
+SWIFT_UNSAFE CURLcode curlEasySet(CurlTransferIdentifier, CURLoption, const ASCIICString&);
 // curl copies the CA bundle before the call returns (CURL_BLOB_COPY), so the bytes need live only for the call.
 SWIFT_UNSAFE CURLcode curlEasySetCACertBlob(CurlTransferIdentifier, std::span<const uint8_t>);
-// The header lists, which the handle owns while curl reads them.
-SWIFT_UNSAFE CURLcode curlEasyAppendRequestHeader(CurlTransferIdentifier, const UTF8CString&);
-SWIFT_UNSAFE CURLcode curlEasyAppendProxyRequestHeader(CurlTransferIdentifier, const UTF8CString&);
-SWIFT_UNSAFE CURLcode curlEasySetResolve(CurlTransferIdentifier, const UTF8CString&);
-// The header, write and read callbacks, which call the transfer's Swift by identifier.
-SWIFT_UNSAFE bool curlEasySetTransferCallbacks(CurlTransferIdentifier);
-// The read callback alone, for a request with a body.
-SWIFT_UNSAFE bool curlEasySetReadCallback(CurlTransferIdentifier);
-// The debug callback (CURLOPT_VERBOSE on), which gives the transfer's Swift the request header curl sent.
-SWIFT_UNSAFE bool curlEasySetDebugCallback(CurlTransferIdentifier);
-// The SSL context callback, which sets the OpenSSL verifier up on the context before the handshake.
-SWIFT_UNSAFE bool curlEasySetSSLContextCallback(CurlTransferIdentifier);
 
 SWIFT_UNSAFE inline CURLcode curlEasyPerform(CurlTransferIdentifier identifier)
 {
