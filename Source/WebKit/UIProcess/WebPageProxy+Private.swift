@@ -1182,12 +1182,6 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
-    func shouldEnableLockdownMode() -> Bool {
-        configuration().lockdownModeEnabled()
-    }
-
-    @cxx
-    @implementation
     func viewportSizeForCSSViewportUnits() -> WebCore.FloatSize {
         WebKit.WebPageProxy.Internals.fromPage(self).viewportSizeForCSSViewportUnits.value ?? WebCore.FloatSize()
     }
