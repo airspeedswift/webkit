@@ -8201,7 +8201,7 @@ void WebPageProxy::setUseFixedLayout(bool fixed)
     send(Messages::WebPage::SetUseFixedLayout(fixed));
 }
 
-const IntSize& WebPageProxy::fixedLayoutSize() const
+IntSize WebPageProxy::fixedLayoutSize() const
 {
     return internals().fixedLayoutSize;
 }
