@@ -105,6 +105,23 @@ extension WebKit.WebPageProxy {
     }
 }
 
+// The focused frame and the focused-or-main frame that the senders below pass sendTargetProcess() and sendTargetPageID().
+extension WebKit.WebPageProxy {
+    fileprivate func focusedFrameID() -> WebKit.OptionalFrameIdentifier {
+        guard let frame = focusedFrame() else {
+            return WebKit.OptionalFrameIdentifier()
+        }
+        return WebKit.OptionalFrameIdentifier(frame.frameID())
+    }
+
+    fileprivate func focusedOrMainFrameID() -> WebKit.OptionalFrameIdentifier {
+        guard let frame = focusedOrMainFrame() else {
+            return WebKit.OptionalFrameIdentifier()
+        }
+        return WebKit.OptionalFrameIdentifier(frame.frameID())
+    }
+}
+
 // Members of WebPageProxy whose whole work is one message to the web page in the focused frame's process, or the
 // main frame's when no frame has focus: the process and page that sendToFocusedOrMainFrameProcess() picks.
 extension WebKit.WebPageProxy {

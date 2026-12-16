@@ -21787,17 +21787,6 @@ PageIdentifier WebPageProxy::pageIDForFrameForSwift(std::optional<FrameIdentifie
     });
 }
 
-std::optional<FrameIdentifier> WebPageProxy::focusedFrameIDForSwift() const
-{
-    return m_focusedFrame ? std::optional(m_focusedFrame->frameID()) : std::nullopt;
-}
-
-std::optional<FrameIdentifier> WebPageProxy::focusedOrMainFrameIDForSwift() const
-{
-    RefPtr frame = focusedOrMainFrame();
-    return frame ? std::optional(frame->frameID()) : std::nullopt;
-}
-
 template<typename M, typename C>
 std::optional<IPC::AsyncReplyID> WebPageProxy::sendWithAsyncReplyToFocusedOrMainFrameProcess(M&& message, C&& completionHandler, OptionSet<IPC::SendOption> options)
 {
