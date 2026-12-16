@@ -1074,6 +1074,40 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setTextZoomFactor(_ zoomFactor: Double) {
+        guard m_mainFramePluginHandlesPageScaleGesture || m_textZoomFactor != zoomFactor else {
+            return
+        }
+
+        m_textZoomFactor = zoomFactor
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendDidSetTextZoomFactor(page.process.ptr(), page.pageID.toUInt64(), m_textZoomFactor)
+        }
+    }
+
+    @cxx
+    @implementation
+    func setPageZoomFactor(_ zoomFactor: Double) {
+        guard m_mainFramePluginHandlesPageScaleGesture || m_pageZoomFactor != zoomFactor else {
+            return
+        }
+
+        closeOverlayedViews()
+
+        m_pageZoomFactor = zoomFactor
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendDidSetPageZoomFactor(page.process.ptr(), page.pageID.toUInt64(), m_pageZoomFactor)
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"

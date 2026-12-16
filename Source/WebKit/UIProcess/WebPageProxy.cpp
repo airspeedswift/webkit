@@ -7479,38 +7479,6 @@ RefPtr<API::Navigation> WebPageProxy::restoreFromSessionState(SessionState sessi
     return nullptr;
 }
 
-void WebPageProxy::setTextZoomFactor(double zoomFactor)
-{
-    if (!m_mainFramePluginHandlesPageScaleGesture && m_textZoomFactor == zoomFactor)
-        return;
-
-    m_textZoomFactor = zoomFactor;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::DidSetTextZoomFactor(m_textZoomFactor), pageID);
-    });
-}
-
-void WebPageProxy::setPageZoomFactor(double zoomFactor)
-{
-    if (!m_mainFramePluginHandlesPageScaleGesture && m_pageZoomFactor == zoomFactor)
-        return;
-
-    closeOverlayedViews();
-
-    m_pageZoomFactor = zoomFactor;
-
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& webProcess, auto pageID) {
-        webProcess.send(Messages::WebPage::DidSetPageZoomFactor(m_pageZoomFactor), pageID);
-    });
-}
-
 void WebPageProxy::setPageAndTextZoomFactors(double pageZoomFactor, double textZoomFactor)
 {
     setPageZoomFactor(pageZoomFactor);

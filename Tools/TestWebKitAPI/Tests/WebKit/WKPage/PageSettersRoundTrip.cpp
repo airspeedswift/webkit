@@ -159,6 +159,21 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetMayStartMediaWhenInWindow(page, false);
     WKPageSetMayStartMediaWhenInWindow(page, true);
 
+    // Setting the same zoom factor again sends nothing; each change is sent to every web content process.
+    double textZoomFactor = WKPageGetTextZoomFactor(page);
+    WKPageSetTextZoomFactor(page, 2);
+    EXPECT_EQ(2, WKPageGetTextZoomFactor(page));
+    WKPageSetTextZoomFactor(page, 2);
+    WKPageSetTextZoomFactor(page, textZoomFactor);
+    EXPECT_EQ(textZoomFactor, WKPageGetTextZoomFactor(page));
+
+    double pageZoomFactor = WKPageGetPageZoomFactor(page);
+    WKPageSetPageZoomFactor(page, 1.5);
+    EXPECT_EQ(1.5, WKPageGetPageZoomFactor(page));
+    WKPageSetPageZoomFactor(page, 1.5);
+    WKPageSetPageZoomFactor(page, pageZoomFactor);
+    EXPECT_EQ(pageZoomFactor, WKPageGetPageZoomFactor(page));
+
     WKSize fixedLayoutSize = WKPageFixedLayoutSize(page);
     WKPageSetFixedLayoutSize(page, WKSizeMake(320, 240));
     EXPECT_EQ(320, WKPageFixedLayoutSize(page).width);
