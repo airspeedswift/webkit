@@ -3620,7 +3620,7 @@ const std::optional<Color>& WebPageProxy::backgroundColor() const
     return internals().backgroundColor;
 }
 
-void WebPageProxy::setBackgroundColor(const std::optional<Color>& color)
+void WebPageProxy::setBackgroundColor(std::optional<Color> color)
 {
     if (internals().backgroundColor == color)
         return;
@@ -21685,7 +21685,7 @@ std::optional<RegistrableDomain> WebPageProxy::unpartitionedStorageSiteForNaviga
 #endif
 }
 
-void WebPageProxy::setOverriddenMediaType(const String& mediaType)
+void WebPageProxy::setOverriddenMediaType(String mediaType)
 {
     m_overriddenMediaType = mediaType;
     forEachWebContentProcess([&](auto& process, auto pageID) {
