@@ -1156,6 +1156,28 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setBackgroundColor(_ color: WebKit.OptionalColor) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        let current = internals.backgroundColor
+        if let newColor = color.value, let currentColor = current.value {
+            if newColor == currentColor {
+                return
+            }
+        } else if color.hasValue == current.hasValue {
+            return
+        }
+
+        internals.backgroundColor = color
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetBackgroundColor(page.process.ptr(), page.pageID.toUInt64(), color)
+        }
+    }
+
+    @cxx
+    @implementation
     func setContentInversion(_ contentInversion: WebKit.ContentInversion) {
         let internals = WebKit.WebPageProxy.Internals.fromPage(self)
         guard contentInversion != internals.contentInversion else {

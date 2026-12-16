@@ -3579,20 +3579,6 @@ const std::optional<Color>& WebPageProxy::backgroundColor() const
     return internals().backgroundColor;
 }
 
-void WebPageProxy::setBackgroundColor(std::optional<Color> color)
-{
-    if (internals().backgroundColor == color)
-        return;
-
-    internals().backgroundColor = color;
-    if (!hasRunningProcess())
-        return;
-
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetBackgroundColor(color), pageID);
-    });
-}
-
 void WebPageProxy::setObscuredContentInsets(const WebCore::FloatBoxExtent& obscuredContentInsets)
 {
     if (m_internals->obscuredContentInsets == obscuredContentInsets)
