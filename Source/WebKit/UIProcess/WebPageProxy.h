@@ -3176,6 +3176,13 @@ public:
     RefPtr<WebFrameProxy> frameForRemoteUserInputEventRedispatch(IPC::Connection* replyingConnection, std::optional<WebCore::FrameIdentifier> sourceFrameID, WebCore::FrameIdentifier targetFrameID);
 
     void forEachWebContentProcess(NOESCAPE const Function<void(WebProcessProxy&, WebCore::PageIdentifier)>&);
+    // A snapshot of the processes and page identifiers that forEachWebContentProcess visits, taken when it is called.
+    // FIXME: Remove once forEachWebContentProcess takes a Swift closure, which a WTF::Function cannot be.
+    struct WebContentProcessPage {
+        Ref<WebProcessProxy> process;
+        WebCore::PageIdentifier pageID;
+    };
+    Vector<WebContentProcessPage> webContentProcessPages();
 
     // Network interception authority. This page owns the one true copy of the interception
     // configuration: the union of the patterns of every consumer. Each WebContent process hosting
