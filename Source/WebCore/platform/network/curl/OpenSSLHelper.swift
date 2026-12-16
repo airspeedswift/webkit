@@ -77,8 +77,16 @@ enum OpenSSLCertificates {
         var printedSubjectName: [UInt8]?
         var notBefore: ASN1Time?
         var notAfter: ASN1Time?
-        // Read in C++ from the same certificate (WebCore.openSSLAlternativeNames).
-        var alternativeNames: WebCore.OpenSSLAlternativeNames
+        var alternativeNames: [AlternativeName]
+    }
+
+    // A subject alternative name the summary shows: a dNSName keeps only whether it is null (the summary prints the
+    // pointer as a bool, as the C++ did), an iPAddress its bytes. Other types, and an iPAddress with no data, are left
+    // out.
+    struct AlternativeName {
+        var isDNSName = false
+        var isPresent = false
+        var ipAddress: [UInt8] = []
     }
 
     static func summary(_ certificate: Fields) -> Summary {
@@ -89,15 +97,10 @@ enum OpenSSLCertificates {
         summary.subject = certificate.hasCommonNameOrOrganization ? printedPointer(true) : certificate.printedSubjectName
         summary.validFrom = certificate.notBefore.flatMap(secondsSinceEpoch)
         summary.validUntil = certificate.notAfter.flatMap(secondsSinceEpoch)
-        let names = certificate.alternativeNames
-        let count = names.size()
-        var index = 0
-        while index < count {
-            let name = names[index]
-            index += 1
+        for name in certificate.alternativeNames {
             if name.isDNSName {
                 summary.dnsNames.append(printedPointer(name.isPresent))
-            } else if let text = ipAddressText(bytes(of: name.ipAddress)) {
+            } else if let text = ipAddressText(name.ipAddress) {
                 summary.ipAddresses.append(text)
             }
         }
@@ -317,14 +320,42 @@ enum OpenSSLCertificates {
         } else {
             notAfter = nil
         }
+        // The subject alternative names are copied while the certificate is held; the stack X509_get_ext_d2i gives is a
+        // copy this member owns and frees on every path. A null name, or an iPAddress with no data, gives nothing.
+        var alternativeNames: [AlternativeName] = []
+        // Safe: the certificate is held for the call, and the stack is freed below.
+        if let names = unsafe X509_get_ext_d2i(certificate, NID_subject_alt_name, nil, nil) {
+            defer {
+                unsafe WebCore.openSSLFreeGeneralNames(names) // Safe: the stack is this member's, and nothing reads it after this.
+            }
+            var index: Int32 = 0
+            while true {
+                // Safe: the index is not past the end, which this reports, and the stack is this member's.
+                let type = unsafe WebCore.openSSLGeneralNameType(names, index)
+                // -2: past the last name; -1: a null name, which gives nothing.
+                guard type != -2 else {
+                    break
+                }
+                // Safe: as above; the string is the stack's, which is freed after this loop.
+                let string = unsafe WebCore.openSSLGeneralNameString(names, index)
+                index += 1
+                if type == GEN_DNS {
+                    alternativeNames.append(AlternativeName(isDNSName: true, isPresent: string != nil))
+                } else if type == GEN_IPADD, let string, let data = unsafe ASN1_STRING_get0_data(string) { // Safe: the data is checked for null.
+                    let length = unsafe ASN1_STRING_length(string) // Safe: the string is the stack's.
+                    if length >= 0 {
+                        // Safe: the string's data holds ASN1_STRING_length bytes, which the stack keeps until it is freed.
+                        alternativeNames.append(AlternativeName(ipAddress: (0..<Int(length)).map { index in unsafe data[index] }))
+                    }
+                }
+            }
+        }
         return Fields(
             hasCommonNameOrOrganization: hasCommonNameOrOrganization,
             printedSubjectName: printedSubjectName,
             notBefore: notBefore,
             notAfter: notAfter,
-            // Safe: the certificate is this member's, freed only when it returns, after this call; the C++ copies what it
-            // reads and keeps nothing of the certificate.
-            alternativeNames: unsafe WebCore.openSSLAlternativeNames(certificate)
+            alternativeNames: alternativeNames
         )
     }
 

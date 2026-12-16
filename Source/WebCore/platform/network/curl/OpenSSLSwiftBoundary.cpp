@@ -35,47 +35,6 @@
 
 namespace WebCore {
 
-namespace {
-
-struct GeneralNamesFree {
-    void operator()(GENERAL_NAMES* names) const { sk_GENERAL_NAME_pop_free(names, GENERAL_NAME_free); }
-};
-
-} // namespace
-
-// An ASN1_STRING's bytes, copied; nullopt where the string or its data is null.
-static std::optional<Vector<uint8_t>> stringBytes(const ASN1_STRING* string)
-{
-    if (!string)
-        return std::nullopt;
-    auto* data = ASN1_STRING_get0_data(string);
-    auto length = ASN1_STRING_length(string);
-    if (!data || length < 0)
-        return std::nullopt;
-    // ASN1_STRING_get0_data's bytes are the string's, ASN1_STRING_length long.
-    return Vector<uint8_t>(unsafeMakeSpan(data, static_cast<size_t>(length)));
-}
-
-OpenSSLAlternativeNames openSSLAlternativeNames(const X509* certificate)
-{
-    // The certificate's subject alternative names (X509_get_ext_d2i), which this owns.
-    std::unique_ptr<GENERAL_NAMES, GeneralNamesFree> names { static_cast<GENERAL_NAMES*>(X509_get_ext_d2i(certificate, NID_subject_alt_name, nullptr, nullptr)) };
-    OpenSSLAlternativeNames result;
-    for (int index = 0, count = names ? sk_GENERAL_NAME_num(names.get()) : 0; index < count; ++index) {
-        auto* name = sk_GENERAL_NAME_value(names.get(), index);
-        if (!name)
-            continue;
-        if (name->type == GEN_DNS)
-            result.append(OpenSSLAlternativeName { true, !!name->d.dNSName, { } });
-        else if (name->type == GEN_IPADD) {
-            // A null iPAddress gives no address (the C++ implementation dereferenced it).
-            if (auto address = stringBytes(name->d.iPAddress))
-                result.append(OpenSSLAlternativeName { false, false, WTF::move(*address) });
-        }
-    }
-    return result;
-}
-
 OpenSSLCertificateStack::OpenSSLCertificateStack(STACK_OF(X509)* certificates, bool owner, bool hasConnection)
     : m_certificates { certificates }
     , m_owner { owner }

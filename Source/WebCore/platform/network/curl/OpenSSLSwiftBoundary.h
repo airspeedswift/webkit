@@ -39,20 +39,32 @@
 
 namespace WebCore {
 
-// A subject alternative name the summary shows, copied: a dNSName keeps only whether it is null (the summary prints
-// the pointer as a bool, as the C++ did), an iPAddress its bytes. Other types, and an iPAddress with no bytes, are left
-// out.
-struct OpenSSLAlternativeName {
-    bool isDNSName { false };
-    bool isPresent { false };
-    Vector<uint8_t> ipAddress;
-};
-using OpenSSLAlternativeNames = Vector<OpenSSLAlternativeName>;
+// A GENERAL_NAMES stack, which X509_get_ext_d2i gives Swift as a void*, read for OpenSSLHelper.swift's
+// certificateFields(pem:): sk_GENERAL_NAME_* are macros the importer does not see, and a GENERAL_NAME's union is not
+// read from Swift. Unsafe in Swift: the stack must be a live GENERAL_NAMES, until it is freed.
+// The type of the stack's index-th name (GEN_DNS, GEN_IPADD, ...): -1 for a null name, -2 past the end.
+SWIFT_UNSAFE inline int openSSLGeneralNameType(const void* names, int index)
+{
+    auto* stack = static_cast<const GENERAL_NAMES*>(names);
+    if (index >= sk_GENERAL_NAME_num(stack))
+        return -2;
+    auto* name = sk_GENERAL_NAME_value(stack, index);
+    return name ? name->type : -1;
+}
 
-// The subject alternative names of a certificate the caller holds, copied, for its summary (OpenSSLHelper.swift's
-// certificateFields(pem:), which parses the certificate). They stay in C++ until Swift can read a GENERAL_NAMES stack
-// without raw pointers. Unsafe in Swift: the certificate must be a live X509 for the call.
-SWIFT_UNSAFE OpenSSLAlternativeNames openSSLAlternativeNames(const X509*);
+// The index-th name's dNSName or iPAddress string, which the stack keeps; null for a name of another type or a null one.
+SWIFT_UNSAFE inline const ASN1_STRING* openSSLGeneralNameString(const void* names, int index)
+{
+    auto* name = sk_GENERAL_NAME_value(static_cast<const GENERAL_NAMES*>(names), index);
+    if (!name)
+        return nullptr;
+    return name->type == GEN_DNS ? name->d.dNSName : name->type == GEN_IPADD ? name->d.iPAddress : nullptr;
+}
+
+SWIFT_UNSAFE inline void openSSLFreeGeneralNames(void* names)
+{
+    sk_GENERAL_NAME_pop_free(static_cast<GENERAL_NAMES*>(names), GENERAL_NAME_free);
+}
 
 // A certificate chain: a connection's peer chain, which the connection owns, or the chain a verification built, which
 // this owns. Only the C++ here and OpenSSLHelper.cpp use it: Swift gets its PEM blocks by value.
