@@ -689,6 +689,29 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func underPageBackgroundColorIgnoringPlatformColor() -> WebCore.Color {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        if internals.underPageBackgroundColorOverride.isValid() {
+            return internals.underPageBackgroundColorOverride
+        }
+        if internals.pageExtendedBackgroundColor.isValid() {
+            return internals.pageExtendedBackgroundColor
+        }
+        return WebCore.Color()
+    }
+
+    @cxx
+    @implementation
+    func underPageBackgroundColor() -> WebCore.Color {
+        let color = underPageBackgroundColorIgnoringPlatformColor()
+        if color.isValid() {
+            return color
+        }
+        return platformUnderPageBackgroundColor()
+    }
+
+    @cxx
+    @implementation
     func pageExtendedBackgroundColor() -> WebCore.Color {
         WebKit.WebPageProxy.Internals.fromPage(self).pageExtendedBackgroundColor
     }
