@@ -9902,7 +9902,7 @@ extension WebCore.RenderLayer {
                 }
             }
 
-            #if os(macOS) || os(iOS) || os(visionOS) // HAVE(SUPPORT_HDR_DISPLAY)
+            #if HAVE_SUPPORT_HDR_DISPLAY
             if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(childRenderElement) {
                 request.setHasHDRContent()
                 if request.isSatisfied() {
@@ -9965,7 +9965,7 @@ extension WebCore.RenderLayer {
             }
         }
 
-        #if os(macOS) || os(iOS) || os(visionOS) // HAVE(SUPPORT_HDR_DISPLAY)
+        #if HAVE_SUPPORT_HDR_DISPLAY
         if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(layerRenderer) {
             request.setHasHDRContent()
             if request.isSatisfied() {
@@ -10587,9 +10587,10 @@ extension WebCore.RenderLayer {
 
 #if !canImport(ObjectiveC)
 extension WTF.String {
-    /// A Swift string's characters. On the Apple platforms `WTF.String("...")` is the NSString bridge; elsewhere it
-    /// would be the `const char*` constructor, which Swift imports as unsafe. The empty string, not a null one, when
-    /// there are none.
+    /// A Swift string's characters.
+    ///
+    /// On the Apple platforms `WTF.String("...")` is the NSString bridge; elsewhere it would be the `const char*`
+    /// constructor, which Swift imports as unsafe. The empty string, not a null one, when there are none.
     init(_ string: Swift.String) {
         self = WTF.makeStringFromUTF16Characters(Array(string.utf16).span)
     }

@@ -122,6 +122,6 @@ extension WebKit.BackgroundFetchStoreManager {
         _ filePath: WTF.String,
         _ data: borrowing WebCore.SharedBuffer
     ) -> WebCore.BackgroundFetchStore.StoreResult {
-        return WebKit.fileOpenAndWriteAll(filePath, data) ? .OK : .InternalError
+        WebKit.fileOpenAndWriteAll(filePath, data) ? .OK : .InternalError
     }
 }

@@ -1715,7 +1715,7 @@ private:
     bool m_usedTransparency RENDER_LAYER_BIT_FIELD(1); // Tracks whether we need to close a transparent layer, i.e., whether
                                  // we ended up painting this layer or any descendants (and therefore need to
                                  // blend).
-    bool m_paintingInsideReflection RENDER_LAYER_BIT_FIELD(1);  // A state bit tracking if we are painting inside a replica.
+    bool m_paintingInsideReflection RENDER_LAYER_BIT_FIELD(1); // A state bit tracking if we are painting inside a replica.
     RepaintStatus m_repaintStatus RENDER_LAYER_BIT_FIELD(2) { RepaintStatus::NeedsNormalRepaint };
 
     bool m_visibleContentStatusDirty RENDER_LAYER_BIT_FIELD(1);
@@ -1726,7 +1726,7 @@ private:
     bool m_behavesAsFixed RENDER_LAYER_BIT_FIELD(1);
 
     bool m_3DTransformedDescendantStatusDirty RENDER_LAYER_BIT_FIELD(1);
-    bool m_has3DTransformedDescendant RENDER_LAYER_BIT_FIELD(1);  // Set on a stacking context layer that has 3D descendants anywhere
+    bool m_has3DTransformedDescendant RENDER_LAYER_BIT_FIELD(1); // Set on a stacking context layer that has 3D descendants anywhere
                                             // in a preserves3D hierarchy. Hint to do 3D-aware hit testing.
     bool m_hasCompositingDescendant RENDER_LAYER_BIT_FIELD(1); // In the z-order tree.
     bool m_hasCompositedNonContainedDescendants RENDER_LAYER_BIT_FIELD(1); // Set when a layer has a composited descendant in z-order which is not a descendant in containing block order (e.g. opacity layer with an abspos descendant).

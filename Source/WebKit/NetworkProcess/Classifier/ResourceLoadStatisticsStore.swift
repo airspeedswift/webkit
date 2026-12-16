@@ -1166,8 +1166,10 @@ extension WebKit.ResourceLoadStatisticsStore {
         return body()
     }
 
-    /// The domain ID `domainID` holds, nil when it holds none. Not CxxOptional's `Optional(fromCxx:)`, which the MSVC
-    /// STL breaks for this type (`WebKit::domainIDValue`, ResourceLoadStatisticsStore.h).
+    /// The domain ID `domainID` holds, nil when it holds none.
+    ///
+    /// Not CxxOptional's `Optional(fromCxx:)`, which the MSVC STL breaks for this type (`WebKit::domainIDValue`,
+    /// ResourceLoadStatisticsStore.h).
     static func domainID(fromCxx domainID: WebKit.OptionalDomainID) -> UInt32? {
         domainID.has_value() ? WebKit.domainIDValue(domainID) : nil
     }
