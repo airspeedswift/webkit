@@ -677,6 +677,48 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func themeColor() -> WebCore.Color {
+        WebKit.WebPageProxy.Internals.fromPage(self).themeColor
+    }
+
+    @cxx
+    @implementation
+    func underlayColor() -> WebCore.Color {
+        WebKit.WebPageProxy.Internals.fromPage(self).underlayColor
+    }
+
+    @cxx
+    @implementation
+    func pageExtendedBackgroundColor() -> WebCore.Color {
+        WebKit.WebPageProxy.Internals.fromPage(self).pageExtendedBackgroundColor
+    }
+
+    @cxx
+    @implementation
+    func sampledPageTopColor() -> WebCore.Color {
+        WebKit.WebPageProxy.Internals.fromPage(self).sampledPageTopColor
+    }
+
+    @cxx
+    @implementation
+    func underPageBackgroundColorOverride() -> WebCore.Color {
+        WebKit.WebPageProxy.Internals.fromPage(self).underPageBackgroundColorOverride
+    }
+
+    @cxx
+    @implementation
+    func pinnedState() -> WebKit.BoolRectEdges {
+        WebKit.WebPageProxy.Internals.fromPage(self).mainFramePinnedState
+    }
+
+    @cxx
+    @implementation
+    func rubberBandableEdges() -> WebKit.BoolRectEdges {
+        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges
+    }
+
+    @cxx
+    @implementation
     func canRunModal() -> Bool {
         hasRunningProcess() && m_canRunModal
     }

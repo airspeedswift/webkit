@@ -3648,11 +3648,6 @@ void WebPageProxy::setHasRefreshController(bool hasRefreshController)
 }
 #endif
 
-Color WebPageProxy::underlayColor() const
-{
-    return internals().underlayColor;
-}
-
 void WebPageProxy::setShouldSuppressHDR(bool shouldSuppressHDR)
 {
 #if PLATFORM(IOS_FAMILY)
@@ -3693,11 +3688,6 @@ Color WebPageProxy::underPageBackgroundColor() const
         return color;
 
     return platformUnderPageBackgroundColor();
-}
-
-Color WebPageProxy::underPageBackgroundColorOverride() const
-{
-    return internals().underPageBackgroundColorOverride;
 }
 
 void WebPageProxy::setUnderPageBackgroundColorOverride(Color&& newUnderPageBackgroundColorOverride)
@@ -7974,11 +7964,6 @@ void WebPageProxy::setScrollbarStyleOverride(std::optional<WebCore::ScrollbarSty
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebPage::SetScrollbarStyleOverride(styleOverride), pageID);
     });
-}
-
-RectEdges<bool> WebPageProxy::rubberBandableEdges() const
-{
-    return internals().rubberBandableEdges;
 }
 
 void WebPageProxy::setRubberBandableEdges(RectEdges<bool> edges)
@@ -18099,11 +18084,6 @@ void WebPageProxy::didChangeScrollbarsForMainFrame(bool hasHorizontalScrollbar, 
     m_mainFrameHasVerticalScrollbar = hasVerticalScrollbar;
 }
 
-RectEdges<bool> WebPageProxy::pinnedState() const
-{
-    return internals().mainFramePinnedState;
-}
-
 RectEdges<bool> WebPageProxy::pinnedStateIncludingAncestorsAtPoint(FloatPoint point)
 {
 #if PLATFORM(COCOA)
@@ -18130,11 +18110,6 @@ void WebPageProxy::didChangePageCount(unsigned pageCount)
     m_pageCount = pageCount;
 }
 
-Color WebPageProxy::themeColor() const
-{
-    return internals().themeColor;
-}
-
 void WebPageProxy::themeColorChanged(const Color& themeColor)
 {
     if (internals().themeColor == themeColor)
@@ -18146,11 +18121,6 @@ void WebPageProxy::themeColorChanged(const Color& themeColor)
     internals().themeColor = themeColor;
     if (pageClient)
         pageClient->themeColorDidChange();
-}
-
-Color WebPageProxy::pageExtendedBackgroundColor() const
-{
-    return internals().pageExtendedBackgroundColor;
 }
 
 WebPageProxy::EffectivePageAppearance WebPageProxy::effectivePageAppearance() const
@@ -18219,11 +18189,6 @@ void WebPageProxy::pageExtendedBackgroundColorDidChange(const Color& newPageExte
     }
 
     effectivePageAppearanceMightHaveChanged();
-}
-
-Color WebPageProxy::sampledPageTopColor() const
-{
-    return internals().sampledPageTopColor;
 }
 
 void WebPageProxy::sampledPageTopColorChanged(const Color& sampledPageTopColor)
