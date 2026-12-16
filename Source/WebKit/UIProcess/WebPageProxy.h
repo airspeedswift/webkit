@@ -3383,9 +3383,6 @@ private:
 
     void recordFirstPartyVisit(const URL&);
 
-    bool attachmentElementEnabled();
-    bool modelElementEnabled();
-
     bool shouldForceForegroundPriorityForClientNavigation() const;
 
     void updateMouseEventTargetAfterWindowAndViewFramesChanged(const WebCore::FloatRect&);

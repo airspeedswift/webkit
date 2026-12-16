@@ -1218,16 +1218,6 @@ std::optional<SharedPreferencesForWebProcess> WebPageProxy::sharedPreferencesFor
     return WebProcessProxy::fromConnection(connection)->sharedPreferencesForWebProcess();
 }
 
-bool WebPageProxy::attachmentElementEnabled()
-{
-    return protect(preferences())->attachmentElementEnabled();
-}
-
-bool WebPageProxy::modelElementEnabled()
-{
-    return protect(preferences())->modelElementEnabled();
-}
-
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
 WebExtensionController* WebPageProxy::webExtensionController()
 {
