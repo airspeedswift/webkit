@@ -7897,20 +7897,6 @@ void WebPageProxy::setRubberBandsAtBottom(bool rubberBandsAtBottom)
     internals().rubberBandableEdges.setBottom(rubberBandsAtBottom);
 }
 
-void WebPageProxy::setBackgroundExtendsBeyondPage(bool backgroundExtendsBeyondPage)
-{
-    if (backgroundExtendsBeyondPage == m_backgroundExtendsBeyondPage)
-        return;
-
-    m_backgroundExtendsBeyondPage = backgroundExtendsBeyondPage;
-
-    if (!hasRunningProcess())
-        return;
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetBackgroundExtendsBeyondPage(backgroundExtendsBeyondPage), pageID);
-    });
-}
-
 void WebPageProxy::didSetPageScaleFactor(IPC::Connection& connection, double scaleFactor)
 {
     MESSAGE_CHECK_BASE(isValidScaleFactor(scaleFactor), connection);

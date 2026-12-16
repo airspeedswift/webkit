@@ -1054,6 +1054,26 @@ extension WebKit.WebPageProxy {
         }
     }
 
+    @cxx
+    @implementation
+    func setBackgroundExtendsBeyondPage(_ backgroundExtendsBeyondPage: Bool) {
+        guard backgroundExtendsBeyondPage != m_backgroundExtendsBeyondPage else {
+            return
+        }
+
+        m_backgroundExtendsBeyondPage = backgroundExtendsBeyondPage
+        guard hasRunningProcess() else {
+            return
+        }
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetBackgroundExtendsBeyondPage(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                backgroundExtendsBeyondPage
+            )
+        }
+    }
+
     /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"
