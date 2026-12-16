@@ -31,6 +31,7 @@
 #if USE(CURL)
 
 #include "CurlMultipartHandleClient.h"
+#include "CurlParsersSwiftTypes.h"
 #include "CurlResponse.h"
 #include "WebCore-Swift.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -40,12 +41,14 @@ namespace WebCore {
 struct CurlMultipartHandleSwiftParser {
     WTF_MAKE_STRUCT_TZONE_ALLOCATED(CurlMultipartHandleSwiftParser);
 
-    explicit CurlMultipartHandleSwiftParser(String&& boundary)
+    CurlMultipartHandleSwiftParser(String&& boundary, CurlMultipartHandleCalls&& calls)
         : parser(CurlMultipartParser::init(WTF::move(boundary)))
+        , calls(WTF::move(calls))
     {
     }
 
     CurlMultipartParser parser;
+    const CurlMultipartHandleCalls calls;
 };
 
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(CurlMultipartHandleSwiftParser);
@@ -56,53 +59,34 @@ std::unique_ptr<CurlMultipartHandle> CurlMultipartHandle::createIfNeeded(CurlMul
     auto boundary = curlMultipartBoundaryForResponse(response.headers);
     if (boundary.isNull())
         return nullptr;
-    return makeUnique<CurlMultipartHandle>(client, makeUnique<CurlMultipartHandleSwiftParser>(WTF::move(boundary)));
+    CurlMultipartHandleCalls calls {
+        [client = CheckedRef { client }](Vector<String> headers) { client->didReceiveHeaderFromMultipart(WTF::move(headers)); },
+        [client = CheckedRef { client }](std::span<const uint8_t> data) { client->didReceiveDataFromMultipart(data); },
+        [client = CheckedRef { client }] { client->didCompleteFromMultipart(); }
+    };
+    return makeUnique<CurlMultipartHandle>(makeUnique<CurlMultipartHandleSwiftParser>(WTF::move(boundary), WTF::move(calls)));
 }
 
-CurlMultipartHandle::CurlMultipartHandle(CurlMultipartHandleClient& client, std::unique_ptr<CurlMultipartHandleSwiftParser>&& parser)
-    : m_client(client)
-    , m_parser(WTF::move(parser))
+CurlMultipartHandle::CurlMultipartHandle(std::unique_ptr<CurlMultipartHandleSwiftParser>&& parser)
+    : m_parser(WTF::move(parser))
 {
 }
 
 CurlMultipartHandle::~CurlMultipartHandle() = default;
 
-void CurlMultipartHandle::dispatchEvents()
-{
-    while (true) {
-        auto event = m_parser->parser.takeEvent();
-        switch (event.kind) {
-        case CurlMultipartEvent::Kind::None:
-            return;
-        case CurlMultipartEvent::Kind::Header:
-            m_client->didReceiveHeaderFromMultipart(WTF::move(event.headers));
-            break;
-        case CurlMultipartEvent::Kind::Data:
-            m_client->didReceiveDataFromMultipart(event.data.span());
-            break;
-        case CurlMultipartEvent::Kind::Complete:
-            m_client->didCompleteFromMultipart();
-            break;
-        }
-    }
-}
-
 void CurlMultipartHandle::didReceiveMessage(std::span<const uint8_t> receivedData)
 {
-    curlMultipartParserDidReceiveMessage(m_parser->parser, receivedData);
-    dispatchEvents();
+    curlMultipartParserDidReceiveMessage(m_parser->parser, receivedData, m_parser->calls);
 }
 
 void CurlMultipartHandle::didCompleteMessage()
 {
-    m_parser->parser.didCompleteMessage();
-    dispatchEvents();
+    m_parser->parser.didCompleteMessage(m_parser->calls);
 }
 
 void CurlMultipartHandle::completeHeaderProcessing()
 {
-    m_parser->parser.completeHeaderProcessing();
-    dispatchEvents();
+    m_parser->parser.completeHeaderProcessing(m_parser->calls);
 }
 
 bool CurlMultipartHandle::completed() const

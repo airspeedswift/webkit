@@ -40,14 +40,14 @@ class CurlResponse;
 struct CurlMultipartHandleSwiftParser;
 
 // The C++ callers' handle on a multipart/x-mixed-replace parser, whose state and logic are Swift's
-// (CurlMultipartParser, CurlMultipartHandle.swift). Each member forwards to it, then makes the client calls the parser
-// queued.
+// (CurlMultipartParser, CurlMultipartHandle.swift). Each member forwards to it, with the client calls the parser makes
+// as it parses.
 class SWIFT_PRIVATE_FILEID("WebCore/CurlMultipartHandle.swift") CurlMultipartHandle {
     WTF_MAKE_TZONE_ALLOCATED(CurlMultipartHandle);
 public:
     WEBCORE_EXPORT static std::unique_ptr<CurlMultipartHandle> createIfNeeded(CurlMultipartHandleClient&, const CurlResponse&);
 
-    CurlMultipartHandle(CurlMultipartHandleClient&, std::unique_ptr<CurlMultipartHandleSwiftParser>&&);
+    explicit CurlMultipartHandle(std::unique_ptr<CurlMultipartHandleSwiftParser>&&);
     WEBCORE_EXPORT ~CurlMultipartHandle();
 
     WEBCORE_EXPORT void didReceiveMessage(std::span<const uint8_t>);
@@ -59,9 +59,6 @@ public:
     WEBCORE_EXPORT bool hasError() const;
 
 private:
-    void dispatchEvents();
-
-    const CheckedRef<CurlMultipartHandleClient> m_client;
     const std::unique_ptr<CurlMultipartHandleSwiftParser> m_parser;
 };
 

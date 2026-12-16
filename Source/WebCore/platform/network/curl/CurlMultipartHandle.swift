@@ -30,46 +30,12 @@ internal import WebCore_Private.CurlSwiftBoundary
 internal import WebCore_Private.HTTPHeaderParsersTypes
 internal import wtf.Core.text.WTFString
 
-// What a multipart parser gives its client, on the parser's thread: CurlRequestTransfer, or CurlMultipartHandle's queue.
+// What a multipart parser gives its client, on the parser's thread: CurlRequestTransfer. CurlMultipartHandle's C++ client
+// is called through its CurlMultipartHandleCalls instead.
 protocol CurlMultipartParserClient: AnyObject {
     func didReceiveHeaderFromMultipart(_ headers: [WTF.String])
     func didReceiveDataFromMultipart(_ data: Span<UInt8>)
     func didCompleteFromMultipart()
-}
-
-// CurlMultipartHandle's client calls, queued in order for its C++ to make (CurlMultipartHandle::dispatchEvents).
-final class CurlMultipartEventQueue: CurlMultipartParserClient {
-    private var events: [WebCore.CurlMultipartEvent] = []
-    private var head = 0
-
-    func take() -> WebCore.CurlMultipartEvent? {
-        guard head < events.count else {
-            return nil
-        }
-        let event = events[head]
-        head += 1
-        if head == events.count {
-            events.removeAll(keepingCapacity: true)
-            head = 0
-        }
-        return event
-    }
-
-    func didReceiveHeaderFromMultipart(_ headers: [WTF.String]) {
-        var cxxHeaders = WebCore.CurlMultipartHeaderVector()
-        for header in headers {
-            cxxHeaders.append(consuming: header)
-        }
-        events.append(WebCore.curlMultipartHeaderEvent(cxxHeaders))
-    }
-
-    func didReceiveDataFromMultipart(_ data: Span<UInt8>) {
-        events.append(WebCore.curlMultipartDataEvent(data))
-    }
-
-    func didCompleteFromMultipart() {
-        events.append(WebCore.curlMultipartCompleteEvent())
-    }
 }
 
 // The parser of a multipart/x-mixed-replace body (RFC 2046, section 5.1.1), which hands each part's headers and data to
@@ -116,10 +82,9 @@ final class CurlMultipartParser {
     // not yet consumed, so the cost of a body is linear in its length.
     static let compactionThreshold = 32 * 1024
 
-    // The request's transfer, which holds this parser; or, for CurlMultipartHandle's C++, ownedEventQueue.
+    // The request's transfer, which holds this parser; nil for CurlMultipartHandle's, whose C++ client is called through
+    // the calls each of its entry points takes.
     private weak var client: (any CurlMultipartParserClient)?
-    // The client calls queued for CurlMultipartHandle, which takes them with takeEvent().
-    private let ownedEventQueue: CurlMultipartEventQueue?
     // "--" and the boundary parameter, as Latin-1.
     private let boundary: [UInt8]
     private var buffer: [UInt8] = []
@@ -129,34 +94,24 @@ final class CurlMultipartParser {
     private var didCompleteMessageFlag = false
     private var hasErrorFlag = false
 
-    // CurlMultipartHandle's parser, whose client calls are queued for its C++ client.
+    // CurlMultipartHandle's parser, whose client calls go to the calls its C++ gives each entry point.
     @_expose(Cxx)
     init(boundary: consuming WTF.String) {
-        let eventQueue = CurlMultipartEventQueue()
-        self.ownedEventQueue = eventQueue
-        self.client = eventQueue
+        self.client = nil
         self.boundary = curlMultipartBoundaryBytes(boundary)
         buffer.reserveCapacity(Self.initialBufferCapacity)
     }
 
     init(client: any CurlMultipartParserClient, boundary: consuming WTF.String) {
-        self.ownedEventQueue = nil
         self.client = client
         self.boundary = curlMultipartBoundaryBytes(boundary)
         buffer.reserveCapacity(Self.initialBufferCapacity)
     }
 
     init(client: any CurlMultipartParserClient, boundaryBytes: [UInt8]) {
-        self.ownedEventQueue = nil
         self.client = client
         self.boundary = boundaryBytes
         buffer.reserveCapacity(Self.initialBufferCapacity)
-    }
-
-    // The oldest client call queued for CurlMultipartHandle, or one of kind None when there is none.
-    @_expose(Cxx)
-    func takeEvent() -> WebCore.CurlMultipartEvent {
-        ownedEventQueue?.take() ?? WebCore.CurlMultipartEvent()
     }
 
     // CurlMultipartHandle::createIfNeeded: a parser when the response is multipart/x-mixed-replace with a boundary.
@@ -183,19 +138,70 @@ final class CurlMultipartParser {
         hasErrorFlag
     }
 
+    // A call to the parser's client: the part's headers, a piece of its body, or the end of the message.
+    private enum ClientCall {
+        case header([WTF.String])
+        case data([UInt8])
+        case complete
+    }
+
+    // Makes `call` on the request's transfer, the client of a parser made with init(client:boundary:).
+    private func callClient(_ clientCall: ClientCall) {
+        switch clientCall {
+        case .header(let headers):
+            client?.didReceiveHeaderFromMultipart(headers)
+        case .data(let part):
+            client?.didReceiveDataFromMultipart(part.span)
+        case .complete:
+            client?.didCompleteFromMultipart()
+        }
+    }
+
+    // Makes `call` on CurlMultipartHandle's C++ client, through the calls it made for the parser.
+    private static func call(_ clientCall: ClientCall, _ calls: borrowing WebCore.CurlMultipartHandleCalls) {
+        switch clientCall {
+        case .header(let headers):
+            var cxxHeaders = WebCore.CurlMultipartHeaderVector()
+            for header in headers {
+                cxxHeaders.append(consuming: header)
+            }
+            calls.didReceiveHeader(cxxHeaders)
+        case .data(let part):
+            WebCore.curlMultipartCallDidReceiveData(calls, part.span)
+        case .complete:
+            calls.didComplete()
+        }
+    }
+
     // CurlMultipartHandle::didReceiveMessage, from C++ (curlMultipartParserDidReceiveMessage).
+    func didReceiveMessage(_ data: Span<UInt8>, calls: borrowing WebCore.CurlMultipartHandleCalls) {
+        didReceiveMessage(data) { Self.call($0, calls) }
+    }
+
     func didReceiveMessage(_ data: Span<UInt8>) {
+        didReceiveMessage(data) { callClient($0) }
+    }
+
+    private func didReceiveMessage(_ data: Span<UInt8>, _ emit: (ClientCall) -> Void) {
         if state == .waitingForTerminate || state == .end || didCompleteMessageFlag {
             return // The handler is closed down so ignore everything.
         }
 
         append(data)
 
-        while processContent() {}
+        while processContent(emit) {}
     }
 
     @_expose(Cxx)
+    func completeHeaderProcessing(calls: borrowing WebCore.CurlMultipartHandleCalls) {
+        completeHeaderProcessing { Self.call($0, calls) }
+    }
+
     func completeHeaderProcessing() {
+        completeHeaderProcessing { callClient($0) }
+    }
+
+    private func completeHeaderProcessing(_ emit: (ClientCall) -> Void) {
         if state == .waitingForTerminate || state == .end {
             return // The handler is closed down so ignore everything.
         }
@@ -204,11 +210,19 @@ final class CurlMultipartParser {
 
         state = .inBody
 
-        while processContent() {}
+        while processContent(emit) {}
     }
 
     @_expose(Cxx)
+    func didCompleteMessage(calls: borrowing WebCore.CurlMultipartHandleCalls) {
+        didCompleteMessage { Self.call($0, calls) }
+    }
+
     func didCompleteMessage() {
+        didCompleteMessage { callClient($0) }
+    }
+
+    private func didCompleteMessage(_ emit: (ClientCall) -> Void) {
         if state == .end {
             return // The handler is closed down so ignore everything.
         }
@@ -219,7 +233,7 @@ final class CurlMultipartParser {
             state = .terminating
         }
 
-        while processContent() {}
+        while processContent(emit) {}
     }
 
     // MARK: The buffer
@@ -250,7 +264,7 @@ final class CurlMultipartParser {
 
     // MARK: Parsing
 
-    private func processContent() -> Bool {
+    private func processContent(_ emit: (ClientCall) -> Void) -> Bool {
         switch state {
         case .findBoundaryStart, .inBody:
             let result = findBoundary()
@@ -264,7 +278,7 @@ final class CurlMultipartParser {
                 // The client may call back into this parser, which appends to the buffer, so it is given a copy of
                 // the part's bytes rather than a span that borrows the buffer for the call.
                 let part = Array(buffer[readOffset..<(readOffset + result.dataEnd)])
-                client?.didReceiveDataFromMultipart(part.span)
+                emit(.data(part))
             }
 
             if result.processed != 0 {
@@ -293,8 +307,8 @@ final class CurlMultipartParser {
             case .success:
                 let partHeaders = headers
                 headers.removeAll()
-                client?.didReceiveHeaderFromMultipart(partHeaders)
                 state = .waitingForHeaderProcessing
+                emit(.header(partHeaders))
                 return true
 
             case .needMoreData:
@@ -319,8 +333,8 @@ final class CurlMultipartParser {
             return false
 
         case .terminating:
-            client?.didCompleteFromMultipart()
             state = .end
+            emit(.complete)
             return false
 
         case .end:
@@ -649,7 +663,11 @@ func curlMultipartBoundaryForResponse(_ responseHeaders: borrowing WebCore.CurlM
 /// runs. Its elements are bytes, which have no invalid bit patterns.
 /// FIXME: Receive the bytes as a Span once Swift can take a std::span safely (rdar://186723514).
 @_expose(Cxx)
-func curlMultipartParserDidReceiveMessage(_ parser: CurlMultipartParser, _ data: CurlSpanConstByte) {
+func curlMultipartParserDidReceiveMessage(
+    _ parser: CurlMultipartParser,
+    _ data: CurlSpanConstByte,
+    _ calls: borrowing WebCore.CurlMultipartHandleCalls
+) {
     let data = unsafe Span<UInt8>(_unsafeCxxSpan: data)
-    parser.didReceiveMessage(data)
+    parser.didReceiveMessage(data, calls: calls)
 }

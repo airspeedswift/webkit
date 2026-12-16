@@ -33,6 +33,7 @@
 #include "ParsedContentType.h"
 #include <optional>
 #include <span>
+#include <wtf/Function.h>
 #include <wtf/URL.h>
 #include <wtf/Vector.h>
 #include <wtf/WallTime.h>
@@ -42,20 +43,15 @@ namespace WebCore {
 
 using CurlMultipartHeaderVector = Vector<String>;
 
-// One of a multipart parser's client calls, which the parser queues for CurlMultipartHandle's C++ client: the parser's
-// client is a Swift protocol (CurlMultipartParserClient), and the C++ handle takes the queued calls after each of its
-// calls into the parser. Kind::None is an empty queue.
-struct CurlMultipartEvent {
-    enum class Kind : uint8_t { None, Header, Data, Complete };
-
-    Kind kind { Kind::None };
-    Vector<String> headers;
-    Vector<uint8_t> data;
+// A multipart handle's client calls, which its Swift parser makes as it parses (CurlMultipartHandle.swift): the headers
+// by value, since Swift does not take a Vector<String>&&.
+struct CurlMultipartHandleCalls {
+    Function<void(Vector<String>)> didReceiveHeader;
+    Function<void(std::span<const uint8_t>)> didReceiveData;
+    Function<void()> didComplete;
 };
 
-inline CurlMultipartEvent curlMultipartHeaderEvent(const CurlMultipartHeaderVector& headers) { return { CurlMultipartEvent::Kind::Header, headers, { } }; }
-inline CurlMultipartEvent curlMultipartDataEvent(std::span<const uint8_t> data NOESCAPE) { return { CurlMultipartEvent::Kind::Data, { }, Vector<uint8_t> { data } }; }
-inline CurlMultipartEvent curlMultipartCompleteEvent() { return { CurlMultipartEvent::Kind::Complete, { }, { } }; }
+inline void curlMultipartCallDidReceiveData(const CurlMultipartHandleCalls& calls, std::span<const uint8_t> data NOESCAPE) { calls.didReceiveData(data); }
 
 // A parsed cookie, or none: the Swift returns this, and CookieUtil::parseCookieHeader's std::optional is made from it.
 struct CurlParsedCookie {
