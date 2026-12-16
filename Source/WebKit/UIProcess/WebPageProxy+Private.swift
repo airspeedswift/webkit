@@ -817,6 +817,48 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func hideFindUI() {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendHideFindUI(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func clearLoadedSubresourceDomains() {
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendClearLoadedSubresourceDomains(page.process.ptr(), page.pageID.toUInt64())
+        }
+    }
+
+    @cxx
+    @implementation
+    func setCanUseCredentialStorage(_ canUseCredentialStorage: Bool) {
+        m_canUseCredentialStorage = canUseCredentialStorage
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetCanUseCredentialStorage(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                canUseCredentialStorage
+            )
+        }
+    }
+
+    @cxx
+    @implementation
+    func setShouldDispatchFakeMouseMoveEvents(_ shouldDispatchFakeMouseMoveEvents: Bool) {
+        m_shouldDispatchFakeMouseMoveEvents = shouldDispatchFakeMouseMoveEvents
+        for page in webContentProcessPages() {
+            Messages.WebPage.sendSetShouldDispatchFakeMouseMoveEvents(
+                page.process.ptr(),
+                page.pageID.toUInt64(),
+                shouldDispatchFakeMouseMoveEvents
+            )
+        }
+    }
+
+    @cxx
+    @implementation
     func fixedLayoutSize() -> WebCore.IntSize {
         WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize
     }

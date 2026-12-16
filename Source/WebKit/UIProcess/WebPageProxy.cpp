@@ -8351,13 +8351,6 @@ void WebPageProxy::indicateFindMatch(int32_t matchIndex)
         sendToProcessContainingFrame(location->frameID, Messages::WebPage::IndicateFindMatch(location->indexInProcess));
 }
 
-void WebPageProxy::hideFindUI()
-{
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::HideFindUI(), pageID);
-    });
-}
-
 void WebPageProxy::countStringMatches(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount)
 {
     if (!hasRunningProcess())
@@ -9369,14 +9362,6 @@ void WebPageProxy::preconnectTo(ResourceRequest&& request, OptionSet<WebCore::Ad
     request.setFirstPartyForCookies(request.url());
     request.setInternalPriority(ResourceLoadPriority::VeryHigh);
     protect(websiteDataStore->networkProcess())->preconnectTo(sessionID(), identifier(), webPageIDInMainFrameProcess(), WTF::move(request), storedCredentialsPolicy, isNavigatingToAppBoundDomain(), advancedPrivacyProtections);
-}
-
-void WebPageProxy::setCanUseCredentialStorage(bool canUseCredentialStorage)
-{
-    m_canUseCredentialStorage = canUseCredentialStorage;
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetCanUseCredentialStorage(canUseCredentialStorage), pageID);
-    });
 }
 
 void WebPageProxy::didDestroyNavigation(IPC::Connection& connection, WebCore::NavigationIdentifier navigationID)
@@ -19562,14 +19547,6 @@ void WebPageProxy::imageOrMediaDocumentSizeChanged(const WebCore::IntSize& newSi
     m_uiClient->imageOrMediaDocumentSizeChanged(newSize);
 }
 
-void WebPageProxy::setShouldDispatchFakeMouseMoveEvents(bool shouldDispatchFakeMouseMoveEvents)
-{
-    m_shouldDispatchFakeMouseMoveEvents = shouldDispatchFakeMouseMoveEvents;
-    forEachWebContentProcess([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetShouldDispatchFakeMouseMoveEvents(shouldDispatchFakeMouseMoveEvents), pageID);
-    });
-}
-
 void WebPageProxy::handleAutoFillButtonClick(IPC::Connection& connection, const UserData& userData)
 {
     m_uiClient->didClickAutoFillButton(*this, WebProcessProxy::fromConnection(connection)->transformHandlesToObjects(protect(userData.object()).get()).get());
@@ -20948,13 +20925,6 @@ void WebPageProxy::getLoadedSubresourceDomains(CompletionHandler<void(Vector<Reg
         process.sendWithAsyncReply(Messages::WebPage::GetLoadedSubresourceDomains(), [callbackAggregator](Vector<RegistrableDomain>&& subresourceDomains) {
             callbackAggregator->didGetLoadedSubresourceDomains(WTF::move(subresourceDomains));
         }, pageID);
-    });
-}
-
-void WebPageProxy::clearLoadedSubresourceDomains()
-{
-    forEachWebContentProcess([](auto& process, auto pageID) {
-        process.send(Messages::WebPage::ClearLoadedSubresourceDomains(), pageID);
     });
 }
 
