@@ -818,6 +818,7 @@ using ImmersiveElementDetails = Variant<
 using BoolRectEdges = WebCore::RectEdges<bool>;
 using LayerHostingContextID = uint32_t;
 using NetworkResourceLoadIdentifier = ObjectIdentifier<NetworkResourceLoadIdentifierType>;
+using OptionalColor = std::optional<WebCore::Color>;
 using OptionalFloatRect = std::optional<WebCore::FloatRect>;
 using OptionalInt = std::optional<int>;
 using PDFPluginIdentifier = ObjectIdentifier<PDFPluginIdentifierType>;
@@ -1587,7 +1588,7 @@ public:
 #endif
 
     NODELETE const std::optional<WebCore::Color>& backgroundColor() const LIFETIME_BOUND;
-    void setBackgroundColor(const std::optional<WebCore::Color>&);
+    void setBackgroundColor(OptionalColor);
 
 #if USE(GRAPHICS_LAYER_TEXTURE_MAPPER) || USE(GRAPHICS_LAYER_WC)
     uint64_t viewWidget();
@@ -2691,7 +2692,7 @@ public:
     void completeTextManipulation(const Vector<WebCore::TextManipulationItem>&, CompletionHandler<void(Vector<WebCore::TextManipulationControllerManipulationFailure>&&)>&&);
 
     const String& overriddenMediaType() const LIFETIME_BOUND { return m_overriddenMediaType; }
-    void setOverriddenMediaType(const String&);
+    void setOverriddenMediaType(String);
 
     void setCORSDisablingPatterns(Vector<String>&&);
     const Vector<String>& corsDisablingPatterns() const LIFETIME_BOUND { return m_corsDisablingPatterns; }
