@@ -875,8 +875,8 @@ public:
     WebFrameProxy* mainFrame() const { return m_mainFrame.get(); }
     void setTopDocumentSyncData(Ref<WebCore::DocumentSyncData>);
     Ref<WebCore::DocumentSyncData> topDocumentSyncData() const;
-    WebFrameProxy* focusedFrame() const LIFETIME_BOUND { return m_focusedFrame.get(); }
-    WebFrameProxy* focusedOrMainFrame() const LIFETIME_BOUND { return m_focusedFrame ? m_focusedFrame.get() : m_mainFrame.get(); }
+    WebFrameProxy* focusedFrame() const LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_focusedFrame.get(); }
+    WebFrameProxy* focusedOrMainFrame() const LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_focusedFrame ? m_focusedFrame.get() : m_mainFrame.get(); }
     void resetFocusedFrameIfInProcess(const WebProcessProxy&);
 
     DrawingAreaProxy* drawingArea() const LIFETIME_BOUND { return m_drawingArea.get(); }
