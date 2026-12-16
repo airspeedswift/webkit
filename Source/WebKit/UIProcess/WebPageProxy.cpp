@@ -19194,12 +19194,6 @@ void WebPageProxy::navigationGestureDidEnd()
         pageClient->navigationGestureDidEnd();
 }
 
-void WebPageProxy::willRecordNavigationSnapshot(WebBackForwardListItem& item)
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->willRecordNavigationSnapshot(item);
-}
-
 void WebPageProxy::navigationGestureSnapshotWasRemoved()
 {
     m_isShowingNavigationGestureSnapshot = false;

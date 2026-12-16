@@ -91,4 +91,10 @@ extension WebKit.WebPageProxy {
         pageClient()?.exitAcceleratedCompositingMode()
     }
     #endif
+
+    @cxx
+    @implementation
+    func willRecordNavigationSnapshot(_ item: WebKit.WebBackForwardListItem) {
+        pageClient()?.willRecordNavigationSnapshot(item)
+    }
 }
