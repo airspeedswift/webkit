@@ -19094,11 +19094,6 @@ void WebPageProxy::updatePlayingMediaDidChange(CanDelayNotification canDelayNoti
 #endif
 }
 
-void WebPageProxy::updatePlayingMediaDidChangeTimerFired()
-{
-    updatePlayingMediaDidChange(CanDelayNotification::Yes);
-}
-
 void WebPageProxy::updateReportedMediaCaptureState()
 {
     auto activeCaptureState = internals().mediaState & MediaProducer::MediaCaptureMask;
@@ -19727,11 +19722,6 @@ void WebPageProxy::setUseColorAppearance(bool useDarkAppearance, bool useElevate
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
         webProcess.send(Messages::WebPage::SetUseColorAppearance(useDarkAppearance, useElevatedUserInterfaceLevel), pageID);
     });
-}
-
-void WebPageProxy::setUseDarkAppearanceForTesting(bool useDarkAppearance)
-{
-    setUseColorAppearance(useDarkAppearance, useElevatedUserInterfaceLevel());
 }
 
 DataOwnerType WebPageProxy::dataOwnerForPasteboard(PasteboardAccessIntent intent) const

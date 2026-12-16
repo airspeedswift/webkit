@@ -1117,6 +1117,18 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setUseDarkAppearanceForTesting(_ useDarkAppearance: Bool) {
+        setUseColorAppearance(useDarkAppearance, useElevatedUserInterfaceLevel())
+    }
+
+    @cxx
+    @implementation
+    func updatePlayingMediaDidChangeTimerFired() {
+        updatePlayingMediaDidChange(.Yes)
+    }
+
+    @cxx
+    @implementation
     func setMediaVolume(_ volume: Float) {
         guard volume != m_mediaVolume else {
             return
