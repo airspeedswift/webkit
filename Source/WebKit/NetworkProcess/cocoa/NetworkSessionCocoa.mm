@@ -2187,7 +2187,7 @@ bool NetworkSessionCocoa::canPrefetchDNS() const
 #if USE(APPLE_INTERNAL_SDK)
 
 #if ENABLE(APP_PRIVACY_REPORT) && HAVE(SYMPTOMS_FRAMEWORK)
-static bool isActingOnBehalfOfAFullWebBrowser(const String& bundleID)
+static bool isActingOnBehalfOfAFullWebBrowser(String bundleID)
 {
     return bundleID == "com.apple.webbookmarksd"_s;
 }

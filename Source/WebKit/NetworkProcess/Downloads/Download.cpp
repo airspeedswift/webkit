@@ -124,7 +124,7 @@ void Download::cancel(CompletionHandler<void(std::span<const uint8_t>)>&& comple
     platformCancelNetworkLoad(WTF::move(completionHandlerWrapper));
 }
 
-void Download::didReceiveChallenge(const WebCore::AuthenticationChallenge& challenge, ChallengeCompletionHandler&& completionHandler)
+void Download::didReceiveChallenge(WebCore::AuthenticationChallenge challenge, ChallengeCompletionHandler&& completionHandler)
 {
     if (challenge.protectionSpace().isPasswordBased() && !challenge.proposedCredential().isEmpty() && !challenge.previousFailureCount()) {
         completionHandler(AuthenticationChallengeDisposition::UseCredential, challenge.proposedCredential());
@@ -134,7 +134,7 @@ void Download::didReceiveChallenge(const WebCore::AuthenticationChallenge& chall
     protect(m_client->downloadsAuthenticationManager())->didReceiveAuthenticationChallenge(*this, challenge, WTF::move(completionHandler));
 }
 
-void Download::didCreateDestination(const String& path)
+void Download::didCreateDestination(String path)
 {
     send(Messages::DownloadProxy::DidCreateDestination(path));
 }
@@ -174,7 +174,7 @@ void Download::didFinish()
     });
 }
 
-void Download::didFail(const ResourceError& error, std::span<const uint8_t> resumeData)
+void Download::didFail(ResourceError error, std::span<const uint8_t> resumeData)
 {
     if (m_ignoreDidFailCallback == IgnoreDidFailCallback::Yes)
         return;

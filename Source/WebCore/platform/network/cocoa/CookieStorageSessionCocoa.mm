@@ -119,7 +119,7 @@ void CookieStorageSession::deleteHTTPCookie(CFHTTPCookieStorageRef cookieStorage
     dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), makeBlockPtr(WTF::move(work)).get());
 }
 
-static RetainPtr<NSDictionary> policyProperties(const SameSiteInfo& sameSiteInfo, NSURL *url, NSString *partition, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision)
+static RetainPtr<NSDictionary> policyProperties(SameSiteInfo sameSiteInfo, NSURL *url, NSString *partition, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision)
 {
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
     BOOL shouldAllowOnlyPartitioned = thirdPartyCookieBlockingDecision == ThirdPartyCookieBlockingDecision::AllExceptPartitioned;
@@ -140,7 +140,7 @@ static RetainPtr<NSDictionary> policyProperties(const SameSiteInfo& sameSiteInfo
     return policyProperties;
 }
 
-static RetainPtr<NSArray> cookiesForURLFromStorage(NSHTTPCookieStorage *storage, NSURL *url, NSURL *mainDocumentURL, const std::optional<SameSiteInfo>& sameSiteInfo, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, NSString *partition = nullptr)
+static RetainPtr<NSArray> cookiesForURLFromStorage(NSHTTPCookieStorage *storage, NSURL *url, NSURL *mainDocumentURL, std::optional<SameSiteInfo> sameSiteInfo, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, NSString *partition = nullptr)
 {
     ASSERT(thirdPartyCookieBlockingDecision != ThirdPartyCookieBlockingDecision::All);
 
@@ -170,7 +170,7 @@ static RetainPtr<NSArray> cookiesForURLFromStorage(NSHTTPCookieStorage *storage,
     return WTF::move(partitionedCookies);
 }
 
-void CookieStorageSession::setHTTPCookiesForURL(CFHTTPCookieStorageRef cookieStorage, NSArray *cookies, NSURL *url, NSURL *mainDocumentURL, NSString *partition, const SameSiteInfo& sameSiteInfo, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision) const
+void CookieStorageSession::setHTTPCookiesForURL(CFHTTPCookieStorageRef cookieStorage, NSArray *cookies, NSURL *url, NSURL *mainDocumentURL, NSString *partition, SameSiteInfo sameSiteInfo, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -185,7 +185,7 @@ void CookieStorageSession::setHTTPCookiesForURL(CFHTTPCookieStorageRef cookieSto
     [nsCookieStorage _setCookies:cookies forURL:url mainDocumentURL:mainDocumentURL policyProperties:policyProperties(sameSiteInfo, url, partition, thirdPartyCookieBlockingDecision).get()];
 }
 
-RetainPtr<NSArray> CookieStorageSession::httpCookiesForURL(CFHTTPCookieStorageRef cookieStorage, NSURL *firstParty, const std::optional<SameSiteInfo>& sameSiteInfo, NSURL *url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, NSString *partition) const
+RetainPtr<NSArray> CookieStorageSession::httpCookiesForURL(CFHTTPCookieStorageRef cookieStorage, NSURL *firstParty, std::optional<SameSiteInfo> sameSiteInfo, NSURL *url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, NSString *partition) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
     if (!cookieStorage) {
@@ -233,7 +233,7 @@ NSHTTPCookie *CookieStorageSession::setCookiePartition(NSHTTPCookie *cookie, NSS
 }
 #endif
 
-RetainPtr<NSArray> CookieStorageSession::cookiesForURL(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition) const
+RetainPtr<NSArray> CookieStorageSession::cookiesForURL(URL firstParty, SameSiteInfo sameSiteInfo, URL url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition) const
 {
     return httpCookiesForURL(cookieStorage().get(), firstParty.createNSURL().get(), sameSiteInfo, url.createNSURL().get(), thirdPartyCookieBlockingDecision, nsStringNilIfNull(partition).get());
 }
@@ -252,7 +252,7 @@ Vector<Cookie> CookieStorageSession::nsCookiesToCookieVector(NSArray *nsCookies,
     return cookies;
 }
 
-std::pair<String, bool> CookieStorageSession::cookiesForSession(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, CookiesFor cookiesFor, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition) const
+std::pair<String, bool> CookieStorageSession::cookiesForSession(URL firstParty, SameSiteInfo sameSiteInfo, URL url, CookiesFor cookiesFor, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -288,7 +288,7 @@ std::pair<String, bool> CookieStorageSession::cookiesForSession(const URL& first
     return { String(), false };
 }
 
-std::optional<Vector<Cookie>> CookieStorageSession::cookiesForSessionAsVector(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, CookiesFor cookiesFor, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition, const String& cookieName) const
+std::optional<Vector<Cookie>> CookieStorageSession::cookiesForSessionAsVector(URL firstParty, SameSiteInfo sameSiteInfo, URL url, CookiesFor cookiesFor, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition, String cookieName) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -318,12 +318,12 @@ std::optional<Vector<Cookie>> CookieStorageSession::cookiesForSessionAsVector(co
     return std::nullopt;
 }
 
-std::pair<String, bool> CookieStorageSession::cookiesForDOM(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition) const
+std::pair<String, bool> CookieStorageSession::cookiesForDOM(URL firstParty, SameSiteInfo sameSiteInfo, URL url, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition) const
 {
     return cookiesForSession(firstParty, sameSiteInfo, url, CookiesFor::DOMAccess, includeSecureCookies, thirdPartyCookieBlockingDecision, partition);
 }
 
-std::pair<String, bool> CookieStorageSession::cookieRequestHeaderFieldValue(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition) const
+std::pair<String, bool> CookieStorageSession::cookieRequestHeaderFieldValue(URL firstParty, SameSiteInfo sameSiteInfo, URL url, IncludeSecureCookies includeSecureCookies, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition) const
 {
     return cookiesForSession(firstParty, sameSiteInfo, url, CookiesFor::HTTPHeader, includeSecureCookies, thirdPartyCookieBlockingDecision, partition);
 }
@@ -363,7 +363,7 @@ static RetainPtr<NSHTTPCookie> adjustScriptWrittenCookie(NSHTTPCookie *initialCo
     return cookie;
 }
 
-static RetainPtr<NSHTTPCookie> parseDOMCookie(String cookieString, NSURL* cookieURL, std::optional<Seconds> cappedLifetime, const String& partition)
+static RetainPtr<NSHTTPCookie> parseDOMCookie(String cookieString, NSURL* cookieURL, std::optional<Seconds> cappedLifetime, String partition)
 {
     // <rdar://problem/5632883> On 10.5, NSHTTPCookieStorage would store an empty cookie,
     // which would be sent as "Cookie: =".
@@ -382,7 +382,7 @@ static RetainPtr<NSHTTPCookie> parseDOMCookie(String cookieString, NSURL* cookie
     return adjustScriptWrittenCookie([NSHTTPCookie _cookieForSetCookieString:cookieString.createNSString().get() forURL:cookieURL partition:nsStringNilIfEmpty(partition).get()], cappedLifetime);
 }
 
-void CookieStorageSession::setCookiesFromDOM(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, const String& cookieString, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, const String& partition) const
+void CookieStorageSession::setCookiesFromDOM(URL firstParty, SameSiteInfo sameSiteInfo, URL url, String cookieString, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, String partition) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -399,7 +399,7 @@ void CookieStorageSession::setCookiesFromDOM(const URL& firstParty, const SameSi
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-bool CookieStorageSession::setCookieFromDOM(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, const Cookie& cookie, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, const String& partition) const
+bool CookieStorageSession::setCookieFromDOM(URL firstParty, SameSiteInfo sameSiteInfo, URL url, Cookie cookie, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, String partition) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -416,7 +416,7 @@ bool CookieStorageSession::setCookieFromDOM(const URL& firstParty, const SameSit
     return false;
 }
 
-void CookieStorageSession::setCookie(const Cookie& cookie)
+void CookieStorageSession::setCookie(Cookie cookie)
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || m_isInMemoryCookieStore);
 
@@ -425,7 +425,7 @@ void CookieStorageSession::setCookie(const Cookie& cookie)
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-bool CookieStorageSession::getRawCookies(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, const String& partition, Vector<Cookie>& rawCookies) const
+bool CookieStorageSession::getRawCookies(URL firstParty, SameSiteInfo sameSiteInfo, URL url, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, String partition, Vector<Cookie>& rawCookies) const
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS
 
@@ -439,7 +439,7 @@ bool CookieStorageSession::getRawCookies(const URL& firstParty, const SameSiteIn
     return true;
 }
 
-void CookieStorageSession::deleteCookie(const URL& firstParty, const URL& url, const String& cookieName, const String& partition, CompletionHandler<void()>&& completionHandler) const
+void CookieStorageSession::deleteCookie(URL firstParty, URL url, String cookieName, String partition, CompletionHandler<void()>&& completionHandler) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
 

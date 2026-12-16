@@ -57,7 +57,7 @@ struct AuthenticationManager::Challenge {
 
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(AuthenticationManager::Challenge);
 
-NODELETE static bool canCoalesceChallenge(const WebCore::AuthenticationChallenge& challenge)
+NODELETE static bool canCoalesceChallenge(WebCore::AuthenticationChallenge challenge)
 {
     // Do not coalesce server trust evaluation requests because ProtectionSpace comparison does not evaluate server trust (e.g. certificate).
     return challenge.protectionSpace().authenticationScheme() != ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested;
@@ -97,7 +97,7 @@ AuthenticationChallengeIdentifier AuthenticationManager::addChallengeToChallenge
     return challengeID;
 }
 
-bool AuthenticationManager::shouldCoalesceChallenge(std::optional<WebPageProxyIdentifier> pageID, AuthenticationChallengeIdentifier challengeID, const AuthenticationChallenge& challenge) const
+bool AuthenticationManager::shouldCoalesceChallenge(std::optional<WebPageProxyIdentifier> pageID, AuthenticationChallengeIdentifier challengeID, AuthenticationChallenge challenge) const
 {
     if (!canCoalesceChallenge(challenge))
         return false;
@@ -131,7 +131,7 @@ Vector<AuthenticationChallengeIdentifier> AuthenticationManager::coalesceChallen
     return challengesToCoalesce;
 }
 
-void AuthenticationManager::didReceiveAuthenticationChallenge(PAL::SessionID sessionID, std::optional<WebPageProxyIdentifier> pageID, const SecurityOriginData* topOrigin, const AuthenticationChallenge& authenticationChallenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler)
+void AuthenticationManager::didReceiveAuthenticationChallenge(PAL::SessionID sessionID, std::optional<WebPageProxyIdentifier> pageID, const SecurityOriginData* topOrigin, AuthenticationChallenge authenticationChallenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler)
 {
     if (!pageID)
         return completionHandler(AuthenticationChallengeDisposition::PerformDefaultHandling, { });

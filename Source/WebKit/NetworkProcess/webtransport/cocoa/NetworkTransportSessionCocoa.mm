@@ -77,7 +77,7 @@ NetworkTransportSession::NetworkTransportSession(NetworkConnectionToWebProcess& 
     setupConnectionHandler();
 }
 
-static bool leafCertificateMatchesWebTransportHash(sec_trust_t trust, const Vector<WebCore::WebTransportHash>& hashes)
+static bool leafCertificateMatchesWebTransportHash(sec_trust_t trust, Vector<WebCore::WebTransportHash> hashes)
 {
     // https://www.w3.org/TR/webtransport/#verify-a-certificate-hash
     SUPPRESS_RETAINPTR_CTOR_ADOPT RetainPtr secTrust = adoptCF(sec_trust_copy_ref(trust));
@@ -126,7 +126,7 @@ static bool leafCertificateMatchesWebTransportHash(sec_trust_t trust, const Vect
     return true;
 }
 
-static void didReceiveServerTrustChallenge(NetworkConnectionToWebProcess& connectionToWebProcess, const URL& url, const Vector<WebCore::WebTransportHash>& hashes, WebKit::WebPageProxyIdentifier pageID, const WebCore::ClientOrigin& clientOrigin, sec_trust_t trust, sec_protocol_verify_complete_t completion)
+static void didReceiveServerTrustChallenge(NetworkConnectionToWebProcess& connectionToWebProcess, URL url, Vector<WebCore::WebTransportHash> hashes, WebKit::WebPageProxyIdentifier pageID, WebCore::ClientOrigin clientOrigin, sec_trust_t trust, sec_protocol_verify_complete_t completion)
 {
     if (!hashes.isEmpty())
         return completion(leafCertificateMatchesWebTransportHash(trust, hashes));
@@ -189,7 +189,7 @@ static void didReceiveServerTrustChallenge(NetworkConnectionToWebProcess& connec
     protect(NetworkProcess::singleton().authenticationManager())->didReceiveAuthenticationChallenge(connectionToWebProcess.sessionID(), pageID, &clientOrigin.topOrigin, challenge.get(), NegotiatedLegacyTLS::No, WTF::move(challengeCompletionHandler));
 }
 
-static String joinProtocolStrings(const Vector<String>& protocols)
+static String joinProtocolStrings(Vector<String> protocols)
 {
     StringBuilder builder;
     for (size_t i = 0; i < protocols.size(); ++i) {

@@ -222,9 +222,9 @@ public:
     const HashSet<String>& localhostAliasesForTesting() const LIFETIME_BOUND { return m_localhostAliasesForTesting; }
 
     // Diagnostic messages logging.
-    void logDiagnosticMessage(WebPageProxyIdentifier, const String& message, const String& description, WebCore::ShouldSample);
-    void logDiagnosticMessageWithResult(WebPageProxyIdentifier, const String& message, const String& description, WebCore::DiagnosticLoggingResultType, WebCore::ShouldSample);
-    void logDiagnosticMessageWithValue(WebPageProxyIdentifier, const String& message, const String& description, double value, unsigned significantFigures, WebCore::ShouldSample);
+    void logDiagnosticMessage(WebPageProxyIdentifier, String message, String description, WebCore::ShouldSample);
+    void logDiagnosticMessageWithResult(WebPageProxyIdentifier, String message, String description, WebCore::DiagnosticLoggingResultType, WebCore::ShouldSample);
+    void logDiagnosticMessageWithValue(WebPageProxyIdentifier, String message, String description, double value, unsigned significantFigures, WebCore::ShouldSample);
 #if PLATFORM(MAC)
     void systemDidWake();
 #endif
@@ -234,7 +234,7 @@ public:
 #endif
 #if PLATFORM(COCOA) || USE(SOUP)
     HashSet<String> hostNamesWithHSTSCache(PAL::SessionID) const;
-    void deleteHSTSCacheForHostNames(PAL::SessionID, const Vector<String>&);
+    void deleteHSTSCacheForHostNames(PAL::SessionID, Vector<String>);
     void clearHSTSCache(PAL::SessionID, WallTime modifiedSince);
 #endif
 
@@ -393,11 +393,11 @@ public:
     void clearAppBoundSession(PAL::SessionID, CompletionHandler<void()>&&);
 #endif
 
-    void broadcastConsoleMessage(PAL::SessionID, JSC::MessageSource, JSC::MessageLevel, const String& message);
+    void broadcastConsoleMessage(PAL::SessionID, JSC::MessageSource, JSC::MessageLevel, String message);
     void updateBundleIdentifier(String&&, CompletionHandler<void()>&&);
     void clearBundleIdentifier(CompletionHandler<void()>&&);
 
-    bool shouldDisableCORSForRequestTo(WebCore::PageIdentifier, const URL&) const;
+    bool shouldDisableCORSForRequestTo(WebCore::PageIdentifier, URL) const;
     void setCORSDisablingPatternsForPage(WebCore::ProcessIdentifier, WebCore::PageIdentifier, Vector<String>&&);
 
     void recordMessagePortTransferDestinationsForSiteIsolation(Vector<WebCore::MessagePortIdentifier>&&, WebCore::ProcessIdentifier destination, CompletionHandler<void()>&&);
@@ -442,11 +442,11 @@ public:
     void deleteWebsiteDataForOrigin(PAL::SessionID, OptionSet<WebsiteDataType>, const WebCore::ClientOrigin&, CompletionHandler<void()>&&);
     void deleteWebsiteDataForOrigins(PAL::SessionID, OptionSet<WebsiteDataType>, const Vector<WebCore::SecurityOriginData>& origins, const Vector<String>& cookieHostNames, const Vector<String>& HSTSCacheHostnames, const Vector<RegistrableDomain>&, CompletionHandler<void()>&&);
 
-    bool allowsFirstPartyForCookies(WebCore::ProcessIdentifier, const URL&);
+    bool allowsFirstPartyForCookies(WebCore::ProcessIdentifier, URL);
     bool allowsFirstPartyForCookies(WebCore::ProcessIdentifier, const RegistrableDomain&);
 
     // Unlike allowsFirstPartyForCookies, this compares the scheme as well as the registrable domain.
-    bool allowsFirstPartySite(WebCore::ProcessIdentifier, const WebCore::Site&) const;
+    bool allowsFirstPartySite(WebCore::ProcessIdentifier, WebCore::Site) const;
     bool hostsDomain(WebCore::ProcessIdentifier, const RegistrableDomain&) const;
 
     void addAllowedFirstPartyForCookies(WebCore::ProcessIdentifier, WebCore::Site&&, LoadedWebArchive, CompletionHandler<void()>&&);
@@ -466,7 +466,7 @@ public:
     std::optional<WebCore::ProcessIdentifier> authorizedProcessForDownload(DownloadID) const;
     void removeAuthorizedDownload(DownloadID);
 
-    void requestBackgroundFetchPermission(PAL::SessionID, const WebCore::ClientOrigin&, CompletionHandler<void(bool)>&&);
+    void requestBackgroundFetchPermission(PAL::SessionID, WebCore::ClientOrigin, CompletionHandler<void(bool)>&&);
     void setInspectionForServiceWorkersAllowed(PAL::SessionID, bool);
     void setStorageSiteValidationEnabled(PAL::SessionID, bool);
     void setPersistedDomains(PAL::SessionID, HashSet<RegistrableDomain>&&);
@@ -590,7 +590,7 @@ private:
 #endif
 
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
-    static void setSharedHTTPCookieStorage(const Vector<uint8_t>& identifier);
+    static void setSharedHTTPCookieStorage(Vector<uint8_t> identifier);
 #endif
 
     void terminateRemoteWorkerContextConnectionWhenPossible(RemoteWorkerType, PAL::SessionID, const WebCore::RegistrableDomain&, WebCore::ProcessIdentifier);

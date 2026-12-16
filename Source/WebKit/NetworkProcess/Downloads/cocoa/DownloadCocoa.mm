@@ -46,7 +46,7 @@
 
 namespace WebKit {
 
-void Download::resume(std::span<const uint8_t> resumeData, const String& path, SandboxExtension::Handle&& sandboxExtensionHandle, std::span<const uint8_t> activityAccessToken)
+void Download::resume(std::span<const uint8_t> resumeData, String path, SandboxExtension::Handle&& sandboxExtensionHandle, std::span<const uint8_t> activityAccessToken)
 {
     m_sandboxExtension = SandboxExtension::create(WTF::move(sandboxExtensionHandle));
     if (RefPtr extension = m_sandboxExtension)
@@ -122,7 +122,7 @@ auto Download::currentResumeInfo() const -> ResumeInfo
     return { m_advancedPrivacyProtections, wasPrivateRelayed, URL { [request URL] } };
 }
 
-Vector<uint8_t> Download::resumeDataWithResumeInfo(std::span<const uint8_t> resumeData, const ResumeInfo& info)
+Vector<uint8_t> Download::resumeDataWithResumeInfo(std::span<const uint8_t> resumeData, ResumeInfo info)
 {
     if (info.advancedPrivacyProtections.isEmpty() || resumeData.empty())
         return resumeData;
@@ -210,7 +210,7 @@ void Download::platformDestroyDownload()
 }
 
 #if HAVE(MODERN_DOWNLOADPROGRESS)
-void Download::publishProgress(const URL& url, std::span<const uint8_t> bookmarkData, UseDownloadPlaceholder useDownloadPlaceholder, std::span<const uint8_t> activityAccessToken)
+void Download::publishProgress(URL url, std::span<const uint8_t> bookmarkData, UseDownloadPlaceholder useDownloadPlaceholder, std::span<const uint8_t> activityAccessToken)
 {
     DOWNLOAD_RELEASE_LOG("publishProgress: isUsingPlaceholder=%d", useDownloadPlaceholder == WebKit::UseDownloadPlaceholder::Yes);
 

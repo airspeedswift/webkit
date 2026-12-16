@@ -58,7 +58,7 @@ NetworkTaskCocoa::NetworkTaskCocoa(NetworkSession& session)
 {
 }
 
-static bool shouldCapCookieExpiryForThirdPartyIPAddress(const WebCore::IPAddress& remote, const WebCore::IPAddress& firstParty)
+static bool shouldCapCookieExpiryForThirdPartyIPAddress(WebCore::IPAddress remote, WebCore::IPAddress firstParty)
 {
     auto matchingLength = remote.matchingNetMaskLength(firstParty);
     if (remote.isIPv4())
@@ -117,7 +117,7 @@ static RetainPtr<NSArray<NSHTTPCookie *>> cookiesBySettingPartition(NSArray<NSHT
 #endif
 
 // FIXME: Temporary fix for <rdar://60089022> and <rdar://100500464> until content can be updated.
-bool NetworkTaskCocoa::needsFirstPartyCookieBlockingLatchModeQuirk(const URL& firstPartyURL, const URL& requestURL, const URL& redirectingURL) const
+bool NetworkTaskCocoa::needsFirstPartyCookieBlockingLatchModeQuirk(URL firstPartyURL, URL requestURL, URL redirectingURL) const
 {
     using RegistrableDomain = WebCore::RegistrableDomain;
     static NeverDestroyed<HashMap<RegistrableDomain, RegistrableDomain>> quirkPairs = [] {
@@ -182,7 +182,7 @@ void NetworkTaskCocoa::setCookieTransformForThirdPartyRequest(const WebCore::Res
 }
 #endif
 
-static const Vector<String>& cnameCloakingExemptTargetPatterns(const URL& firstPartyURL)
+static const Vector<String>& cnameCloakingExemptTargetPatterns(URL firstPartyURL)
 {
     static MainRunLoopNeverDestroyed<HashMap<String, Vector<String>>> patternsByFirstPartyHost;
     return patternsByFirstPartyHost.get().ensure(firstPartyURL.host().toString(), [&] {

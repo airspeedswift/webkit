@@ -73,7 +73,7 @@ public:
 
     ~Download();
 
-    void resume(std::span<const uint8_t> resumeData, const String& path, SandboxExtension::Handle&&, std::span<const uint8_t> activityAccessToken);
+    void resume(std::span<const uint8_t> resumeData, String path, SandboxExtension::Handle&&, std::span<const uint8_t> activityAccessToken);
     enum class IgnoreDidFailCallback : bool { No, Yes };
     void cancel(CompletionHandler<void(std::span<const uint8_t>)>&&, IgnoreDidFailCallback);
 #if PLATFORM(COCOA)
@@ -81,7 +81,7 @@ public:
 #endif
 
 #if HAVE(MODERN_DOWNLOADPROGRESS)
-    void publishProgress(const URL&, std::span<const uint8_t>, WebKit::UseDownloadPlaceholder, std::span<const uint8_t>);
+    void publishProgress(URL, std::span<const uint8_t>, WebKit::UseDownloadPlaceholder, std::span<const uint8_t>);
     void setPlaceholderURL(NSURL *, NSData *);
     void setFinalURL(NSURL *, NSData *);
 #endif
@@ -90,11 +90,11 @@ public:
     PAL::SessionID sessionID() const { return m_sessionID; }
 
     void setSandboxExtension(RefPtr<SandboxExtension>&& sandboxExtension) { m_sandboxExtension = WTF::move(sandboxExtension); }
-    void didReceiveChallenge(const WebCore::AuthenticationChallenge&, ChallengeCompletionHandler&&);
-    void didCreateDestination(const String& path);
+    void didReceiveChallenge(WebCore::AuthenticationChallenge, ChallengeCompletionHandler&&);
+    void didCreateDestination(String path);
     void didReceiveData(uint64_t bytesWritten, uint64_t totalBytesWritten, uint64_t totalBytesExpectedToWrite);
     void didFinish();
-    void didFail(const WebCore::ResourceError&, std::span<const uint8_t> resumeData);
+    void didFail(WebCore::ResourceError, std::span<const uint8_t> resumeData);
 
     void applicationDidEnterBackground() { protect(m_monitor)->applicationDidEnterBackground(); }
     void applicationWillEnterForeground() { protect(m_monitor)->applicationWillEnterForeground(); }
@@ -130,7 +130,7 @@ public:
         bool wasPrivateRelayed { false };
         URL url;
     };
-    static Vector<uint8_t> resumeDataWithResumeInfo(std::span<const uint8_t> resumeData, const ResumeInfo&);
+    static Vector<uint8_t> resumeDataWithResumeInfo(std::span<const uint8_t> resumeData, ResumeInfo);
     static ResumeInfo resumeInfoFromResumeData(std::span<const uint8_t> resumeData);
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     static Vector<uint8_t> placeholderBookmarkDataFromResumeData(std::span<const uint8_t> resumeData);

@@ -94,14 +94,14 @@ public:
     WEBCORE_EXPORT static NSHTTPCookie *setCookiePartition(NSHTTPCookie *, NSString *partition);
 #endif
 
-    WEBCORE_EXPORT std::pair<String, bool> cookiesForDOM(const URL& firstParty, const SameSiteInfo&, const URL&, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, const String& partition) const;
-    WEBCORE_EXPORT std::pair<String, bool> cookieRequestHeaderFieldValue(const URL& firstParty, const SameSiteInfo&, const URL&, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, const String& partition) const;
+    WEBCORE_EXPORT std::pair<String, bool> cookiesForDOM(URL firstParty, SameSiteInfo, URL, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, String partition) const;
+    WEBCORE_EXPORT std::pair<String, bool> cookieRequestHeaderFieldValue(URL firstParty, SameSiteInfo, URL, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, String partition) const;
     WEBCORE_EXPORT std::pair<String, bool> cookieRequestHeaderFieldValue(const CookieRequestHeaderFieldProxy&, ThirdPartyCookieBlockingDecision, const String& partition) const;
-    WEBCORE_EXPORT void setCookiesFromDOM(const URL& firstParty, const SameSiteInfo&, const URL&, const String& cookieString, ThirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, const String& partition) const;
-    WEBCORE_EXPORT bool setCookieFromDOM(const URL& firstParty, const SameSiteInfo&, const URL&, const Cookie&, ThirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, const String& partition) const;
-    WEBCORE_EXPORT bool getRawCookies(const URL& firstParty, const SameSiteInfo&, const URL&, ThirdPartyCookieBlockingDecision, const String& partition, Vector<Cookie>&) const;
-    WEBCORE_EXPORT void setCookie(const Cookie&);
-    WEBCORE_EXPORT void deleteCookie(const URL& firstParty, const URL&, const String& cookieName, const String& partition, CompletionHandler<void()>&&) const;
+    WEBCORE_EXPORT void setCookiesFromDOM(URL firstParty, SameSiteInfo, URL, String cookieString, ThirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, String partition) const;
+    WEBCORE_EXPORT bool setCookieFromDOM(URL firstParty, SameSiteInfo, URL, Cookie, ThirdPartyCookieBlockingDecision, std::optional<Seconds> cappedLifetime, String partition) const;
+    WEBCORE_EXPORT bool getRawCookies(URL firstParty, SameSiteInfo, URL, ThirdPartyCookieBlockingDecision, String partition, Vector<Cookie>&) const;
+    WEBCORE_EXPORT void setCookie(Cookie);
+    WEBCORE_EXPORT void deleteCookie(URL firstParty, URL, String cookieName, String partition, CompletionHandler<void()>&&) const;
     WEBCORE_EXPORT void deleteAllCookies(CompletionHandler<void()>&&);
 #endif // PLATFORM(COCOA)
 
@@ -111,17 +111,17 @@ protected:
 #if PLATFORM(COCOA)
     enum class CookiesFor : bool { DOMAccess, HTTPHeader };
 
-    WEBCORE_EXPORT std::pair<String, bool> cookiesForSession(const URL& firstParty, const SameSiteInfo&, const URL&, CookiesFor, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, const String& partition) const;
-    WEBCORE_EXPORT std::optional<Vector<Cookie>> cookiesForSessionAsVector(const URL& firstParty, const SameSiteInfo&, const URL&, CookiesFor, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, const String& partition, const String& cookieName) const;
-    WEBCORE_EXPORT RetainPtr<NSArray> cookiesForURL(const URL& firstParty, const SameSiteInfo&, const URL&, ThirdPartyCookieBlockingDecision, const String& partition) const;
+    WEBCORE_EXPORT std::pair<String, bool> cookiesForSession(URL firstParty, SameSiteInfo, URL, CookiesFor, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, String partition) const;
+    WEBCORE_EXPORT std::optional<Vector<Cookie>> cookiesForSessionAsVector(URL firstParty, SameSiteInfo, URL, CookiesFor, IncludeSecureCookies, ThirdPartyCookieBlockingDecision, String partition, String cookieName) const;
+    WEBCORE_EXPORT RetainPtr<NSArray> cookiesForURL(URL firstParty, SameSiteInfo, URL, ThirdPartyCookieBlockingDecision, String partition) const;
     WEBCORE_EXPORT void deleteHTTPCookie(CFHTTPCookieStorageRef, NSHTTPCookie *, CompletionHandler<void()>&&) const;
     WEBCORE_EXPORT static Vector<Cookie> nsCookiesToCookieVector(NSArray *, NOESCAPE const Function<bool(NSHTTPCookie *)>& filter = { });
 #endif
 
 private:
 #if PLATFORM(COCOA)
-    RetainPtr<NSArray> httpCookiesForURL(CFHTTPCookieStorageRef, NSURL *firstParty, const std::optional<SameSiteInfo>&, NSURL *, ThirdPartyCookieBlockingDecision, NSString *partition) const;
-    void setHTTPCookiesForURL(CFHTTPCookieStorageRef, NSArray *cookies, NSURL *, NSURL *mainDocumentURL, NSString *partition, const SameSiteInfo&, ThirdPartyCookieBlockingDecision) const;
+    RetainPtr<NSArray> httpCookiesForURL(CFHTTPCookieStorageRef, NSURL *firstParty, std::optional<SameSiteInfo>, NSURL *, ThirdPartyCookieBlockingDecision, NSString *partition) const;
+    void setHTTPCookiesForURL(CFHTTPCookieStorageRef, NSArray *cookies, NSURL *, NSURL *mainDocumentURL, NSString *partition, SameSiteInfo, ThirdPartyCookieBlockingDecision) const;
 #endif
 
     const PAL::SessionID m_sessionID;

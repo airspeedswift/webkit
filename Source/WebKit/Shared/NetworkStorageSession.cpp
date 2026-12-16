@@ -47,7 +47,7 @@ using namespace WebCore;
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkStorageSession);
 
 #if !PLATFORM(COCOA) && !USE(SOUP)
-Vector<Cookie> NetworkStorageSession::domCookiesForHost(const URL&)
+Vector<Cookie> NetworkStorageSession::domCookiesForHost(URL)
 {
     ASSERT_NOT_IMPLEMENTED_YET();
     return { };
@@ -71,7 +71,7 @@ void NetworkStorageSession::setTrackingPreventionDebugLoggingEnabled(bool enable
     m_isTrackingPreventionDebugLoggingEnabled = enabled;
 }
 
-bool NetworkStorageSession::shouldBlockThirdPartyCookies(const RegistrableDomain& registrableDomain) const
+bool NetworkStorageSession::shouldBlockThirdPartyCookies(RegistrableDomain registrableDomain) const
 {
     if (!m_isTrackingPreventionEnabled || registrableDomain.isEmpty())
         return false;
@@ -82,7 +82,7 @@ bool NetworkStorageSession::shouldBlockThirdPartyCookies(const RegistrableDomain
         || m_registrableDomainsToBlockButKeepCookiesFor.contains(registrableDomain);
 }
 
-bool NetworkStorageSession::shouldBlockThirdPartyCookiesButKeepFirstPartyCookiesFor(const RegistrableDomain& registrableDomain) const
+bool NetworkStorageSession::shouldBlockThirdPartyCookiesButKeepFirstPartyCookiesFor(RegistrableDomain registrableDomain) const
 {
     if (!m_isTrackingPreventionEnabled || registrableDomain.isEmpty())
         return false;
@@ -93,7 +93,7 @@ bool NetworkStorageSession::shouldBlockThirdPartyCookiesButKeepFirstPartyCookies
 }
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-void NetworkStorageSession::setCookie(const URL& firstParty, const Cookie& cookie, ShouldPartitionCookie shouldPartitionCookie)
+void NetworkStorageSession::setCookie(URL firstParty, Cookie cookie, ShouldPartitionCookie shouldPartitionCookie)
 {
     if (!isOptInCookiePartitioningEnabled() || shouldPartitionCookie != ShouldPartitionCookie::Yes || !cookie.partitionKey.isEmpty()) {
         setCookie(cookie);
@@ -106,14 +106,14 @@ void NetworkStorageSession::setCookie(const URL& firstParty, const Cookie& cooki
 #endif
 
 #if !PLATFORM(COCOA)
-void NetworkStorageSession::setAllCookiesToSameSiteStrict(const RegistrableDomain&, CompletionHandler<void()>&& completionHandler)
+void NetworkStorageSession::setAllCookiesToSameSiteStrict(RegistrableDomain, CompletionHandler<void()>&& completionHandler)
 {
     // Not implemented.
     completionHandler();
 }
 #endif
 
-bool NetworkStorageSession::hasHadUserInteractionAsFirstParty(const RegistrableDomain& registrableDomain) const
+bool NetworkStorageSession::hasHadUserInteractionAsFirstParty(RegistrableDomain registrableDomain) const
 {
     if (registrableDomain.isEmpty())
         return false;
@@ -193,7 +193,7 @@ ThirdPartyCookieBlockingDecision NetworkStorageSession::thirdPartyCookieBlocking
     return ThirdPartyCookieBlockingDecision::None;
 }
 
-bool NetworkStorageSession::shouldBlockCookies(const URL& firstPartyForCookies, const URL& resource, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
+bool NetworkStorageSession::shouldBlockCookies(URL firstPartyForCookies, URL resource, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
 {
     return shouldBlockCookies(thirdPartyCookieBlockingDecisionForRequest(firstPartyForCookies, resource, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker));
 }
@@ -208,7 +208,7 @@ bool NetworkStorageSession::shouldBlockCookies(ThirdPartyCookieBlockingDecision 
     return thirdPartyCookieBlockingDecision == ThirdPartyCookieBlockingDecision::All;
 }
 
-bool NetworkStorageSession::shouldExemptDomainPairFromThirdPartyCookieBlocking(const RegistrableDomain& topFrameDomain, const RegistrableDomain& resourceDomain) const
+bool NetworkStorageSession::shouldExemptDomainPairFromThirdPartyCookieBlocking(RegistrableDomain topFrameDomain, RegistrableDomain resourceDomain) const
 {
     ASSERT(topFrameDomain != resourceDomain);
     if (topFrameDomain.isEmpty() || resourceDomain.isEmpty())
@@ -245,7 +245,7 @@ void NetworkStorageSession::setAgeCapForClientSideCookies(std::optional<Seconds>
 #endif
 }
 
-void NetworkStorageSession::setPrevalentDomainsToBlockAndDeleteCookiesFor(const Vector<RegistrableDomain>& domains)
+void NetworkStorageSession::setPrevalentDomainsToBlockAndDeleteCookiesFor(Vector<RegistrableDomain> domains)
 {
     m_registrableDomainsToBlockAndDeleteCookiesFor.clear();
     m_registrableDomainsToBlockAndDeleteCookiesFor.addAll(domains);
@@ -253,7 +253,7 @@ void NetworkStorageSession::setPrevalentDomainsToBlockAndDeleteCookiesFor(const 
         cookieEnabledStateMayHaveChanged();
 }
 
-void NetworkStorageSession::setPrevalentDomainsToBlockButKeepCookiesFor(const Vector<RegistrableDomain>& domains)
+void NetworkStorageSession::setPrevalentDomainsToBlockButKeepCookiesFor(Vector<RegistrableDomain> domains)
 {
     m_registrableDomainsToBlockButKeepCookiesFor.clear();
     m_registrableDomainsToBlockButKeepCookiesFor.addAll(domains);
@@ -261,7 +261,7 @@ void NetworkStorageSession::setPrevalentDomainsToBlockButKeepCookiesFor(const Ve
         cookieEnabledStateMayHaveChanged();
 }
 
-void NetworkStorageSession::setDomainsWithUserInteractionAsFirstParty(const Vector<RegistrableDomain>& domains)
+void NetworkStorageSession::setDomainsWithUserInteractionAsFirstParty(Vector<RegistrableDomain> domains)
 {
     m_registrableDomainsWithUserInteractionAsFirstParty.clear();
     m_registrableDomainsWithUserInteractionAsFirstParty.addAll(domains);
@@ -278,7 +278,7 @@ void NetworkStorageSession::setDomainsWithCrossPageStorageAccess(const HashMap<T
     }
 }
 
-void NetworkStorageSession::grantCrossPageStorageAccess(const TopFrameDomain& topFrameDomain, const SubResourceDomain& resourceDomain)
+void NetworkStorageSession::grantCrossPageStorageAccess(TopFrameDomain topFrameDomain, SubResourceDomain resourceDomain)
 {
     m_pairsGrantedCrossPageStorageAccess.ensure(topFrameDomain, [] { return HashSet<RegistrableDomain> { };
         }).iterator->value.add(resourceDomain);
@@ -290,7 +290,7 @@ void NetworkStorageSession::grantCrossPageStorageAccess(const TopFrameDomain& to
     }
 }
 
-bool NetworkStorageSession::hasStorageAccess(const RegistrableDomain& resourceDomain, const RegistrableDomain& firstPartyDomain, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID) const
+bool NetworkStorageSession::hasStorageAccess(RegistrableDomain resourceDomain, RegistrableDomain firstPartyDomain, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID) const
 {
     if (!webPageProxyID)
         return false;
@@ -330,7 +330,7 @@ Vector<String> NetworkStorageSession::getAllStorageAccessEntries() const
     return entries;
 }
 
-void NetworkStorageSession::grantStorageAccess(const RegistrableDomain& resourceDomain, const RegistrableDomain& firstPartyDomain, std::optional<FrameIdentifier> frameID, WebPageProxyIdentifier webPageProxyID)
+void NetworkStorageSession::grantStorageAccess(RegistrableDomain resourceDomain, RegistrableDomain firstPartyDomain, std::optional<FrameIdentifier> frameID, WebPageProxyIdentifier webPageProxyID)
 {
     if (WebCore::loginDomainMatchesRequestingDomain(firstPartyDomain, resourceDomain)) {
         grantCrossPageStorageAccess(firstPartyDomain, resourceDomain);
@@ -378,7 +378,7 @@ void NetworkStorageSession::removeStorageAccessForFrame(FrameIdentifier frameID,
     iteration->value.remove(frameID);
 }
 
-void NetworkStorageSession::didCommitMainFrameNavigation(WebPageProxyIdentifier webPageProxyID, const RegistrableDomain& committedDomain, const RegistrableDomain& previouslyCommittedDomain, RestoredFromBackForwardCache restoredFromBackForwardCache)
+void NetworkStorageSession::didCommitMainFrameNavigation(WebPageProxyIdentifier webPageProxyID, RegistrableDomain committedDomain, RegistrableDomain previouslyCommittedDomain, RestoredFromBackForwardCache restoredFromBackForwardCache)
 {
     // A back/forward cache restore brings the previous document and its whole frame tree back to
     // life, so the state below still belongs to a live page and none of this teardown applies.
@@ -398,7 +398,7 @@ void NetworkStorageSession::didCommitMainFrameNavigation(WebPageProxyIdentifier 
         m_navigatedToWithLinkDecorationByPrevalentResource.remove(domainIterator);
 }
 
-void NetworkStorageSession::removePageLevelStorageAccessForTopFrameDomain(WebPageProxyIdentifier webPageProxyID, const RegistrableDomain& topFrameDomain)
+void NetworkStorageSession::removePageLevelStorageAccessForTopFrameDomain(WebPageProxyIdentifier webPageProxyID, RegistrableDomain topFrameDomain)
 {
     auto pagesGrantedIterator = m_pagesGrantedStorageAccess.find(webPageProxyID);
     if (pagesGrantedIterator == m_pagesGrantedStorageAccess.end())
@@ -434,7 +434,7 @@ void NetworkStorageSession::resetCacheMaxAgeCapForPrevalentResources()
     m_cacheMaxAgeCapForPrevalentResources = std::nullopt;
 }
 
-void NetworkStorageSession::didCommitCrossSiteLoadWithDataTransferFromPrevalentResource(const RegistrableDomain& toDomain, WebPageProxyIdentifier webPageProxyID)
+void NetworkStorageSession::didCommitCrossSiteLoadWithDataTransferFromPrevalentResource(RegistrableDomain toDomain, WebPageProxyIdentifier webPageProxyID)
 {
     m_navigatedToWithLinkDecorationByPrevalentResource.set(webPageProxyID, toDomain);
 }
@@ -488,7 +488,7 @@ void NetworkStorageSession::resetManagedDomains()
 }
 #endif
 
-std::optional<Seconds> NetworkStorageSession::clientSideCookieCap(const RegistrableDomain& firstParty, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, std::optional<WebPageProxyIdentifier> webPageProxyID) const
+std::optional<Seconds> NetworkStorageSession::clientSideCookieCap(RegistrableDomain firstParty, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, std::optional<WebPageProxyIdentifier> webPageProxyID) const
 {
     if (requiresScriptTrackingPrivacy == RequiresScriptTrackingPrivacy::Yes)
         return m_ageCapForClientSideCookiesForScriptTrackingPrivacy;
@@ -533,7 +533,7 @@ void NetworkStorageSession::deleteCookies(const ClientOrigin& origin, Completion
 }
 #endif
 
-bool NetworkStorageSession::cookiesEnabled(const URL& firstParty, const URL& url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
+bool NetworkStorageSession::cookiesEnabled(URL firstParty, URL url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
 {
     return thirdPartyCookieBlockingDecisionForRequest(firstParty, url, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker) != ThirdPartyCookieBlockingDecision::All;
 }

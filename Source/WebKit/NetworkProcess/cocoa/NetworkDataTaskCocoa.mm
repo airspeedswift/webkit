@@ -117,14 +117,14 @@ void setPCMDataCarriedOnRequest(WebCore::PrivateClickMeasurement::PcmDataCarried
 #endif
 }
 
-static void applyBasicAuthorizationHeader(WebCore::ResourceRequest& request, const WebCore::Credential& credential)
+static void applyBasicAuthorizationHeader(WebCore::ResourceRequest& request, WebCore::Credential credential)
 {
     request.setHTTPHeaderField(WebCore::HTTPHeaderName::Authorization, credential.serializationForBasicAuthorizationHeader());
 }
 
 // https://fetch.spec.whatwg.org/#http-network-compression-dictionary-fetch steps 10-11.
 // To be added with https://github.com/whatwg/fetch/pull/1854
-static void setCompressionDictionaryHeaders(WebCore::ResourceRequest& request, const CompressionDictionaryParameters::Match& match)
+static void setCompressionDictionaryHeaders(WebCore::ResourceRequest& request, CompressionDictionaryParameters::Match match)
 {
     request.setHTTPHeaderField(WebCore::HTTPHeaderName::AvailableDictionary, makeString(':', base64EncodeToString(std::span { match.hash }), ':'));
     if (auto dictionaryID = match.id.isEmpty() ? std::nullopt : RFC8941::escapeString(match.id))
@@ -183,7 +183,7 @@ void NetworkDataTaskCocoa::applySniffingPoliciesAndBindRequestToInferfaceIfNeede
     nsRequest = WTF::move(mutableRequest);
 }
 
-void NetworkDataTaskCocoa::updateFirstPartyInfoForSession(const URL& requestURL)
+void NetworkDataTaskCocoa::updateFirstPartyInfoForSession(URL requestURL)
 {
     if (!shouldApplyCookiePolicyForThirdPartyCloaking() || requestURL.host().isEmpty())
         return;
@@ -446,13 +446,13 @@ void NetworkDataTaskCocoa::didReceiveChallenge(WebCore::AuthenticationChallenge&
     }
 }
 
-void NetworkDataTaskCocoa::didNegotiateModernTLS(const URL& url)
+void NetworkDataTaskCocoa::didNegotiateModernTLS(URL url)
 {
     if (RefPtr client = m_client.get())
         client->didNegotiateModernTLS(url);
 }
 
-void NetworkDataTaskCocoa::didCompleteWithError(const WebCore::ResourceError& error, const WebCore::NetworkLoadMetrics& networkLoadMetrics)
+void NetworkDataTaskCocoa::didCompleteWithError(WebCore::ResourceError error, const WebCore::NetworkLoadMetrics& networkLoadMetrics)
 {
     WTFEmitSignpost(m_task.get(), DataTask, "completed with error: %d", !error.isNull());
 
@@ -665,7 +665,7 @@ void NetworkDataTaskCocoa::setPendingDownloadLocation(const WTF::String& filenam
         FileSystem::deleteFile(filename);
 }
 
-bool NetworkDataTaskCocoa::tryPasswordBasedAuthentication(const WebCore::AuthenticationChallenge& challenge, ChallengeCompletionHandler& completionHandler)
+bool NetworkDataTaskCocoa::tryPasswordBasedAuthentication(WebCore::AuthenticationChallenge challenge, ChallengeCompletionHandler& completionHandler)
 {
     if (!challenge.protectionSpace().isPasswordBased())
         return false;
