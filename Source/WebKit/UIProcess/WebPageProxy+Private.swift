@@ -803,6 +803,18 @@ extension WebKit.WebPageProxy {
             .append(consuming: handler)
     }
 
+    // Runs `completionHandler` now when the page has no web process, or else after the next activity state change.
+    @cxx
+    @implementation
+    func installActivityStateChangeCompletionHandler(_ completionHandler: WebKit.WebPageProxy.CompletionHandlerArgument) {
+        var handler = completionHandler.take()
+        if !hasRunningProcess() {
+            handler()
+            return
+        }
+        m_nextActivityStateChangeCallbacks.append(consuming: handler)
+    }
+
     @cxx
     @implementation
     func fixedLayoutSize() -> WebCore.IntSize {
