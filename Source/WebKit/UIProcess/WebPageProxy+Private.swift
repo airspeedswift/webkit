@@ -1135,6 +1135,12 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func viewportSizeForCSSViewportUnits() -> WebCore.FloatSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).viewportSizeForCSSViewportUnits.value ?? WebCore.FloatSize()
+    }
+
+    @cxx
+    @implementation
     func setMediaVolume(_ volume: Float) {
         guard volume != m_mediaVolume else {
             return

@@ -21149,11 +21149,6 @@ GeolocationPermissionRequestManagerProxy& WebPageProxy::geolocationPermissionReq
     return internals().geolocationPermissionRequestManager;
 }
 
-FloatSize WebPageProxy::viewportSizeForCSSViewportUnits() const
-{
-    return valueOrDefault(internals().viewportSizeForCSSViewportUnits);
-}
-
 void WebPageProxy::didCreateSleepDisabler(IPC::Connection& connection, SleepDisablerIdentifier identifier, const String& reason, bool display)
 {
     MESSAGE_CHECK_BASE(!reason.isNull(), connection);
