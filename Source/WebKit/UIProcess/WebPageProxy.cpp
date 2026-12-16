@@ -5135,16 +5135,6 @@ void WebPageProxy::processNextQueuedGestureEvent()
 }
 #endif
 
-void WebPageProxy::doAfterProcessingAllPendingMouseEvents(CompletionHandler<void()>&& action)
-{
-    if (!isProcessingMouseEvents()) {
-        action();
-        return;
-    }
-
-    internals().callbackHandlersAfterProcessingPendingMouseEvents.append(WTF::move(action));
-}
-
 void WebPageProxy::flushPendingMouseEventCallbacks()
 {
     for (auto&& callback : std::exchange(internals().callbackHandlersAfterProcessingPendingMouseEvents, { }))

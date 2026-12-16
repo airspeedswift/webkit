@@ -790,6 +790,19 @@ extension WebKit.WebPageProxy {
         !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty()
     }
 
+    // Runs `action` now when no mouse event is queued, or else when the last queued one has been processed.
+    @cxx
+    @implementation
+    func doAfterProcessingAllPendingMouseEvents(_ action: WebKit.WebPageProxy.CompletionHandlerArgument) {
+        var handler = action.take()
+        if !isProcessingMouseEvents() {
+            handler()
+            return
+        }
+        WebKit.WebPageProxy.Internals.fromPage(self).callbackHandlersAfterProcessingPendingMouseEvents
+            .append(consuming: handler)
+    }
+
     @cxx
     @implementation
     func fixedLayoutSize() -> WebCore.IntSize {
