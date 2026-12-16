@@ -10890,6 +10890,13 @@ void WebPageProxy::forEachWebContentProcess(NOESCAPE const Function<void(WebProc
     function(protect(legacyMainFrameProcess()), webPageIDInMainFrameProcess());
 }
 
+auto WebPageProxy::webContentProcessPages() -> Vector<WebContentProcessPage>
+{
+    Vector<WebContentProcessPage> pages;
+    forEachWebContentProcess([&](auto& process, auto pageID) { pages.append({ process, pageID }); });
+    return pages;
+}
+
 void WebPageProxy::addDomainWithPageLevelStorageAccess(const RegistrableDomain& topLevelDomain, const RegistrableDomain& resourceDomain)
 {
     m_domainsWithPageLevelStorageAccess.add(topLevelDomain, HashSet<RegistrableDomain> { }).iterator->value.add(resourceDomain);
