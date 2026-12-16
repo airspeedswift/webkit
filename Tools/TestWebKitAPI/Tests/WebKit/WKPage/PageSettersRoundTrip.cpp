@@ -51,6 +51,11 @@ static void didProcessPendingEvents(void* context)
     *static_cast<bool*>(context) = true;
 }
 
+static void countPendingEventsCallback(void* context)
+{
+    ++*static_cast<unsigned*>(context);
+}
+
 // Waits for a reply from the web process, which arrives after every message it sent before it.
 static void waitForWebProcess(WKPageRef page)
 {
@@ -153,7 +158,7 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageClearLoadedSubresourceDomains(page);
     WKPageHideFindUI(page);
 
-    // Setting the value the page already has sends nothing; each change is sent to every web content process.
+    // Setting the value the page already has reaches the setter's early return; each change is sent to every web content process.
     WKPageSetMayStartMediaWhenInWindow(page, true);
     WKPageSetMayStartMediaWhenInWindow(page, false);
     WKPageSetMayStartMediaWhenInWindow(page, false);
@@ -163,7 +168,7 @@ TEST(WebKit, PageSettersRoundTrip)
     WKPageSetMediaVolume(page, 0.5);
     WKPageSetMediaVolume(page, 1);
 
-    // Setting the same zoom factor again sends nothing; each change is sent to every web content process.
+    // Setting the same zoom factor again reaches the setter's early return; each change is sent to every web content process.
     double textZoomFactor = WKPageGetTextZoomFactor(page);
     WKPageSetTextZoomFactor(page, 2);
     EXPECT_EQ(2, WKPageGetTextZoomFactor(page));
@@ -194,6 +199,28 @@ TEST(WebKit, PageSettersRoundTrip)
     bool didProcessKeyEvents = false;
     WKPageDoAfterProcessingAllPendingKeyEvents(page, &didProcessKeyEvents, didProcessPendingEvents);
     Util::run(&didProcessKeyEvents);
+#endif
+
+    // With an event still waiting for the web process, each callback is queued and runs once, after the event.
+    unsigned mouseCallbackCount = 0;
+    webView.simulateMouseMove(10, 20);
+    WKPageDoAfterProcessingAllPendingMouseEvents(page, &mouseCallbackCount, countPendingEventsCallback);
+    EXPECT_EQ(0u, mouseCallbackCount);
+    Util::waitFor([&] {
+        return mouseCallbackCount > 0;
+    });
+    waitForWebProcess(page);
+    EXPECT_EQ(1u, mouseCallbackCount);
+#if !PLATFORM(COCOA)
+    unsigned keyCallbackCount = 0;
+    webView.simulateSpacebarKeyPress();
+    WKPageDoAfterProcessingAllPendingKeyEvents(page, &keyCallbackCount, countPendingEventsCallback);
+    EXPECT_EQ(0u, keyCallbackCount);
+    Util::waitFor([&] {
+        return keyCallbackCount > 0;
+    });
+    waitForWebProcess(page);
+    EXPECT_EQ(1u, keyCallbackCount);
 #endif
 
     // The page still answers after all the messages above.
