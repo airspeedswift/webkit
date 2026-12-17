@@ -206,8 +206,9 @@ public:
     void forEachNetworkSession(NOESCAPE const Function<void(NetworkSession&)>&);
 
     void forEachNetworkStorageSession(NOESCAPE const Function<void(NetworkStorageSession&)>&);
-    NODELETE NetworkStorageSession* storageSession(PAL::SessionID) const;
-    std::unique_ptr<NetworkStorageSession> newTestingSession(PAL::SessionID);
+    SWIFT_MAIN_ACTOR NODELETE NetworkStorageSession* storageSession(PAL::SessionID) const;
+    SWIFT_MAIN_ACTOR RefPtr<NetworkStorageSession> protectedStorageSession(PAL::SessionID sessionID) const { return storageSession(sessionID); }
+    SWIFT_MAIN_ACTOR Ref<NetworkStorageSession> newTestingSession(PAL::SessionID);
     void addStorageSession(PAL::SessionID, const WebsiteDataStoreParameters&);
 
     void processWillSuspendImminentlyForTestingSync(CompletionHandler<void()>&&);
@@ -645,7 +646,7 @@ private:
     HashSet<PAL::SessionID> m_sessionsControlledByAutomation;
 
     HashMap<PAL::SessionID, std::unique_ptr<NetworkSession>> m_networkSessions;
-    HashMap<PAL::SessionID, std::unique_ptr<NetworkStorageSession>> m_networkStorageSessions;
+    HashMap<PAL::SessionID, RefPtr<NetworkStorageSession>> m_networkStorageSessions;
     struct AllowedFirstParties {
         LoadedWebArchive loadedWebArchive { LoadedWebArchive::No };
         HashSet<WebCore::RegistrableDomain> domains;

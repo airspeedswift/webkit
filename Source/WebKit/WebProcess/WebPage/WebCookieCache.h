@@ -76,7 +76,7 @@ public:
 private:
     WebCookieCache() = default;
 
-    NetworkStorageSession& inMemoryStorageSession() LIFETIME_BOUND;
+    SWIFT_MAIN_ACTOR NetworkStorageSession& inMemoryStorageSession() LIFETIME_BOUND;
 
     void pruneCacheIfNecessary();
     NODELETE bool cacheMayBeOutOfSync() const;
@@ -86,7 +86,7 @@ private:
     void cookiesDeleted(const String& host, const Vector<WebCore::Cookie>&) final;
 
     HashSet<String> m_hostsWithInMemoryStorage;
-    std::unique_ptr<NetworkStorageSession> m_inMemoryStorageSession;
+    RefPtr<NetworkStorageSession> m_inMemoryStorageSession;
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     bool m_optInCookiePartitioningEnabled { false };
 #endif

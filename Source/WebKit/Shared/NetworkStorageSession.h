@@ -42,6 +42,7 @@
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/Platform.h>
+#include <wtf/RefCounted.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
@@ -102,6 +103,7 @@ enum class ExemptAllowlistedCookies : bool { No, Yes };
 
 class NetworkStorageSession
     : public WebCore::CookieStorageSession
+    , public RefCounted<NetworkStorageSession>
     , public CanMakeWeakPtr<NetworkStorageSession> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkStorageSession);
     WTF_MAKE_NONCOPYABLE(NetworkStorageSession);
@@ -112,16 +114,25 @@ public:
 
     using WebCore::CookieStorageSession::cookiePartitionIdentifier;
 
+    template<typename... Arguments> static Ref<NetworkStorageSession> create(Arguments&&... arguments)
+    {
+        return adoptRef(*new NetworkStorageSession(std::forward<Arguments>(arguments)...));
+    }
+
 #if PLATFORM(COCOA)
+private:
     NetworkStorageSession(PAL::SessionID sessionID, RetainPtr<CFURLStorageSessionRef>&& platformSession, RetainPtr<CFHTTPCookieStorageRef>&& platformCookieStorage, IsInMemoryCookieStore isInMemoryCookieStore = IsInMemoryCookieStore::No)
         : WebCore::CookieStorageSession(sessionID, WTF::move(platformSession), WTF::move(platformCookieStorage), isInMemoryCookieStore) { }
     explicit NetworkStorageSession(PAL::SessionID sessionID)
         : WebCore::CookieStorageSession(sessionID) { }
+public:
     ~NetworkStorageSession();
 
     CookieStorageObserver& cookieStorageObserver() const LIFETIME_BOUND;
 #elif USE(SOUP)
+private:
     explicit NetworkStorageSession(PAL::SessionID, IsInMemoryCookieStore = IsInMemoryCookieStore::No);
+public:
     ~NetworkStorageSession();
 
     SoupCookieJar* cookieStorage() const { return m_cookieStorage.get(); }
@@ -132,7 +143,9 @@ public:
     void saveCredentialToPersistentStorage(const WebCore::ProtectionSpace&, const WebCore::Credential&);
     void replaceCookies(const Vector<WebCore::Cookie>&);
 #elif USE(CURL)
+private:
     NetworkStorageSession(PAL::SessionID, const String& alternativeServicesDirectory = nullString());
+public:
     ~NetworkStorageSession();
 
     WebCore::CookieJarDB& cookieDatabase() const;

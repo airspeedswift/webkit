@@ -322,7 +322,7 @@ public:
 #endif
     // The session's statistics store, for the Swift message handlers; null without a session or a store.
     SWIFT_MAIN_ACTOR WebResourceLoadStatisticsStore* WTF_NULLABLE resourceLoadStatisticsForSwift();
-    // The storage session's answer, for the Swift message handlers, which cannot reach NetworkStorageSession; false without a session.
+    // The storage session's answer, for the Swift message handlers; false without a session.
     // It completes the Swift reply waiting under `replyIdentifier` (WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift).
     SWIFT_MAIN_ACTOR void hasCookiesForSwift(const WebCore::RegistrableDomain&, uint64_t replyIdentifier);
     // Swift cannot pass this connection as its StorageAccessPermissionChangeObserver base.
@@ -339,7 +339,7 @@ private:
     NetworkConnectionToWebProcess(WebCore::ProcessIdentifier, PAL::SessionID, NetworkProcessConnectionParameters&&, IPC::Connection::Identifier&&);
 
     void didFinishPreconnection(WebCore::ResourceLoaderIdentifier preconnectionIdentifier, const WebCore::ResourceError&);
-    NODELETE NetworkStorageSession* storageSession();
+    SWIFT_MAIN_ACTOR NODELETE NetworkStorageSession* storageSession();
     // FIXME: (rdar://130765784) Swift takes a foreign reference's address only through unsafeBitCast, which is not
     // memory safe, so it logs it as "%p" through this.
     String logIdentifier() const { return WTF::toString(RawPointer(this)); }

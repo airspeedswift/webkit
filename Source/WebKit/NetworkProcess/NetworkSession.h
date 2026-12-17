@@ -134,7 +134,7 @@ public:
     SWIFT_UNSAFE void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
     PAL::SessionID sessionID() const { return m_sessionID; }
-    NODELETE NetworkStorageSession* networkStorageSession() const;
+    SWIFT_MAIN_ACTOR NODELETE NetworkStorageSession* networkStorageSession() const;
 
     void registerNetworkDataTask(NetworkDataTask&);
     void unregisterNetworkDataTask(NetworkDataTask&);

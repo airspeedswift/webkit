@@ -843,14 +843,14 @@ void NetworkProcess::addStorageSession(PAL::SessionID sessionID, const WebsiteDa
 
     addPathsBlockedForSandboxExtensions(parameters);
 
-    addResult.iterator->value = makeUnique<NetworkStorageSession>(sessionID, WTF::move(storageSession), WTF::move(uiProcessCookieStorage));
+    addResult.iterator->value = NetworkStorageSession::create(sessionID, WTF::move(storageSession), WTF::move(uiProcessCookieStorage));
 #elif USE(CURL)
     if (!parameters.networkSessionParameters.alternativeServiceDirectory.isEmpty())
         SandboxExtension::consumePermanently(parameters.networkSessionParameters.alternativeServiceDirectoryExtensionHandle);
 
-    addResult.iterator->value = makeUnique<NetworkStorageSession>(sessionID, parameters.networkSessionParameters.alternativeServiceDirectory);
+    addResult.iterator->value = NetworkStorageSession::create(sessionID, parameters.networkSessionParameters.alternativeServiceDirectory);
 #elif USE(SOUP)
-    addResult.iterator->value = makeUnique<NetworkStorageSession>(sessionID);
+    addResult.iterator->value = NetworkStorageSession::create(sessionID);
 #endif
 
     applyCookiesVersion();
@@ -892,7 +892,7 @@ void NetworkProcess::forEachNetworkSession(NOESCAPE const Function<void(NetworkS
         functor(*session);
 }
 
-std::unique_ptr<NetworkStorageSession> NetworkProcess::newTestingSession(PAL::SessionID sessionID)
+Ref<NetworkStorageSession> NetworkProcess::newTestingSession(PAL::SessionID sessionID)
 {
 #if PLATFORM(COCOA)
     // Session name should be short enough for shared memory region name to be under the limit, otherwise sandbox rules won't work (see <rdar://problem/13642852>).
@@ -903,9 +903,9 @@ std::unique_ptr<NetworkStorageSession> NetworkProcess::newTestingSession(PAL::Se
         if (session)
             cookieStorage = adoptCF(_CFURLStorageSessionCopyCookieStorage(kCFAllocatorDefault, session.get()));
     }
-    return makeUnique<NetworkStorageSession>(sessionID, WTF::move(session), WTF::move(cookieStorage));
+    return NetworkStorageSession::create(sessionID, WTF::move(session), WTF::move(cookieStorage));
 #elif USE(CURL) || USE(SOUP)
-    return makeUnique<NetworkStorageSession>(sessionID);
+    return NetworkStorageSession::create(sessionID);
 #endif
 }
 
