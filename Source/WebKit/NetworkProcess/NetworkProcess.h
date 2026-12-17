@@ -373,7 +373,8 @@ public:
 
     NetworkConnectionToWebProcess* webProcessConnection(WebCore::ProcessIdentifier) const;
     NODELETE NetworkConnectionToWebProcess* webProcessConnection(const IPC::Connection&) const;
-    WebCore::MessagePortChannelRegistry& messagePortChannelRegistry() LIFETIME_BOUND { return m_messagePortChannelRegistry; }
+    SWIFT_MAIN_ACTOR WebCore::MessagePortChannelRegistry& messagePortChannelRegistry() LIFETIME_BOUND { return m_messagePortChannelRegistry.get(); }
+    SWIFT_MAIN_ACTOR Ref<WebCore::MessagePortChannelRegistry> protectedMessagePortChannelRegistry() { return m_messagePortChannelRegistry; }
 
     void setServiceWorkerFetchTimeoutForTesting(Seconds, CompletionHandler<void()>&&);
     void resetServiceWorkerFetchTimeoutForTesting(CompletionHandler<void()>&&);
@@ -709,7 +710,7 @@ private:
 #endif
 
     OptionSet<NetworkCache::CacheOption> m_cacheOptions;
-    WebCore::MessagePortChannelRegistry m_messagePortChannelRegistry;
+    const Ref<WebCore::MessagePortChannelRegistry> m_messagePortChannelRegistry { WebCore::MessagePortChannelRegistry::create() };
 
     static const Seconds defaultServiceWorkerFetchTimeout;
     Seconds m_serviceWorkerFetchTimeout { defaultServiceWorkerFetchTimeout };
