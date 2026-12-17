@@ -85,7 +85,7 @@ private:
     SWIFT_MAIN_ACTOR void invokeDidReceiveResponse();
     // NetworkDataTask::didReceiveResponse with the task's response, for invokeDidReceiveResponse's Swift body: the
     // five-argument form does not import (its std::optional<WebCore::IPAddress>).
-    void didReceiveCurrentResponse(ResponseCompletionHandler&& completionHandler) { didReceiveResponse(WebCore::ResourceResponse(m_response), NegotiatedLegacyTLS::No, PrivateRelayed::No, std::nullopt, WTF::move(completionHandler)); }
+    void didReceiveCurrentResponse(ResponseCompletionHandler&&);
 
     bool shouldStartHTTPRedirection();
     bool shouldRedirectAsGET(WebCore::ResourceRequest, bool crossOrigin);
