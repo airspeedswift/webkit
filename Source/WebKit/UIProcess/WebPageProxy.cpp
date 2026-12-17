@@ -17768,11 +17768,6 @@ void WebPageProxy::themeColorChanged(const Color& themeColor)
         pageClient->themeColorDidChange();
 }
 
-WebPageProxy::EffectivePageAppearance WebPageProxy::effectivePageAppearance() const
-{
-    return internals().effectivePageAppearance;
-}
-
 WebPageProxy::EffectivePageAppearance WebPageProxy::computeEffectivePageAppearance() const
 {
 #if ENABLE(AX_CUSTOM_COLOR_MODE)

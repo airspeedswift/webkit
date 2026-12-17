@@ -1176,6 +1176,12 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func effectivePageAppearance() -> WebKit.WebPageProxy.EffectivePageAppearance {
+        WebKit.WebPageProxy.Internals.fromPage(self).effectivePageAppearance
+    }
+
+    @cxx
+    @implementation
     func updatePlayingMediaDidChangeTimerFired() {
         updatePlayingMediaDidChange(.Yes)
     }
