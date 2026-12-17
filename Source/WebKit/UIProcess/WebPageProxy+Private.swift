@@ -889,6 +889,44 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func networkRequestsInProgressDidChange() {
+        var hasNetworkRequestsInProgress = m_hasNetworkRequestsInProgress
+        for remotePage in browsingContextGroup().remotePages(self) {
+            hasNetworkRequestsInProgress = hasNetworkRequestsInProgress || remotePage.ptr().hasNetworkRequestsInProgress()
+        }
+
+        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        var transaction = pageLoadState.transaction()
+        pageLoadState.setNetworkRequestsInProgressForSwift(&transaction, hasNetworkRequestsInProgress)
+    }
+
+    @cxx
+    @implementation
+    func setNetworkRequestsInProgress(_ networkRequestsInProgress: Bool) {
+        m_hasNetworkRequestsInProgress = networkRequestsInProgress
+
+        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        var transaction = pageLoadState.transaction()
+        var hasNetworkRequestsInProgress = networkRequestsInProgress
+        for remotePage in browsingContextGroup().remotePages(self) {
+            hasNetworkRequestsInProgress = hasNetworkRequestsInProgress || remotePage.ptr().hasNetworkRequestsInProgress()
+        }
+
+        pageLoadState.setNetworkRequestsInProgressForSwift(&transaction, hasNetworkRequestsInProgress)
+    }
+
+    @cxx
+    @implementation
+    func updateCanShortCircuitHorizontalWheelEvents() {
+        var canShortCircuit = m_canShortCircuitHorizontalWheelEventsForMainFrameProcess
+        for remotePage in browsingContextGroup().remotePages(self) {
+            canShortCircuit = canShortCircuit && remotePage.ptr().canShortCircuitHorizontalWheelEvents()
+        }
+        m_canShortCircuitHorizontalWheelEvents = canShortCircuit
+    }
+
+    @cxx
+    @implementation
     func hideFindUI() {
         for page in webContentProcessPages() {
             Messages.WebPage.sendHideFindUI(page.process.ptr(), page.pageID.toUInt64())

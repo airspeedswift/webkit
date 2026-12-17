@@ -8798,19 +8798,6 @@ void WebPageProxy::didFinishProgress()
     pageLoadState->commitChanges();
 }
 
-void WebPageProxy::setNetworkRequestsInProgress(bool networkRequestsInProgress)
-{
-    m_hasNetworkRequestsInProgress = networkRequestsInProgress;
-
-    Ref pageLoadState = internals().pageLoadState;
-    auto transaction = pageLoadState->transaction();
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&] (auto& remotePageProxy) {
-        networkRequestsInProgress |= remotePageProxy.hasNetworkRequestsInProgress();
-    });
-
-    pageLoadState->setNetworkRequestsInProgress(transaction, networkRequestsInProgress);
-}
-
 void WebPageProxy::startNetworkRequestsForPageLoadTiming(WebCore::FrameIdentifier frameID)
 {
     RefPtr frame = WebFrameProxy::webFrame(frameID);
@@ -22425,27 +22412,6 @@ bool WebPageProxy::isRemoteFrameNavigation(Ref<WebProcessProxy> process)
 {
     auto* provisionalPage = m_provisionalPage.get();
     return m_legacyMainFrameProcess != process && (!provisionalPage || provisionalPage->process() != process);
-}
-
-void WebPageProxy::networkRequestsInProgressDidChange()
-{
-    bool hasNetworkRequestsInProgress = m_hasNetworkRequestsInProgress;
-    protect(browsingContextGroup())->forEachRemotePage(*this, [&] (auto& remotePageProxy) {
-        hasNetworkRequestsInProgress |= remotePageProxy.hasNetworkRequestsInProgress();
-    });
-
-    Ref pageLoadState = internals().pageLoadState;
-    auto transaction = pageLoadState->transaction();
-    pageLoadState->setNetworkRequestsInProgress(transaction, hasNetworkRequestsInProgress);
-}
-
-void WebPageProxy::updateCanShortCircuitHorizontalWheelEvents()
-{
-    bool canShortCircuit = m_canShortCircuitHorizontalWheelEventsForMainFrameProcess;
-    protect(browsingContextGroup())->forEachRemotePage(*this, [canShortCircuit = &canShortCircuit](auto& remotePageProxy) {
-        *canShortCircuit = *canShortCircuit && remotePageProxy.canShortCircuitHorizontalWheelEvents();
-    });
-    m_canShortCircuitHorizontalWheelEvents = canShortCircuit;
 }
 
 void WebPageProxy::takeActivitiesOnRemotePage(RemotePageProxy& remotePage)
