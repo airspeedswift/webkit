@@ -35,6 +35,8 @@ class WebPageProxy;
 enum class TextCheckerState : uint8_t;
 
 using SpellDocumentTag = int64_t;
+// A name for the guesses vector, so that Swift can make the one getGuessesForWord fills.
+using TextCheckerGuesses = Vector<String>;
     
 class TextChecker {
 public:
@@ -87,7 +89,7 @@ public:
     static void toggleSpellingUIIsShowing();
     static void updateSpellingUIWithMisspelledWord(SpellDocumentTag, const String& misspelledWord);
     static void updateSpellingUIWithGrammarString(SpellDocumentTag, const String& badGrammarPhrase, const WebCore::GrammarDetail&);
-    static void getGuessesForWord(SpellDocumentTag, const String& word, const String& context, int32_t insertionPoint, Vector<String>& guesses, bool initialCapitalizationEnabled);
+    static void getGuessesForWord(SpellDocumentTag, const String& word, const String& context, int32_t insertionPoint, TextCheckerGuesses&, bool initialCapitalizationEnabled);
     static void learnWord(SpellDocumentTag, const String& word);
     static void ignoreWord(SpellDocumentTag, const String& word);
     NODELETE static void requestCheckingOfString(Ref<TextCheckerCompletion>&&, int32_t insertionPoint);
