@@ -263,6 +263,33 @@ extension WebKit.WebPageProxy {
         m_maintainsInactiveSelection = newValue
     }
 
+    /// The spelling guesses for a word.
+    ///
+    /// The strings come from the message decoder as Swift strings, which keep no unpaired
+    /// surrogate (V3 in EQUIVALENCE.md: the decoder repairs an unpaired one); after that repair they
+    /// reach the text checker code unit for code unit, the null string for nil.
+    func getGuessesForWord(connection: IPC.Connection, word: String?, context: String?, insertionPoint: Int32) -> [String?] {
+        func wtfString(_ string: String?) -> WTF.String {
+            string.map { WTF.String(utf16Units: Array($0.utf16)) } ?? WTF.String()
+        }
+        var guesses = WebKit.TextCheckerGuesses()
+        WebKit.TextChecker.getGuessesForWord(
+            spellDocumentTag(),
+            wtfString(word),
+            wtfString(context),
+            insertionPoint,
+            &guesses,
+            m_initialCapitalizationEnabled
+        )
+        var result: [String?] = []
+        result.reserveCapacity(Int(guesses.size()))
+        for index in 0..<guesses.size() {
+            let guess = guesses[index]
+            result.append(guess.isNull() ? nil : String(decoding: guess.utf16Units, as: Unicode.UTF16.self))
+        }
+        return result
+    }
+
     @cxx
     @implementation
     func didUpdateRenderingAfterCommittingLoad() {

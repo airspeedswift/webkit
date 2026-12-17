@@ -15112,13 +15112,6 @@ void WebPageProxy::updateSpellingUIWithGrammarString(const String& badGrammarPhr
     TextChecker::updateSpellingUIWithGrammarString(spellDocumentTag(), badGrammarPhrase, grammarDetail);
 }
 
-void WebPageProxy::getGuessesForWord(const String& word, const String& context, int32_t insertionPoint, CompletionHandler<void(Vector<String>&&)>&& completionHandler)
-{
-    Vector<String> guesses;
-    TextChecker::getGuessesForWord(spellDocumentTag(), word, context, insertionPoint, guesses, m_initialCapitalizationEnabled);
-    completionHandler(WTF::move(guesses));
-}
-
 void WebPageProxy::learnWord(IPC::Connection& connection, const String& word)
 {
     MESSAGE_CHECK_BASE(m_pendingLearnOrIgnoreWordMessageCount, connection);
