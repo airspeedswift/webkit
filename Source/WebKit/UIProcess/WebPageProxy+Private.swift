@@ -282,6 +282,13 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func resetRecentCrashCountSoon() {
+        // The recent crash count returns to zero once the page has gone 30 seconds without a web process crash.
+        WebKit.WebPageProxy.Internals.fromPage(self).resetRecentCrashCountTimer.startOneShot(WTF.Seconds(30))
+    }
+
+    @cxx
+    @implementation
     func didFinishProcessingAllPendingMouseEvents() {
         flushPendingMouseEventCallbacks()
     }

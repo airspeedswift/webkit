@@ -569,7 +569,6 @@ namespace WebKit {
 
 using namespace WebCore;
 
-static constexpr Seconds resetRecentCrashCountDelay = 30_s;
 static constexpr unsigned maximumWebProcessRelaunchAttempts = 1;
 static constexpr Seconds tryCloseTimeoutDelay = 50_ms;
 
@@ -16003,11 +16002,6 @@ void WebPageProxy::tryReloadAfterProcessTermination()
         WEBPAGEPROXY_RELEASE_LOG(Process, "tryReloadAfterProcessTermination: process crashed and the client did not handle it, reloading the page");
         reload(ReloadOption::ExpiredOnly);
     }
-}
-
-void WebPageProxy::resetRecentCrashCountSoon()
-{
-    internals().resetRecentCrashCountTimer.startOneShot(resetRecentCrashCountDelay);
 }
 
 void WebPageProxy::stopAllURLSchemeTasks(WebProcessProxy* process)
