@@ -341,7 +341,7 @@ void WebsiteDataStore::setNetworkProcess(NetworkProcessProxy& networkProcess)
     m_networkProcess = networkProcess;
 }
 
-NetworkProcessProxy& WebsiteDataStore::networkProcess() LIFETIME_BOUND
+NetworkProcessProxy& WebsiteDataStore::networkProcess() LIFETIME_BOUND_EXCEPT_IN_SWIFT
 {
     if (!m_networkProcess) {
         Ref networkProcess = networkProcessForSession(m_sessionID);

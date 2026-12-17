@@ -162,7 +162,7 @@ public:
 
     static void forEachWebsiteDataStore(NOESCAPE const Function<void(WebsiteDataStore&)>&);
     
-    NetworkProcessProxy& networkProcess() LIFETIME_BOUND;
+    NetworkProcessProxy& networkProcess() LIFETIME_BOUND_EXCEPT_IN_SWIFT;
     NetworkProcessProxy* networkProcessIfExists() LIFETIME_BOUND { return m_networkProcess.get(); }
     void setNetworkProcess(NetworkProcessProxy&);
     
