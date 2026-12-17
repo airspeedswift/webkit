@@ -230,48 +230,9 @@ void WebSocketTask::validateOpeningHandshake(std::span<const uint8_t> receivedDa
     result.isComplete = true;
 }
 
-void WebSocketTask::parseReceivedFrame(std::span<uint8_t> receivedData, WebSocketTaskReceivedFrame& result)
+void WebSocketTask::sendFrame(uint8_t opCode, bool compress, std::span<const uint8_t> payload)
 {
-    result = { };
-    WebCore::WebSocketFrame frame;
-    const uint8_t* frameEnd;
-    auto parseResult = WebCore::WebSocketFrame::parseFrame(receivedData, frame, frameEnd, result.error);
-    if (parseResult == WebCore::WebSocketFrame::FrameIncomplete) {
-        result.isIncomplete = true;
-        return;
-    }
-    if (parseResult == WebCore::WebSocketFrame::FrameError) {
-        result.hasFailed = true;
-        return;
-    }
-
-    // The inflated payload is the framer's until inflateResult goes: the result takes a copy.
-    auto inflateResult = m_deflateFramer.inflate(frame);
-    if (!inflateResult->succeeded()) {
-        result.hasFailed = true;
-        result.error = inflateResult->failureReason();
-        return;
-    }
-
-    result.opCode = frame.opCode;
-    result.isFinal = frame.final;
-    result.reserved2 = frame.reserved2;
-    result.reserved3 = frame.reserved3;
-    result.isMasked = frame.masked;
-    result.frameLength = frameEnd - receivedData.data();
-    result.payload = frame.payload;
-}
-
-bool WebSocketTask::sendFrameData(uint8_t opCode, std::span<const uint8_t> payload, String& failureReason)
-{
-    WebCore::WebSocketFrame frame(static_cast<WebCore::WebSocketFrame::OpCode>(opCode), true, false, true, payload);
-
-    auto deflateResult = m_deflateFramer.deflate(frame);
-    if (!deflateResult->succeeded()) {
-        failureReason = deflateResult->failureReason();
-        return false;
-    }
-
+    WebCore::WebSocketFrame frame(static_cast<WebCore::WebSocketFrame::OpCode>(opCode), true, compress, true, payload);
     Vector<uint8_t> frameData;
     frame.makeFrameData(frameData);
 
@@ -279,7 +240,16 @@ bool WebSocketTask::sendFrameData(uint8_t opCode, std::span<const uint8_t> paylo
     memcpySpan(unsafeMakeSpan(buffer.get(), frameData.size()), frameData.span());
 
     m_scheduler.send(m_streamID, WTF::move(buffer), frameData.size());
-    return true;
+}
+
+WebCore::WebSocketDeflateFramerResult WebSocketTask::deflateFrame(uint8_t opCode, std::span<const uint8_t> payload)
+{
+    return m_deflateFramer.deflateByValue(static_cast<WebCore::WebSocketFrame::OpCode>(opCode), payload);
+}
+
+WebCore::WebSocketDeflateFramerResult WebSocketTask::inflateFrame(uint8_t opCode, bool compress, std::span<const uint8_t> payload)
+{
+    return m_deflateFramer.inflateByValue(static_cast<WebCore::WebSocketFrame::OpCode>(opCode), compress, payload);
 }
 
 void WebSocketTask::didReceiveTextFrame(const String& message)

@@ -66,21 +66,6 @@ struct WebSocketTaskHandshakeResult {
     String error;
 };
 
-// The frame at the start of the received bytes, inflated: incomplete, failed (and why), or its values, a copy of its
-// payload and its length in the buffer.
-struct WebSocketTaskReceivedFrame {
-    bool isIncomplete { false };
-    bool hasFailed { false };
-    String error;
-    uint8_t opCode { WebCore::WebSocketFrame::OpCodeInvalid };
-    bool isFinal { false };
-    bool reserved2 { false };
-    bool reserved3 { false };
-    bool isMasked { false };
-    size_t frameLength { 0 };
-    Vector<uint8_t> payload;
-};
-
 // The text of a frame's UTF-8 bytes: empty when there are none, null when they are not UTF-8.
 inline String webSocketTaskStringFromUTF8(std::span<const uint8_t> bytes NOESCAPE)
 {
@@ -116,8 +101,9 @@ public:
     // What WebSocketTaskImpl (WebSocketTaskCurl.swift), which keeps the connection's state and handles the frames, asks
     // of the connection.
     void validateOpeningHandshake(std::span<const uint8_t> receivedData NOESCAPE, WebSocketTaskHandshakeResult&);
-    void parseReceivedFrame(std::span<uint8_t> receivedData NOESCAPE, WebSocketTaskReceivedFrame&);
-    bool sendFrameData(uint8_t opCode, std::span<const uint8_t> payload NOESCAPE, String& failureReason);
+    void sendFrame(uint8_t opCode, bool compress, std::span<const uint8_t> payload NOESCAPE);
+    WebCore::WebSocketDeflateFramerResult deflateFrame(uint8_t opCode, std::span<const uint8_t> payload NOESCAPE);
+    WebCore::WebSocketDeflateFramerResult inflateFrame(uint8_t opCode, bool compress, std::span<const uint8_t> payload NOESCAPE);
     void didReceiveTextFrame(const String&);
     void didReceiveBinaryFrame(std::span<const uint8_t> payload NOESCAPE);
     void fail(const String& reason) { didFail(String { reason }); }

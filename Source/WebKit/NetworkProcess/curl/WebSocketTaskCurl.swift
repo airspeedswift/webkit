@@ -60,6 +60,36 @@ private let closeEventCodeNoStatusRcvd: Int32 = 1005
 private let closeEventCodeAbnormalClosure: Int32 = 1006
 private let closeEventCodeTLSHandshake: Int32 = 1015
 
+/// The frame at the start of the received bytes, inflated: its values, its payload and its length in the buffer. The
+/// payload is a copy of the buffer's bytes, or, for a compressed frame, the inflated bytes the framer's result owns.
+struct WebSocketTaskFrame {
+    var opCode: UInt8
+    var isFinal: Bool
+    var reserved2: Bool
+    var reserved3: Bool
+    var isMasked: Bool
+    var frameLength: Int
+    var isInflated = false
+    var copied: [UInt8] = []
+    var inflated = WebCore.WebSocketDeflateFramerResult()
+
+    /// `body` with the payload.
+    func withPayload<Result>(_ body: (Span<UInt8>) -> Result) -> Result {
+        if isInflated {
+            return withBytes(inflated.payload, body)
+        }
+        return body(copied.span)
+    }
+}
+
+/// What the bytes received start with: a frame that is not all there yet, one that breaks the protocol (and why), or a
+/// frame.
+enum WebSocketTaskParse {
+    case incomplete
+    case failed(WTF.String)
+    case frame(WebSocketTaskFrame)
+}
+
 /// A WebSocket task's connection state and frames: the bytes received and not yet handled, the fragmented message
 /// being received, the closing handshake in both directions, and what the task does with each frame.
 ///
@@ -147,8 +177,7 @@ public final class WebSocketTaskImpl {
         receiveBuffer.removeFirst(length)
     }
 
-    private func parseReceivedFrame(_ task: WebKit.WebSocketTask) -> WebKit.WebSocketTaskReceivedFrame {
-        var frame = WebKit.WebSocketTaskReceivedFrame()
+    private func parseReceivedFrame(_ task: WebKit.WebSocketTask) -> WebSocketTaskParse {
         // A span of a class's stored property lasts only for the access, so the frame is parsed in a local buffer,
         // which goes back once it is parsed. Parsing calls nothing that reaches this class.
         var buffer = exchange(&receiveBuffer, with: [])
@@ -156,23 +185,57 @@ public final class WebSocketTaskImpl {
             receiveBuffer = exchange(&buffer, with: [])
         }
         var bytes = buffer.mutableSpan
-        task.parseReceivedFrame(&bytes, &frame)
-        return frame
+        let parsed = WebCore.WebSocketFrame.parseFrame(&bytes)
+        if parsed.result == WebCore.WebSocketFrame.FrameIncomplete {
+            return .incomplete
+        }
+        if parsed.result == WebCore.WebSocketFrame.FrameError {
+            return .failed(parsed.errorString)
+        }
+
+        let opCode = UInt8(truncatingIfNeeded: parsed.opCode.rawValue)
+        let start = Int(parsed.payloadOffset)
+        let payload = bytes.span.extracting(start..<(start &+ Int(parsed.payloadLength)))
+        var frame = WebSocketTaskFrame(
+            opCode: opCode,
+            isFinal: parsed.final,
+            reserved2: parsed.reserved2,
+            reserved3: parsed.reserved3,
+            isMasked: parsed.masked,
+            frameLength: Int(parsed.frameLength)
+        )
+        if parsed.compress {
+            // The result owns the inflated bytes: the frame keeps it, and nothing copies them.
+            let result = task.inflateFrame(opCode, true, payload)
+            if !result.succeeded {
+                return .failed(result.failureReason)
+            }
+            frame.isInflated = true
+            frame.inflated = consume result
+        } else {
+            frame.copied.reserveCapacity(payload.count)
+            for index in payload.indices {
+                frame.copied.append(payload[index])
+            }
+        }
+        return .frame(frame)
     }
 
     // The frames at the start of the received bytes, each handled and dropped, until one is incomplete; nil, or why
     // a frame breaks the protocol.
     private func receiveFrames(_ task: WebKit.WebSocketTask) -> WTF.String? {
         while !receiveBuffer.isEmpty && !shouldDiscardReceivedData && !receivedClosingHandshake {
-            let frame = parseReceivedFrame(task)
-            if frame.isIncomplete {
+            let frame: WebSocketTaskFrame
+            switch parseReceivedFrame(task) {
+            case .incomplete:
                 return nil
-            }
-            if frame.hasFailed {
-                return frame.error
+            case .failed(let error):
+                return error
+            case .frame(let parsed):
+                frame = parsed
             }
 
-            let error = withBytes(frame.payload) { payload in
+            let error = frame.withPayload { payload in
                 validateFrame(frame, payload.count)
             }
             if let error {
@@ -186,7 +249,7 @@ public final class WebSocketTaskImpl {
                     continuousFrameOpCode = opCode
                 }
 
-                withBytes(frame.payload) { payload in
+                frame.withPayload { payload in
                     continuousFrameData.reserveCapacity(continuousFrameData.count &+ payload.count)
                     for index in payload.indices {
                         continuousFrameData.append(payload[index])
@@ -200,7 +263,7 @@ public final class WebSocketTaskImpl {
                     continuousFrameData.removeAll()
                 }
             } else {
-                withBytes(frame.payload) { payload in
+                frame.withPayload { payload in
                     didReceiveFrame(task, opCode, payload)
                 }
             }
@@ -213,10 +276,7 @@ public final class WebSocketTaskImpl {
         return nil
     }
 
-    private func validateFrame(
-        _ frame: borrowing WebKit.WebSocketTaskReceivedFrame,
-        _ payloadLength: Int
-    ) -> WTF.String? {
+    private func validateFrame(_ frame: WebSocketTaskFrame, _ payloadLength: Int) -> WTF.String? {
         let error = webSocketTaskFrameValidationError(
             frame.opCode,
             frame.isFinal,
@@ -302,10 +362,18 @@ public final class WebSocketTaskImpl {
             return true
         }
 
-        var failureReason = WTF.String()
-        if !task.sendFrameData(opCode.rawValue, data, &failureReason) {
-            task.fail(failureReason)
+        let deflated = task.deflateFrame(opCode.rawValue, data)
+        if !deflated.succeeded {
+            task.fail(deflated.failureReason)
             return false
+        }
+        if deflated.payloadChanged {
+            // The result owns the deflated bytes.
+            withBytes(deflated.payload) { payload in
+                task.sendFrame(opCode.rawValue, true, payload)
+            }
+        } else {
+            task.sendFrame(opCode.rawValue, false, data)
         }
         return true
     }
