@@ -238,11 +238,6 @@ void NetworkStorageSession::setProxySettings(const CurlProxySettings& proxySetti
     CurlContext::singleton().setProxySettings(proxySettings);
 }
 
-void NetworkStorageSession::clearAlternativeServices()
-{
-    curlStorageSessionClearAlternativeServices();
-}
-
 } // namespace WebKit
 
 #endif // USE(CURL)

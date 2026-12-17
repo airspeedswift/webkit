@@ -57,20 +57,6 @@ NetworkSessionCurl::NetworkSessionCurl(const NetworkSessionCreationParameters& p
 
 NetworkSessionCurl::~NetworkSessionCurl() = default;
 
-void NetworkSessionCurl::clearAlternativeServices(WallTime)
-{
-    if (CheckedPtr storageSession = networkStorageSession())
-        storageSession->clearAlternativeServices();
-}
-
-void NetworkProcess::setNetworkProxySettings(PAL::SessionID sessionID, WebCore::CurlProxySettings settings)
-{
-    if (auto* networkStorageSession = storageSession(sessionID))
-        networkStorageSession->setProxySettings(settings);
-    else
-        ASSERT_NOT_REACHED();
-}
-
 RefPtr<WebSocketTask> NetworkSessionCurl::createWebSocketTask(WebPageProxyIdentifier webPageProxyID, std::optional<FrameIdentifier>, std::optional<PageIdentifier>, NetworkSocketChannel& channel, const WebCore::ResourceRequest& request, const String& protocol, const WebCore::ClientOrigin& clientOrigin, bool, bool, OptionSet<WebCore::AdvancedPrivacyProtections>, StoredCredentialsPolicy, IsInitiatedByWorker)
 {
     return WebSocketTask::create(channel, webPageProxyID, request, protocol, clientOrigin);

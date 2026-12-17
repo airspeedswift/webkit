@@ -42,7 +42,7 @@ public:
     NetworkSessionCurl(const NetworkSessionCreationParameters&);
     ~NetworkSessionCurl();
 
-    void clearAlternativeServices(WallTime) override;
+    SWIFT_MAIN_ACTOR void clearAlternativeServices(WallTime) override;
 
     void didReceiveChallenge(WebSocketTask&, WebCore::AuthenticationChallenge&&, CompletionHandler<void(WebKit::AuthenticationChallengeDisposition, const WebCore::Credential&)>&&);
 

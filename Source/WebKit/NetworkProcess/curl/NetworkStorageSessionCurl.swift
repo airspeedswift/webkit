@@ -30,10 +30,15 @@ internal import wtf.Core.FileSystem
 import ucrt
 #endif
 
-/// Deletes the Alt-Svc cache file the curl context names, if any (NetworkStorageSession::clearAlternativeServices).
-@_expose(Cxx)
-func curlStorageSessionClearAlternativeServices() {
-    curlContextDeleteAlternativeServicesStorageFile(WebCore.curlContextAlternativeServicesStorageFile())
+// The curl storage session's members that are Swift's. The cookie members stay in NetworkStorageSessionCurl.cpp:
+// they reach the session's CookieJarDB, which Swift sees only through a pointer.
+extension WebKit.NetworkStorageSession {
+    /// Deletes the Alt-Svc cache file the curl context names, if any.
+    @cxx
+    @implementation
+    public func clearAlternativeServices() {
+        curlContextDeleteAlternativeServicesStorageFile(WebCore.curlContextAlternativeServicesStorageFile())
+    }
 }
 
 // The curl network process's members that are Swift's.
@@ -42,6 +47,29 @@ extension WebKit.NetworkProcess {
     @cxx
     @implementation
     func platformTerminate() {
+    }
+
+    /// Gives the session's storage the proxy settings the UI process sends.
+    @cxx
+    @implementation
+    @MainActor
+    func setNetworkProxySettings(_ sessionID: PAL.SessionID, _ settings: WebCore.CurlProxySettings) {
+        guard let networkStorageSession = protectedStorageSession(sessionID).get() else {
+            assertionFailure("no storage session for the session the proxy settings name")
+            return
+        }
+        networkStorageSession.setProxySettings(settings)
+    }
+}
+
+// The curl network session's members that are Swift's.
+extension WebKit.NetworkSessionCurl {
+    /// Deletes the storage session's Alt-Svc cache.
+    @cxx
+    @implementation
+    @MainActor
+    override func clearAlternativeServices(_ modifiedSince: WTF.WallTime) {
+        WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()?.clearAlternativeServices()
     }
 }
 

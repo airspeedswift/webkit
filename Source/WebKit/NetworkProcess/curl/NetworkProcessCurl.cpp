@@ -57,6 +57,6 @@ void NetworkProcess::clearDiskCache(WallTime modifiedSince, CompletionHandler<vo
     });
 }
 
-// platformTerminate is Swift's (NetworkStorageSessionCurl.swift); setNetworkProxySettings is in NetworkSessionCurl.cpp.
+// platformTerminate and setNetworkProxySettings are Swift's (NetworkStorageSessionCurl.swift).
 
 } // namespace WebKit
