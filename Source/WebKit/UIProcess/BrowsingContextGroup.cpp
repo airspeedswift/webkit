@@ -495,6 +495,16 @@ void BrowsingContextGroup::forEachRemotePage(const WebPageProxy& page, NOESCAPE 
         function(remotePage);
 }
 
+Vector<Ref<RemotePageProxy>> BrowsingContextGroup::remotePages(const WebPageProxy& page)
+{
+    auto it = m_remotePages.find(page);
+    if (it == m_remotePages.end())
+        return { };
+    return WTF::map(it->value, [](auto& remotePage) {
+        return Ref { remotePage };
+    });
+}
+
 RefPtr<RemotePageProxy> BrowsingContextGroup::remotePageInProcess(const WebPageProxy& page, const WebProcessProxy& process)
 {
     auto it = m_remotePages.find(page);

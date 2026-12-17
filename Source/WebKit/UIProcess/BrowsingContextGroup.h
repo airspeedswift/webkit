@@ -103,6 +103,9 @@ public:
     void forEachPage(NOESCAPE const Function<void(WebPageProxy&)>&);
     bool hasVisiblePage() const;
     void forEachRemotePage(const WebPageProxy&, NOESCAPE const Function<void(RemotePageProxy&)>&);
+    // A snapshot of the remote pages that forEachRemotePage visits, taken when it is called.
+    // FIXME: Remove once forEachRemotePage takes a Swift closure.
+    Vector<Ref<RemotePageProxy>> remotePages(const WebPageProxy&);
 
     RefPtr<RemotePageProxy> remotePageInProcess(const WebPageProxy&, const WebProcessProxy&);
 
