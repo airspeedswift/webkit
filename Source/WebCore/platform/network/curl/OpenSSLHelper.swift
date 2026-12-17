@@ -340,8 +340,8 @@ enum OpenSSLCertificates {
                 let string = unsafe WebCore.openSSLGeneralNameString(names, index)
                 index += 1
                 if type == GEN_DNS {
-                    alternativeNames.append(AlternativeName(isDNSName: true, isPresent: string != nil))
-                } else if type == GEN_IPADD, let string, let data = unsafe ASN1_STRING_get0_data(string) { // Safe: the data is checked for null.
+                    alternativeNames.append(AlternativeName(isDNSName: true, isPresent: unsafe string != nil)) // Safe: only whether the string is null.
+                } else if type == GEN_IPADD, let string = unsafe string, let data = unsafe ASN1_STRING_get0_data(string) { // Safe: the data is checked for null.
                     let length = unsafe ASN1_STRING_length(string) // Safe: the string is the stack's.
                     if length >= 0 {
                         // Safe: the string's data holds ASN1_STRING_length bytes, which the stack keeps until it is freed.
