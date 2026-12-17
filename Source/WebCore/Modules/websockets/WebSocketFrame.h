@@ -34,6 +34,8 @@
 
 namespace WebCore {
 
+struct WebSocketParsedFrame;
+
 struct WebSocketFrame {
     // RFC6455 opcodes.
     enum OpCode {
@@ -57,6 +59,8 @@ struct WebSocketFrame {
     static bool isReservedOpCode(OpCode opCode) { return !isNonControlOpCode(opCode) && !isControlOpCode(opCode); }
     NODELETE WEBCORE_EXPORT static bool needsExtendedLengthField(size_t payloadLength);
     WEBCORE_EXPORT static ParseFrameResult parseFrame(std::span<uint8_t> data, WebSocketFrame&, const uint8_t*& frameEnd, String& errorString); // May modify part of data to unmask the frame.
+    // For Swift, which cannot pass the out-parameters. The result locates the payload in data rather than viewing it.
+    WEBCORE_EXPORT static WebSocketParsedFrame parseFrame(std::span<uint8_t> data NOESCAPE); // May modify part of data to unmask the frame.
 
     NODELETE WEBCORE_EXPORT WebSocketFrame(OpCode = OpCodeInvalid, bool final = false, bool compress = false, bool masked = false, std::span<const uint8_t> payload = { });
     WEBCORE_EXPORT void makeFrameData(Vector<uint8_t>& frameData);
@@ -68,6 +72,22 @@ struct WebSocketFrame {
     bool reserved3;
     bool masked;
     std::span<const uint8_t> payload;
+};
+
+struct WebSocketParsedFrame {
+    WebSocketFrame::ParseFrameResult result { WebSocketFrame::FrameIncomplete };
+    WebSocketFrame::OpCode opCode { WebSocketFrame::OpCodeInvalid };
+    bool final { false };
+    bool compress { false };
+    bool reserved2 { false };
+    bool reserved3 { false };
+    bool masked { false };
+    // If result is FrameOK: the payload is the payloadLength bytes of data at payloadOffset, and the frame takes the
+    // first frameLength bytes of data.
+    size_t payloadOffset { 0 };
+    size_t payloadLength { 0 };
+    size_t frameLength { 0 };
+    String errorString;
 };
 
 } // namespace WebCore

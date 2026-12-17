@@ -219,4 +219,28 @@ void WebSocketDeflateFramer::didFail()
     resetInflateContext();
 }
 
+static WebSocketDeflateFramerResult makeDeflateFramerResult(bool succeeded, const String& failureReason, bool compressBefore, const WebSocketFrame& frame)
+{
+    WebSocketDeflateFramerResult result { succeeded, failureReason };
+    if (frame.compress != compressBefore) {
+        result.payloadChanged = true;
+        result.payload = Vector<uint8_t> { frame.payload };
+    }
+    return result;
+}
+
+WebSocketDeflateFramerResult WebSocketDeflateFramer::deflateByValue(WebSocketFrame::OpCode opCode, std::span<const uint8_t> payload)
+{
+    WebSocketFrame frame(opCode, false, false, false, payload);
+    auto deflateResult = deflate(frame);
+    return makeDeflateFramerResult(deflateResult->succeeded(), deflateResult->failureReason(), false, frame);
+}
+
+WebSocketDeflateFramerResult WebSocketDeflateFramer::inflateByValue(WebSocketFrame::OpCode opCode, bool compress, std::span<const uint8_t> payload)
+{
+    WebSocketFrame frame(opCode, false, compress, false, payload);
+    auto inflateResult = inflate(frame);
+    return makeDeflateFramerResult(inflateResult->succeeded(), inflateResult->failureReason(), compress, frame);
+}
+
 } // namespace WebCore

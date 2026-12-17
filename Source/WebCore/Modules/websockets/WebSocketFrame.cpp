@@ -123,6 +123,26 @@ WebSocketFrame::ParseFrameResult WebSocketFrame::parseFrame(std::span<uint8_t> d
     return FrameOK;
 }
 
+WebSocketParsedFrame WebSocketFrame::parseFrame(std::span<uint8_t> data)
+{
+    WebSocketParsedFrame parsed;
+    WebSocketFrame frame;
+    const uint8_t* frameEnd = nullptr;
+    parsed.result = parseFrame(data, frame, frameEnd, parsed.errorString);
+    if (parsed.result != FrameOK)
+        return parsed;
+    parsed.opCode = frame.opCode;
+    parsed.final = frame.final;
+    parsed.compress = frame.compress;
+    parsed.reserved2 = frame.reserved2;
+    parsed.reserved3 = frame.reserved3;
+    parsed.masked = frame.masked;
+    parsed.payloadOffset = frame.payload.data() - data.data();
+    parsed.payloadLength = frame.payload.size();
+    parsed.frameLength = frameEnd - data.data();
+    return parsed;
+}
+
 static void appendFramePayload(const WebSocketFrame& frame, Vector<uint8_t>& frameData)
 {
     size_t maskingKeyStart = 0;

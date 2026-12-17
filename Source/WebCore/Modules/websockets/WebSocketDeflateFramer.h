@@ -32,8 +32,10 @@
 
 #include <WebCore/WebSocketDeflater.h>
 #include <WebCore/WebSocketExtensionProcessor.h>
+#include <WebCore/WebSocketFrame.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -41,7 +43,14 @@ namespace WebCore {
 class WebSocketDeflateFramer;
 class WebSocketExtensionProcessor;
 
-struct WebSocketFrame;
+struct WebSocketDeflateFramerResult {
+    bool succeeded { true };
+    String failureReason;
+    // Whether the payload was compressed or decompressed. If so, payload holds the new payload; otherwise the frame's
+    // payload is unchanged.
+    bool payloadChanged { false };
+    Vector<uint8_t> payload;
+};
 
 class DeflateResultHolder {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(DeflateResultHolder, WEBCORE_EXPORT);
@@ -89,6 +98,10 @@ public:
     void resetDeflateContext();
     WEBCORE_EXPORT std::unique_ptr<InflateResultHolder> inflate(WebSocketFrame&);
     void resetInflateContext();
+
+    // For Swift, which cannot hold a std::unique_ptr. The result owns its payload, so it does not depend on the framer.
+    WEBCORE_EXPORT WebSocketDeflateFramerResult deflateByValue(WebSocketFrame::OpCode, std::span<const uint8_t> payload NOESCAPE);
+    WEBCORE_EXPORT WebSocketDeflateFramerResult inflateByValue(WebSocketFrame::OpCode, bool compress, std::span<const uint8_t> payload NOESCAPE);
 
     WEBCORE_EXPORT void didFail();
 
