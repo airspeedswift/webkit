@@ -53,6 +53,8 @@ public:
         Incomplete, Normal, Failed, Connected
     };
     WEBCORE_EXPORT WebSocketHandshake(const URL&, const String& protocol, const String& userAgent, const String& clientOrigin, bool allowCookies, bool isAppInitiated);
+    // Movable, so that Swift imports it as a non-copyable value: a type that can be neither copied nor moved is not imported.
+    WebSocketHandshake(WebSocketHandshake&&) = default;
     WEBCORE_EXPORT ~WebSocketHandshake();
 
     NODELETE WEBCORE_EXPORT const URL& url() const;

@@ -32,7 +32,9 @@
 
 #include <WebCore/WebSocketDeflater.h>
 #include <WebCore/WebSocketExtensionProcessor.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -75,7 +77,9 @@ private:
     String m_failureReason;
 };
 
-class WebSocketDeflateFramer {
+class WebSocketDeflateFramer : public CanMakeWeakPtr<WebSocketDeflateFramer>, public CanMakeCheckedPtr<WebSocketDeflateFramer> {
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(WebSocketDeflateFramer, WEBCORE_EXPORT);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebSocketDeflateFramer);
 public:
     WEBCORE_EXPORT std::unique_ptr<WebSocketExtensionProcessor> createExtensionProcessor();
 

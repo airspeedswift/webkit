@@ -50,7 +50,7 @@ private:
     bool processResponse(const HashMap<String, String>&) final;
     NODELETE String failureReason() final { return m_failureReason; }
 
-    WebSocketDeflateFramer& m_framer;
+    WeakPtr<WebSocketDeflateFramer> m_framer;
     bool m_responseProcessed { false };
     String m_failureReason;
 };
@@ -105,10 +105,13 @@ bool WebSocketExtensionDeflateFrame::processResponse(const HashMap<String, Strin
         return false;
     }
 
-    m_framer.enableDeflate(windowBits, mode);
+    // The handshake that owns this processor can outlive the framer.
+    RELEASE_ASSERT(m_framer);
+    m_framer->enableDeflate(windowBits, mode);
     return true;
 }
 
+WTF_MAKE_TZONE_ALLOCATED_IMPL(WebSocketDeflateFramer);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DeflateResultHolder);
 
 DeflateResultHolder::DeflateResultHolder(WebSocketDeflateFramer& framer)
