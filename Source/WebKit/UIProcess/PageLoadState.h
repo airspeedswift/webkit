@@ -180,6 +180,7 @@ public:
     const PendingAPIRequest& pendingAPIRequest() const LIFETIME_BOUND { return m_committedState.pendingAPIRequest; }
     void setPendingAPIRequest(const Transaction::Token&, PendingAPIRequest&& pendingAPIRequest, const URL& resourceDirectoryPath = { });
     void clearPendingAPIRequest(const Transaction::Token&);
+    void setNetworkRequestsInProgressForSwift(Transaction& transaction, bool networkRequestsInProgress) { setNetworkRequestsInProgress(transaction, networkRequestsInProgress); }
 
     void didStartProvisionalLoad(const Transaction::Token&, const URL&, const URL& unreachableURL);
     void didExplicitOpen(const Transaction::Token&, const URL&, ShouldClearProvisionalURL);
