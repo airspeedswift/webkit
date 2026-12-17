@@ -985,11 +985,13 @@ module WebKit_Internal [system] {
         export *
     }
 
-    // The curl port's data task, whose members NetworkDataTaskCurl.swift implements. Only that file imports it, and only
-    // the curl ports build it (CMakeLists.txt, USE_CURL), so no other port reads its curl headers.
+    // The curl port's data task, whose members NetworkDataTaskCurl.swift implements, and the download it writes. Only
+    // that file imports it, and only the curl ports build it (CMakeLists.txt, USE_CURL), so no other port reads its curl
+    // headers.
     explicit module NetworkLoaderCurlCxx {
         requires cplusplus20
         header "../../NetworkProcess/curl/NetworkDataTaskCurl.h"
+        header "../../NetworkProcess/Downloads/Download.h"
         export *
     }
 

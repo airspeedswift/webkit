@@ -46,7 +46,8 @@ namespace WebKit {
 
 // resume, cancel, invalidateAndCancel, state, setTimingAllowFailedFlag, shouldStartHTTPRedirection,
 // shouldRedirectAsGET, continueHTTPRedirection, continueProxyAuthentication, continueServerTrustEvaluation,
-// restartWithCredential, continueHttpAuthentication, curlDidSendData, blockCookies and deleteDownloadFile are implemented in NetworkDataTaskCurl.swift.
+// restartWithCredential, continueHttpAuthentication, curlDidSendData, curlDidComplete, curlDidFailWithError,
+// invokeDidReceiveResponse, blockCookies and deleteDownloadFile are implemented in NetworkDataTaskCurl.swift.
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCurl.swift") NetworkDataTaskCurl final : public NetworkDataTask {
 public:
     static Ref<NetworkDataTask> create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
@@ -76,10 +77,12 @@ private:
     void curlDidSendData(WebCore::CurlRequest&, unsigned long long, unsigned long long);
     void curlDidReceiveResponse(WebCore::CurlRequest&, WebCore::CurlResponse&&);
     void curlDidReceiveData(WebCore::CurlRequest&, Ref<WebCore::SharedBuffer>&&);
-    void curlDidComplete(WebCore::CurlRequest&, WebCore::NetworkLoadMetrics&&);
-    void curlDidFailWithError(WebCore::CurlRequest&, WebCore::ResourceError&&, WebCore::CertificateInfo&&);
+    // By value, so that Swift can implement them (the notifications move their arguments in); main thread only, as
+    // the download manager they reach is.
+    SWIFT_MAIN_ACTOR void curlDidComplete(WebCore::CurlRequest&, WebCore::NetworkLoadMetrics);
+    SWIFT_MAIN_ACTOR void curlDidFailWithError(WebCore::CurlRequest&, WebCore::ResourceError, WebCore::CertificateInfo);
 
-    void invokeDidReceiveResponse();
+    SWIFT_MAIN_ACTOR void invokeDidReceiveResponse();
 
     bool shouldStartHTTPRedirection();
     bool shouldRedirectAsGET(WebCore::ResourceRequest, bool crossOrigin);
@@ -90,11 +93,11 @@ private:
     WebCore::ResourceRequest requestWithReferrerRestrictedIfNeeded(WebCore::ResourceRequest request) { restrictRequestReferrerToOriginIfNeeded(request); return request; }
 
     void tryHttpAuthentication(WebCore::AuthenticationChallenge&&);
-    void continueHttpAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
+    SWIFT_MAIN_ACTOR void continueHttpAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
     // For NetworkDataTaskCurl.swift, which cannot reach the credential storage (a reference into the storage session).
     void storeCredentialForChallenge(const WebCore::Credential&, const WebCore::AuthenticationChallenge&);
     void tryProxyAuthentication(WebCore::AuthenticationChallenge&&);
-    void continueProxyAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
+    SWIFT_MAIN_ACTOR void continueProxyAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
     void setProxyCredential(WebCore::Credential);
     void tryServerTrustEvaluation(WebCore::AuthenticationChallenge&&);
     void continueServerTrustEvaluation(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);

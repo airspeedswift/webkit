@@ -27,8 +27,10 @@ import WebKit_Internal.NetworkLoaderCurlCxx
 // The curl task's members that are Swift's: its state, its upload progress, the redirect tests, the HTTP, proxy and
 // server trust challenge answers, the cookie-blocking test and the load metrics it fills in. The constructor and
 // destructor (limitation 55), the curl request's creation, every member taking an rvalue reference or answering
-// through a CompletionHandler (the response and redirect policies, the challenges' questions, the download file), and
-// the cookie reads and writes on the storage session and the suggested file name are still the C++'s (NetworkDataTaskCurl.cpp).
+// through a CompletionHandler (the redirect policy, the challenges' questions, the download file), the received data
+// (its buffer's segments), and the cookie reads and writes on the storage session and the suggested file name are still
+// the C++'s (NetworkDataTaskCurl.cpp). The completion, the failure and the response policy, the download's included,
+// are Swift's.
 
 extension WebKit.NetworkDataTaskCurl {
     @cxx
@@ -99,6 +101,134 @@ extension WebKit.NetworkDataTaskCurl {
         }
 
         client()?.didSendData(totalBytesSent, totalBytesExpectedToSend)
+    }
+
+    // A completed load finishes the client's load, or the download's file. Main thread only, as the curl request's
+    // notifications are.
+    @cxx
+    @implementation
+    @MainActor
+    func curlDidComplete(_: WebCore.CurlRequest, _ networkLoadMetrics: WebCore.NetworkLoadMetrics) {
+        if m_state == .Canceling || m_state == .Completed || (client() == nil && !isDownload()) {
+            return
+        }
+
+        if isDownload() {
+            let download = activeDownload()
+            m_downloadDestinationFile = WTF.FileSystemImpl.FileHandle()
+            download.didFinish()
+            return
+        }
+
+        var metrics = networkLoadMetrics
+        updateNetworkLoadMetrics(&metrics)
+
+        client()?.didCompleteWithError(WebCore.ResourceError(), metrics)
+    }
+
+    // A failed load asks for a server trust evaluation if its certificate failed, and otherwise fails the client's
+    // load, or the download when no client is left.
+    @cxx
+    @implementation
+    @MainActor
+    func curlDidFailWithError(
+        _ request: WebCore.CurlRequest,
+        _ resourceError: WebCore.ResourceError,
+        _ certificateInfo: WebCore.CertificateInfo
+    ) {
+        if m_state == .Canceling || m_state == .Completed || (client() == nil && !isDownload()) {
+            return
+        }
+
+        if resourceError.isCertificationVerificationError() {
+            let challenge = WebCore.AuthenticationChallenge(request.resourceRequestCopy().urlCopy(), certificateInfo, resourceError)
+            tryServerTrustEvaluation(consuming: challenge)
+            return
+        }
+
+        if isDownload() {
+            deleteDownloadFile()
+            if let client = client() {
+                client.didCompleteWithError(resourceError)
+            } else {
+                failActiveDownload(resourceError)
+            }
+            return
+        }
+
+        client()?.didCompleteWithError(resourceError)
+    }
+
+    // Asks the client what to do with the response: use it, ignore it, or download it to the decided file.
+    @cxx
+    @implementation
+    @MainActor
+    func invokeDidReceiveResponse() {
+        // The answer holds the task while it runs, as the C++'s protectedThis did.
+        let policy = WebKit.ResponseCompletionHandler { policyAction in
+            self.continueAfterResponsePolicy(policyAction)
+        }
+        didReceiveResponse(consuming: m_response, .No, .No, .init(), consuming: policy)
+    }
+
+    // The body of invokeDidReceiveResponse()'s policy answer.
+    @MainActor
+    private func continueAfterResponsePolicy(_ policyAction: WebCore.PolicyAction) {
+        if m_state == .Canceling || m_state == .Completed {
+            return
+        }
+
+        switch policyAction {
+        case .Use:
+            m_curlRequest.get()?.completeDidReceiveResponse()
+        case .Ignore:
+            invalidateAndCancel()
+        case .Download:
+            m_downloadDestinationFile = WTF.FileSystemImpl.openFile(
+                pendingDownloadLocationCopy(),
+                .Truncate,
+                .All,
+                .init(),
+                !m_allowOverwriteDownload
+            )
+            if !m_downloadDestinationFile.isValid() {
+                client()?.didCompleteWithError(WebCore.ResourceError(Int32(CURLE_WRITE_ERROR.rawValue), m_response.urlCopy()))
+                invalidateAndCancel()
+                return
+            }
+
+            guard let downloadID = Optional(fromCxx: pendingDownloadID()), let session = networkSession() else {
+                preconditionFailure("A download's response without its download or session")
+            }
+            let downloadManager = WebKit.NetworkProcess.singleton().protectedDownloadManager().get()
+            let download = WebKit.Download.create(downloadManager, downloadID, self, session, suggestedFilename())
+            downloadManager.dataTaskBecameDownloadTask(downloadID, consuming: download.copyRef())
+            download.get().didCreateDestination(pendingDownloadLocationCopy())
+            m_curlRequest.get()?.completeDidReceiveResponse()
+        default:
+            // NotImplemented.h's notImplemented() is a macro, which logs in debug builds only.
+            break
+        }
+    }
+
+    // Fails the task's download, with no resume data, as the curl port has none.
+    @MainActor
+    private func failActiveDownload(_ error: WebCore.ResourceError) {
+        let download = activeDownload()
+        // Safe: an empty span points at nothing, and Download::didFail reads it only for the call.
+        unsafe download.didFail(error, .init())
+    }
+
+    // The task's download, which the download manager holds while the task writes its file. A download task always
+    // has one: a missing one crashes, as the C++'s RELEASE_ASSERT did.
+    @MainActor
+    private func activeDownload() -> WebKit.Download {
+        guard let downloadID = Optional(fromCxx: pendingDownloadID()),
+            let download = WebKit.NetworkProcess.singleton().protectedDownloadManager().get().download(downloadID)
+        else {
+            preconditionFailure("A download task without its download")
+        }
+        return download
     }
 
     @cxx
@@ -175,6 +305,7 @@ extension WebKit.NetworkDataTaskCurl {
     // request with the request's own credential.
     @cxx
     @implementation
+    @MainActor
     func continueProxyAuthentication(
         _ challenge: WebCore.AuthenticationChallenge,
         _ disposition: WebKit.AuthenticationChallengeDisposition,
@@ -206,6 +337,7 @@ extension WebKit.NetworkDataTaskCurl {
     // storage session for the session or for good when the task uses stored credentials.
     @cxx
     @implementation
+    @MainActor
     func continueHttpAuthentication(
         _ challenge: WebCore.AuthenticationChallenge,
         _ disposition: WebKit.AuthenticationChallengeDisposition,

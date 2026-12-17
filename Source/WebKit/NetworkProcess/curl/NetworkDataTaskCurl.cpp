@@ -40,7 +40,6 @@
 #include <WebCore/CurlContext.h>
 #include <WebCore/CurlRequest.h>
 #include <WebCore/NetworkLoadMetrics.h>
-#include <WebCore/NotImplemented.h>
 #include <WebCore/OriginAccessPatterns.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/SameSiteInfo.h>
@@ -180,87 +179,6 @@ void NetworkDataTaskCurl::curlDidReceiveData(CurlRequest&, Ref<SharedBuffer>&& b
     }
 
     m_client->didReceiveData(buffer.get());
-}
-
-void NetworkDataTaskCurl::curlDidComplete(CurlRequest&, NetworkLoadMetrics&& networkLoadMetrics)
-{
-    if (state() == State::Canceling || state() == State::Completed || (!m_client && !isDownload()))
-        return;
-
-    if (isDownload()) {
-        auto* download = protect(NetworkProcess::singleton())->downloadManager().download(*m_pendingDownloadID);
-        RELEASE_ASSERT(download);
-        m_downloadDestinationFile = { };
-        download->didFinish();
-        return;
-    }
-
-    updateNetworkLoadMetrics(networkLoadMetrics);
-
-    m_client->didCompleteWithError({ }, WTF::move(networkLoadMetrics));
-}
-
-void NetworkDataTaskCurl::curlDidFailWithError(CurlRequest& request, ResourceError&& resourceError, CertificateInfo&& certificateInfo)
-{
-    if (state() == State::Canceling || state() == State::Completed || (!m_client && !isDownload()))
-        return;
-
-    if (resourceError.isCertificationVerificationError()) {
-        tryServerTrustEvaluation(AuthenticationChallenge(request.resourceRequest().url(), certificateInfo, resourceError));
-        return;
-    }
-
-    if (isDownload()) {
-        deleteDownloadFile();
-        if (m_client)
-            m_client->didCompleteWithError(resourceError);
-        else {
-            auto* download = protect(NetworkProcess::singleton())->downloadManager().download(*m_pendingDownloadID);
-            RELEASE_ASSERT(download);
-            download->didFail(resourceError, { });
-        }
-        return;
-    }
-
-    m_client->didCompleteWithError(resourceError);
-}
-
-void NetworkDataTaskCurl::invokeDidReceiveResponse()
-{
-    didReceiveResponse(ResourceResponse(m_response), NegotiatedLegacyTLS::No, PrivateRelayed::No, std::nullopt, [this, protectedThis = Ref { *this }](PolicyAction policyAction) {
-        if (m_state == State::Canceling || m_state == State::Completed)
-            return;
-
-        switch (policyAction) {
-        case PolicyAction::Use:
-            if (m_curlRequest)
-                m_curlRequest->completeDidReceiveResponse();
-            break;
-        case PolicyAction::Ignore:
-            invalidateAndCancel();
-            break;
-        case PolicyAction::Download: {
-            m_downloadDestinationFile = FileSystem::openFile(m_pendingDownloadLocation, FileSystem::FileOpenMode::Truncate, FileSystem::FileAccessPermission::All, { }, !m_allowOverwriteDownload);
-            if (!m_downloadDestinationFile) {
-                if (m_client)
-                    m_client->didCompleteWithError(ResourceError(CURLE_WRITE_ERROR, m_response.url()));
-                invalidateAndCancel();
-                return;
-            }
-
-            CheckedRef downloadManager = NetworkProcess::singleton().downloadManager();
-            Ref download = Download::create(downloadManager, *m_pendingDownloadID, *this, *m_session, suggestedFilename());
-            downloadManager->dataTaskBecameDownloadTask(*m_pendingDownloadID, download.copyRef());
-            download->didCreateDestination(m_pendingDownloadLocation);
-            if (m_curlRequest)
-                m_curlRequest->completeDidReceiveResponse();
-            break;
-        }
-        default:
-            notImplemented();
-            break;
-        }
-    });
 }
 
 void NetworkDataTaskCurl::willPerformHTTPRedirection()
