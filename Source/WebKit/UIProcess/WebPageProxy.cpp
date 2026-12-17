@@ -4360,12 +4360,6 @@ void WebPageProxy::makeViewBlankIfUnpaintedSinceLastLoadCommit()
     }
 }
 
-void WebPageProxy::discardQueuedMouseEvents()
-{
-    while (internals().mouseEventQueue.size() > 1)
-        internals().mouseEventQueue.removeLast();
-}
-
 #if ENABLE(DRAG_SUPPORT)
 
 DragHandlingMethod WebPageProxy::currentDragHandlingMethod() const
@@ -10890,11 +10884,6 @@ void WebPageProxy::processIsNoLongerAssociatedWithPage(WebProcessProxy& process)
     m_navigationState->clearNavigationsFromProcess(process.coreProcessIdentifier());
 }
 
-void WebPageProxy::isNoLongerAssociatedWithRemotePage(RemotePageProxy&)
-{
-    internals().updatePlayingMediaDidChangeTimer.startOneShot(0_s);
-}
-
 bool WebPageProxy::hasAllowedToRunInTheBackgroundActivity() const
 {
     return internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges || internals().pageAllowedToRunInTheBackgroundActivityDueToNotifications;
@@ -15247,15 +15236,6 @@ void WebPageProxy::mouseEventHandlingCompleted(bool handled, std::optional<Remot
             automationSession->mouseEventsFlushedForPage(*this);
         didFinishProcessingAllPendingMouseEvents();
     }
-}
-
-void WebPageProxy::remoteFrameMouseEventTimedOut()
-{
-    if (internals().mouseEventQueue.isEmpty())
-        return;
-
-    WEBPAGEPROXY_RELEASE_LOG_ERROR(MouseHandling, "remoteFrameMouseEventTimedOut: Giving up on a mouse event sent to a subframe process");
-    mouseEventHandlingCompleted(false, std::nullopt);
 }
 
 #if ENABLE(MAC_GESTURE_EVENTS)

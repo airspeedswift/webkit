@@ -410,6 +410,35 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func discardQueuedMouseEvents() {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        while internals.mouseEventQueue.size() > 1 {
+            internals.mouseEventQueue.removeLast()
+        }
+    }
+
+    @cxx
+    @implementation
+    func remoteFrameMouseEventTimedOut() {
+        guard !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty() else {
+            return
+        }
+
+        let log = WebKit.LogChannel.MouseHandling().releaseLog
+        log.error(
+            "\(releaseLogPrefix(), privacy: .public)remoteFrameMouseEventTimedOut: Giving up on a mouse event sent to a subframe process"
+        )
+        mouseEventHandlingCompleted(false, nil)
+    }
+
+    @cxx
+    @implementation
+    func isNoLongerAssociatedWithRemotePage(_: WebKit.RemotePageProxy) {
+        WebKit.WebPageProxy.Internals.fromPage(self).updatePlayingMediaDidChangeTimer.startOneShot(WTF.Seconds(0))
+    }
+
+    @cxx
+    @implementation
     func didFinishProcessingAllPendingKeyEvents() {
         flushPendingKeyEventCallbacks()
     }
