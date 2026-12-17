@@ -75,6 +75,9 @@
 #include <sqlite3.h>
 #endif
 
+// WebPageProxy's spelling message handlers in Swift ask the platform text checker.
+#include "TextChecker.h"
+
 // WebPageProxy::changeFontAttributes() takes one by value; WebPageProxy.h only forward-declares it.
 #include <WebCore/FontAttributeChanges.h>
 
