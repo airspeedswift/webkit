@@ -182,7 +182,7 @@ SUPPRESS_NODELETE NetworkProcess& NetworkProcess::singleton()
 }
 
 NetworkProcess::NetworkProcess()
-    : m_downloadManager(*this)
+    : m_downloadManager(DownloadManager::create(*this))
 #if HAVE(LSDATABASECONTEXT)
     , m_launchServicesDatabaseObserver(LaunchServicesDatabaseObserver::create())
 #endif
@@ -352,7 +352,7 @@ AuthenticationManager& NetworkProcess::authenticationManager() LIFETIME_BOUND
 
 DownloadManager& NetworkProcess::downloadManager() LIFETIME_BOUND
 {
-    return m_downloadManager;
+    return m_downloadManager.get();
 }
 
 void NetworkProcess::removeNetworkConnectionToWebProcess(NetworkConnectionToWebProcess& connection)
@@ -2343,12 +2343,12 @@ void NetworkProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime e
 
 void NetworkProcess::applicationDidEnterBackground()
 {
-    m_downloadManager.applicationDidEnterBackground();
+    m_downloadManager->applicationDidEnterBackground();
 }
 
 void NetworkProcess::applicationWillEnterForeground()
 {
-    m_downloadManager.applicationWillEnterForeground();
+    m_downloadManager->applicationWillEnterForeground();
 }
 
 void NetworkProcess::processDidResume(bool forForegroundActivity)

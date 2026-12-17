@@ -98,7 +98,7 @@ public:
 
     void applicationDidEnterBackground() { protect(m_monitor)->applicationDidEnterBackground(); }
     void applicationWillEnterForeground() { protect(m_monitor)->applicationWillEnterForeground(); }
-    DownloadManager* manager() const { return m_downloadManager.get(); }
+    SWIFT_MAIN_ACTOR DownloadManager* manager() const { return m_downloadManager.get(); }
     void clearManager() { m_downloadManager = nullptr; }
 
     unsigned testSpeedMultiplier() const { return m_testSpeedMultiplier; }

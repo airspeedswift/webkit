@@ -196,7 +196,8 @@ public:
     void removeNetworkConnectionToWebProcess(NetworkConnectionToWebProcess&);
 
     AuthenticationManager& authenticationManager() LIFETIME_BOUND;
-    NODELETE DownloadManager& downloadManager() LIFETIME_BOUND;
+    SWIFT_MAIN_ACTOR NODELETE DownloadManager& downloadManager() LIFETIME_BOUND;
+    SWIFT_MAIN_ACTOR Ref<DownloadManager> protectedDownloadManager() { return m_downloadManager; }
 
     void setSession(PAL::SessionID, std::unique_ptr<NetworkSession>&&);
     NetworkSession* networkSession(PAL::SessionID) const final;
@@ -638,7 +639,7 @@ private:
     CacheModel m_cacheModel { CacheModel::DocumentViewer };
     bool m_suppressMemoryPressureHandler { false };
     mutable String m_uiProcessBundleIdentifier;
-    DownloadManager m_downloadManager;
+    const Ref<DownloadManager> m_downloadManager;
 
     using NetworkProcessSupplementMap = HashMap<ASCIILiteral, std::unique_ptr<NetworkProcessSupplement>>;
     NetworkProcessSupplementMap m_supplements;
