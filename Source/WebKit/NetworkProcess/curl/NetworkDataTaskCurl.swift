@@ -48,6 +48,11 @@ extension WebKit.NetworkDataTaskCurl {
     @cxx
     @implementation
     public override func invalidateAndCancel() {
+        invalidateAndCancelTask()
+    }
+
+    // invalidateAndCancel()'s body, for the response policy here, which cannot call the implementation by name.
+    private func invalidateAndCancelTask() {
         cancelTask()
 
         m_curlRequest.get()?.invalidateClient()
@@ -168,7 +173,7 @@ extension WebKit.NetworkDataTaskCurl {
         let policy = WebKit.ResponseCompletionHandler { policyAction in
             self.continueAfterResponsePolicy(policyAction)
         }
-        didReceiveResponse(consuming: m_response, .No, .No, .init(), consuming: policy)
+        didReceiveCurrentResponse(consuming: policy)
     }
 
     // The body of invokeDidReceiveResponse()'s policy answer.
@@ -182,7 +187,7 @@ extension WebKit.NetworkDataTaskCurl {
         case .Use:
             m_curlRequest.get()?.completeDidReceiveResponse()
         case .Ignore:
-            invalidateAndCancel()
+            invalidateAndCancelTask()
         case .Download:
             m_downloadDestinationFile = WTF.FileSystemImpl.openFile(
                 pendingDownloadLocationCopy(),
@@ -193,7 +198,7 @@ extension WebKit.NetworkDataTaskCurl {
             )
             if !m_downloadDestinationFile.isValid() {
                 client()?.didCompleteWithError(WebCore.ResourceError(Int32(CURLE_WRITE_ERROR.rawValue), m_response.urlCopy()))
-                invalidateAndCancel()
+                invalidateAndCancelTask()
                 return
             }
 
