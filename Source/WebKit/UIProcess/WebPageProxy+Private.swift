@@ -44,6 +44,31 @@ extension WebKit.WebPageProxy {
         m_useFixedLayout = useFixedLayout
     }
 
+    func storeMainFrameScrollbars(horizontal: Bool, vertical: Bool) {
+        m_mainFrameHasHorizontalScrollbar = horizontal
+        m_mainFrameHasVerticalScrollbar = vertical
+    }
+
+    func storePageCount(_ pageCount: UInt32) {
+        m_pageCount = pageCount
+    }
+
+    func storeCanShortCircuitHorizontalWheelEventsForMainFrameProcess(_ canShortCircuit: Bool) {
+        if m_canShortCircuitHorizontalWheelEvents == canShortCircuit {
+            return
+        }
+
+        m_canShortCircuitHorizontalWheelEventsForMainFrameProcess = canShortCircuit
+        updateCanShortCircuitHorizontalWheelEvents()
+    }
+
+    @cxx
+    @implementation
+    func willAcquireUniversalFileReadSandboxExtension(_ process: WebKit.WebProcessProxy) {
+        m_mayHaveUniversalFileReadSandboxExtension = true
+        process.willAcquireUniversalFileReadSandboxExtension()
+    }
+
     func markExecutedAppBoundBehaviorBeforeNavigation() {
         m_hasExecutedAppBoundBehaviorBeforeNavigation = true
     }

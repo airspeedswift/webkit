@@ -17686,12 +17686,6 @@ void WebPageProxy::recommendedScrollbarStyleDidChange(int32_t newStyle)
 #endif
 }
 
-void WebPageProxy::didChangeScrollbarsForMainFrame(bool hasHorizontalScrollbar, bool hasVerticalScrollbar)
-{
-    m_mainFrameHasHorizontalScrollbar = hasHorizontalScrollbar;
-    m_mainFrameHasVerticalScrollbar = hasVerticalScrollbar;
-}
-
 RectEdges<bool> WebPageProxy::pinnedStateIncludingAncestorsAtPoint(FloatPoint point)
 {
 #if PLATFORM(COCOA)
@@ -17711,11 +17705,6 @@ void WebPageProxy::didChangeScrollOffsetPinningForMainFrame(RectEdges<bool> pinn
         pageClient->pinnedStateDidChange();
 
     m_uiClient->pinnedStateDidChange(*this);
-}
-
-void WebPageProxy::didChangePageCount(unsigned pageCount)
-{
-    m_pageCount = pageCount;
 }
 
 void WebPageProxy::themeColorChanged(const Color& themeColor)
@@ -17902,15 +17891,6 @@ Color WebPageProxy::platformUnderPageBackgroundColor() const
 }
 
 #endif // !PLATFORM(COCOA)
-
-void WebPageProxy::setCanShortCircuitHorizontalWheelEvents(bool canShortCircuitHorizontalWheelEvents)
-{
-    if (m_canShortCircuitHorizontalWheelEvents == canShortCircuitHorizontalWheelEvents)
-        return;
-
-    m_canShortCircuitHorizontalWheelEventsForMainFrameProcess = canShortCircuitHorizontalWheelEvents;
-    updateCanShortCircuitHorizontalWheelEvents();
-}
 
 bool WebPageProxy::willHandleHorizontalScrollEvents() const
 {
@@ -20027,12 +20007,6 @@ bool WebPageProxy::checkURLReceivedFromCurrentOrPreviousWebProcess(WebProcessPro
 void WebPageProxy::addPreviouslyVisitedPath(String path)
 {
     m_previouslyVisitedPaths.add(path);
-}
-
-void WebPageProxy::willAcquireUniversalFileReadSandboxExtension(WebProcessProxy& process)
-{
-    m_mayHaveUniversalFileReadSandboxExtension = true;
-    process.willAcquireUniversalFileReadSandboxExtension();
 }
 
 #if ENABLE(DATA_DETECTION)

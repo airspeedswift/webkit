@@ -29,6 +29,18 @@ extension WebKit.WebPageProxy {
         storeRenderTreeSize(treeSize)
     }
 
+    func didChangeScrollbarsForMainFrame(connection: IPC.Connection, hasHorizontalScrollbar: Bool, hasVerticalScrollbar: Bool) {
+        storeMainFrameScrollbars(horizontal: hasHorizontalScrollbar, vertical: hasVerticalScrollbar)
+    }
+
+    func didChangePageCount(connection: IPC.Connection, pageCount: UInt32) {
+        storePageCount(pageCount)
+    }
+
+    func setCanShortCircuitHorizontalWheelEvents(connection: IPC.Connection, canShortCircuitHorizontalWheelEvents: Bool) {
+        storeCanShortCircuitHorizontalWheelEventsForMainFrameProcess(canShortCircuitHorizontalWheelEvents)
+    }
+
     func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {
         didChangeInspectorFrontendCount(count)
     }
