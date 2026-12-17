@@ -72,3 +72,17 @@ extension WebKit.NetworkLoaderCookieVectorCompletionHandler: CxxConsumingComplet
 extension WebKit.SynchronousLoadResultCompletionHandler: CxxConsumingCompletionHandler {
     typealias Argument = WebKit.SynchronousLoadResult
 }
+
+extension WebKit.NetworkLoadCheckHandler: CxxConsumingCompletionHandler {
+    typealias Argument = WebKit.NetworkLoadCheckResult
+}
+
+extension WebKit.NetworkLoadPreflightCompletionHandler: CxxConsumingCompletionHandler {
+    typealias Argument = WebCore.ResourceError
+}
+
+#if ENABLE_CONTENT_EXTENSIONS
+extension WebKit.ContentRuleListsCheckHandler: CxxConsumingCompletionHandler {
+    typealias Argument = WebKit.ContentRuleListsCheckResult
+}
+#endif

@@ -76,78 +76,40 @@ using DocumentURL = URL;
 using TimingAllowValues = Vector<String>;
 using NavigationTimingAllowValuesList = Vector<TimingAllowValues>;
 
-// Answers about the load's origin and a URL, from objects NetworkLoadCheckerImpl (NetworkLoadChecker.swift) does not
-// hold, computed by NetworkLoadChecker for one call, and only where its C++ computed them.
-struct CheckAnswers {
-    URL url; // The URL a check's errors name: m_url on request calls, the request's URL on response calls.
-    bool isSameOrigin { false };
-    bool canRequest { false };
-    bool isCORSEnabledScheme { true };
-    bool canRequestPreviousURL { true }; // CORS redirects only: or the previous URL has the request's scheme, host and port.
-    bool isCrossOriginRedirect { false }; // Redirects only: the redirect taints the request's origin.
-    bool isRedirectSourceSameOrigin { true }; // CORS redirects only: the redirected request was to the origin.
-    bool isLocationCORSEnabledScheme { true }; // CORS redirects only.
-    URL location; // CORS redirects only: the redirect response's Location.
-    URL originalURL; // Main frame loads only: the URL of the request before the check's steps changed it.
-    bool hasParentOrigin { false }; // Response calls only.
-    bool hasContentSecurityPolicy { false };
-    bool checksContentRuleLists { false };
-    bool requestHasRange { false }; // Response calls only.
-    // Cross-origin CORS response calls only: the access control check's inputs.
-    URL loadURL; // The URL the check's error names.
-    String originString; // SecurityOrigin::toString() of the load's origin, "null" when it is opaque.
-    bool checksAccessControl { true }; // False when the loader disabled the check.
-};
-
-// What NetworkLoadChecker runs next for a load check, with the objects NetworkLoadCheckerImpl does not hold. After each
-// step but Done and UpdateForAccessControl, it calls the Impl's matching continueAfter member.
-enum class CheckStep : uint8_t {
-    Done,
-    ContentRuleLists,
-    ContentSecurityPolicy,
-    OpaqueOrigin,
-    Preflight,
-    UpdateForAccessControl, // Terminal: the entry updates the request and completes the check with it.
-};
-
-// A load check's decision, made by NetworkLoadCheckerImpl and applied by NetworkLoadChecker: the request to load, or
-// the error the load fails with when it is not null, and the step the entry runs next.
-struct CheckDecision {
-    WebCore::ResourceRequest request;
-    WebCore::ResourceError error;
-    CheckStep next { CheckStep::Done };
-    WebCore::HTTPHeaderMap originalRequestHeaders; // Preflight only: the headers the preflight request is made with.
-    bool isSyntheticRedirect { false }; // The entry completes with a redirection from the check's first request.
-    bool followsRedirection { false }; // The entry moves on to the redirection's URL.
-    WebCore::StoredCredentialsPolicy storedCredentialsPolicy { WebCore::StoredCredentialsPolicy::DoNotUse };
-};
-
 // The request after the content security policy upgraded it, and whether the policy allows it.
 struct ContentSecurityPolicyCheck {
     WebCore::ResourceRequest request;
     bool isAllowed { false };
 };
 
-enum class ResponseCheckKind : uint8_t { None, CrossOriginResourcePolicy, ParentCrossOriginResourcePolicy };
-
-// A check NetworkLoadChecker runs on a response, with the values of NetworkLoadCheckerImpl's it needs. The kind says
-// whether a cross-origin resource policy check is for a navigation (the parent's) or not.
-struct ResponseCheck {
-    ResponseCheckKind kind { ResponseCheckKind::None };
-    WebCore::CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;
-    WebCore::DocumentIsolationPolicy documentIsolationPolicy;
+// A load check's result: the error the load fails with when it is not null, else a redirection of the request to
+// the redirect request, and the redirect response that made it (isRedirection), else the request to load.
+struct NetworkLoadCheckResult {
+    WebCore::ResourceRequest request;
+    WebCore::ResourceRequest redirectRequest;
+    WebCore::ResourceResponse redirectResponse;
+    WebCore::ResourceError error;
+    bool isRedirection { false };
 };
+using NetworkLoadCheckHandler = CompletionHandler<void(NetworkLoadCheckResult&&)>;
+using NetworkLoadCheckHandlerArgument = WTF::MoveOnlyArgument<NetworkLoadCheckHandler>;
+// The handler of a CORS preflight, which Swift makes from a closure.
+using NetworkLoadPreflightCompletionHandler = CompletionHandler<void(WebCore::ResourceError&&)>;
 
-// A response as the load's client gets it, or the error the load fails with when it is not null, and the check the
-// entry runs on it next.
+// A response as the load's client gets it, and the error the load fails with when it is not null.
 struct ResourceResponseValidation {
     WebCore::ResourceResponse response;
     WebCore::ResourceError error;
-    ResponseCheck next;
-    bool failsTAOCheck { false }; // The entry marks the response's metrics, which Swift cannot write through their box.
-    bool checksNavigationTimingAllowOrigin { false }; // The entry runs the navigation TAO check on these values.
-    NavigationTimingAllowValuesList navigationTimingAllowValues;
 };
+
+#if ENABLE(CONTENT_EXTENSIONS)
+// The request after the content rule lists ran on it, or the error the load fails with when it is not null.
+struct ContentRuleListsCheckResult {
+    WebCore::ResourceRequest request;
+    WebCore::ResourceError error;
+};
+using ContentRuleListsCheckHandler = CompletionHandler<void(ContentRuleListsCheckResult&&)>;
+#endif
 
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkLoadChecker.swift") NetworkLoadChecker : public RefCountedAndCanMakeWeakPtr<NetworkLoadChecker> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkLoadChecker);
@@ -169,19 +131,8 @@ public:
 
     ~NetworkLoadChecker();
 
-    struct RedirectionTriplet {
-        WebCore::ResourceRequest request;
-        WebCore::ResourceRequest redirectRequest;
-        WebCore::ResourceResponse redirectResponse;
-    };
-
-    using RequestOrRedirectionTripletOrError = Variant<WebCore::ResourceRequest, RedirectionTriplet, WebCore::ResourceError>;
-    using ValidationHandler = CompletionHandler<void(RequestOrRedirectionTripletOrError&&)>;
-    void check(WebCore::ResourceRequest&&, WebCore::ContentSecurityPolicyClient*, ValidationHandler&&);
-
-    using RedirectionRequestOrError = std::expected<RedirectionTriplet, WebCore::ResourceError>;
-    using RedirectionValidationHandler = CompletionHandler<void(RedirectionRequestOrError&&)>;
-    void checkRedirection(WebCore::ResourceRequest&& request, WebCore::ResourceRequest&& redirectRequest, WebCore::ResourceResponse&& redirectResponse, WebCore::ContentSecurityPolicyClient*, RedirectionValidationHandler&&);
+    void check(WebCore::ResourceRequest&&, WebCore::ContentSecurityPolicyClient*, NetworkLoadCheckHandler&&);
+    void checkRedirection(WebCore::ResourceRequest&& request, WebCore::ResourceRequest&& redirectRequest, WebCore::ResourceResponse&& redirectResponse, WebCore::ContentSecurityPolicyClient*, NetworkLoadCheckHandler&&);
 
     WebCore::ResourceError validateResponse(const WebCore::ResourceRequest&, WebCore::ResourceResponse&);
 
@@ -217,21 +168,50 @@ public:
     bool isSameOriginRequest() const;
     NODELETE bool crossOriginEmbedderPolicyAllowsCredentials() const;
 
+public:
+    // What NetworkLoadCheckerImpl (NetworkLoadChecker.swift) asks of the objects it does not hold: the origins, the
+    // scheme registry, the content security policy and the CORS preflight. Swift implements the first six.
+    bool isRedirected() const;
+    bool urlIsSameOrigin(URL) const;
+    bool originCanRequest(URL) const;
+    bool isCrossOriginRedirect(URL redirectURL) const;
+    void makeOriginOpaque();
+    WebCore::ResourceRequest updateForAccessControl(WebCore::ResourceRequest, WebCore::StoredCredentialsPolicy) const;
+    bool passesNavigationTAOCheck(const NavigationTimingAllowValuesList&) const;
+
+    URL urlCopy() const { return m_url; }
+    URL previousURLCopy() const { return m_previousURL; }
+    void followRedirection(URL redirectURL) { m_previousURL = std::exchange(m_url, WTF::move(redirectURL)); }
+    static URL redirectLocation(const WebCore::ResourceResponse&);
+    bool isCORSEnabledScheme(const URL&) const;
+    bool hasContentSecurityPolicy() { return !!contentSecurityPolicy(); }
+    bool hasParentOrigin() const { return !!m_parentOrigin; }
+    bool crossOriginAccessControlCheckEnabled() const;
+    // The content security policy's check of a request, with the client check or checkRedirection was called with. It
+    // stays C++: the client is abstract, which Swift cannot pass (12-06: the CSP checks stay on C++ entries).
+    ContentSecurityPolicyCheck allowsByContentSecurityPolicy(WebCore::ResourceRequest);
+    bool canRequest(const WebCore::SecurityOrigin&, const URL&) const;
+
+    bool canSkipPreflight(const WebCore::ResourceRequest&, const WebCore::HTTPHeaderMap& originalRequestHeaders, WebCore::StoredCredentialsPolicy) const;
+    void startCORSPreflight(WebCore::ResourceRequest request, WebCore::HTTPHeaderMap originalRequestHeaders, WebCore::StoredCredentialsPolicy, bool capturesExtraNetworkLoadMetrics, NetworkLoadPreflightCompletionHandler);
+    WebCore::NetworkTransactionInformation takePreflightInformation();
+    void endPreflight() { m_corsPreflightChecker = nullptr; }
+
+    // FIXME: Remove this when Swift can read a std::optional result, and pass a reference to an abstract class.
+    WebCore::ResourceError crossOriginResourcePolicyError(const WebCore::CrossOriginEmbedderPolicy&, const WebCore::DocumentIsolationPolicy&, bool isForNavigation, const WebCore::ResourceResponse&);
+    // FIXME: Remove when Swift can write through a WTF::Box.
+    static void setFailsTAOCheck(WebCore::ResourceResponse&);
+
+#if ENABLE(CONTENT_EXTENSIONS)
+    void checkContentRuleLists(WebCore::ResourceRequest, ContentRuleListsCheckHandler);
+#endif
+
 private:
     NetworkLoadChecker(NetworkResourceLoader*, NetworkSchemeRegistry*, WebCore::FetchOptions&&, PAL::SessionID, std::optional<WebPageProxyIdentifier>, WebCore::HTTPHeaderMap&&, URL&&, DocumentURL&&,  RefPtr<WebCore::SecurityOrigin>&&, RefPtr<WebCore::SecurityOrigin>&& topOrigin, RefPtr<WebCore::SecurityOrigin>&& parentOrigin, WebCore::PreflightPolicy, String&& referrer, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, bool shouldCaptureExtraNetworkLoadMetrics, LoadType requestLoadType);
 
     WebCore::ContentSecurityPolicy* contentSecurityPolicy();
     NODELETE const WebCore::OriginAccessPatterns& originAccessPatterns() const;
-    bool isSameOrigin(URL, const WebCore::SecurityOrigin*) const;
-    // NetworkLoadChecker.swift implements these, which read the load's origins.
-    bool isCrossOriginRedirect(URL redirectURL) const;
-    void makeOriginOpaque();
-    WebCore::ResourceRequest updateForAccessControl(WebCore::ResourceRequest, WebCore::StoredCredentialsPolicy) const;
-    bool passesNavigationTAOCheck(const NavigationTimingAllowValuesList&) const;
-    bool canRequest(const WebCore::SecurityOrigin&, const URL&) const;
-    bool isCORSEnabledScheme(const URL&) const;
     bool isChecking() const { return !!m_corsPreflightChecker; }
-    bool isRedirected() const;
 
     // The Swift class, which Swift sees as an incomplete class of its own: a C++ declaration of the Swift class's
     // name would shadow it there.
@@ -240,23 +220,8 @@ private:
 #else
     class Impl;
 #endif
-    // The answers NetworkLoadCheckerImpl's calls take, each built only where the checker's C++ computed it.
-    CheckAnswers urlAnswers();
-    CheckAnswers requestAnswers(URL, URL originalURL, URL previousURL);
-    // Runs the step a decision names, and completes the check when the decision is final.
-    void applyDecision(CheckDecision&&, WebCore::ResourceRequest&& originalRequest, WebCore::ContentSecurityPolicyClient*, ValidationHandler&&);
-    void runPreflight(WebCore::ResourceRequest&&, WebCore::HTTPHeaderMap&& originalRequestHeaders, WebCore::StoredCredentialsPolicy, ValidationHandler&&);
-    WebCore::ResourceError runResponseCheck(const ResponseCheck&, const WebCore::ResourceResponse&);
 
-    // The content security policy's check of a request, with the client check or checkRedirection was called with. It
-    // stays C++: the client is abstract, which Swift cannot pass (12-06: the CSP checks stay on C++ entries).
-    ContentSecurityPolicyCheck allowsByContentSecurityPolicy(WebCore::ResourceRequest);
     bool isAllowedByContentSecurityPolicy(const WebCore::ResourceRequest&);
-
-    // FIXME: Remove this when Swift can read a std::optional result, and pass a reference to an abstract class.
-    WebCore::ResourceError crossOriginResourcePolicyError(const WebCore::CrossOriginEmbedderPolicy&, const WebCore::DocumentIsolationPolicy&, const WebCore::SecurityOrigin& embedderOrigin, const WebCore::ResourceResponse&, WebCore::ForNavigation);
-    // FIXME: Remove when Swift can write through a WTF::Box.
-    static void setFailsTAOCheck(WebCore::ResourceResponse&);
 
 #if ENABLE(CONTENT_EXTENSIONS)
     struct ContentExtensionResult {

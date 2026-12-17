@@ -68,14 +68,13 @@ BackgroundFetchLoad::BackgroundFetchLoad(NetworkProcess& networkProcess, PAL::Se
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
-        WTF::switchOn(result, [&] (ResourceError& error) {
-            protectedThis->didFinish(error);
-        }, [] (NetworkLoadChecker::RedirectionTriplet& triplet) {
-            // We should never send a synthetic redirect for BackgroundFetchLoads.
-            ASSERT_NOT_REACHED();
-        }, [&] (ResourceRequest& request) {
-            protectedThis->loadRequest(networkProcess, WTF::move(request));
-        });
+        if (!result.error.isNull()) {
+            protectedThis->didFinish(result.error);
+            return;
+        }
+        // We should never send a synthetic redirect for BackgroundFetchLoads.
+        ASSERT(!result.isRedirection);
+        protectedThis->loadRequest(networkProcess, WTF::move(result.request));
     });
 }
 
@@ -127,12 +126,12 @@ void BackgroundFetchLoad::willPerformHTTPRedirection(ResourceResponse&& redirect
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return completionHandler({ });
-        if (!result.has_value()) {
-            protectedThis->didFinish(result.error());
+        if (!result.error.isNull()) {
+            protectedThis->didFinish(result.error);
             completionHandler({ });
             return;
         }
-        auto request = WTF::move(result->redirectRequest);
+        auto request = WTF::move(result.redirectRequest);
         if (!request.url().protocolIsInHTTPFamily()) {
             protectedThis->didFinish(ResourceError { String { }, 0, request.url(), "Redirection to URL with a scheme that is not HTTP(S)"_s, ResourceError::Type::AccessControl });
             completionHandler({ });

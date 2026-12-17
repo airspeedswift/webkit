@@ -24,12 +24,12 @@
 
 import WebKit_Internal
 
-/// A load check's own state and decisions.
+/// A load check's own state, and the sequence of its checks.
 ///
 /// Its C++ entry, `NetworkLoadChecker`, keeps the objects Swift does not hold (the origins, the content security
 /// policy, the scheme registry, the content rule lists and the CORS preflight) and the state C++ reads by reference.
-/// It passes their answers in as `CheckAnswers`, runs the step a decision names, and hands the step's result back to
-/// the matching `continueAfter` member. A question on values the check holds, it answers itself.
+/// A check is called with the entry, which this asks the questions on those objects and has run the steps on them,
+/// and calls its handler once, with the request to load, a redirection of it or the error the load fails with.
 @_expose(Cxx)
 public final class NetworkLoadCheckerImpl {
     private let mode: WebCore.FetchOptions.Mode
@@ -56,8 +56,6 @@ public final class NetworkLoadCheckerImpl {
     // https://fetch.spec.whatwg.org/#concept-request-tainted-origin
     private var hasCrossOriginRedirectTaint = false
     private var loadInformation = WebCore.NetworkLoadInformation()
-    // A response's validation between `validateResponse` and `continueValidatingResponse`: the check the entry runs.
-    private var pendingResponseCheck = WebKit.ResponseCheckKind.None
     private var checksContentExtensions = false
     // https://fetch.spec.whatwg.org/#navigation-tao-check
     private var passedNavigationTAOCheck = false
@@ -94,158 +92,151 @@ public final class NetworkLoadCheckerImpl {
         }
     }
 
-    /// The decision on a load's first request.
+    /// A load's first request: runs its checks, and calls `handler` once.
     public func check(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: consuming WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
+        _ handler: WebKit.NetworkLoadCheckHandlerArgument
+    ) {
         if shouldCaptureExtraNetworkLoadMetrics {
             loadInformation.request = copy request
         }
         firstRequestHeaders = request.httpHeaderFieldsCopy()
-        return checkRequest(request, answers)
+        // Only a main frame load makes a synthetic redirect from the request it started with.
+        let completion = NetworkLoadCheckCompletion(
+            handler.take(),
+            isMainFrameLoad ? copy request : WebCore.ResourceRequest()
+        )
+        checkRequest(entry, request, completion)
     }
 
-    /// The decision on a redirection of the load, once the entry validated the redirect response.
-    ///
-    /// The entry keeps the request and the redirect response, and passes what the decision reads of them.
+    /// A redirection of the load: validates the redirect response, runs the redirection's checks, and calls `handler`
+    /// once with the request, the redirect request and the redirect response, or the error the load fails with.
     public func checkRedirection(
+        _ entry: WebKit.NetworkLoadChecker,
+        _ request: consuming WebCore.ResourceRequest,
         _ redirectRequest: consuming WebCore.ResourceRequest,
-        _ originalMethod: consuming WTF.String,
-        _ redirectStatusCode: Int32,
-        _ redirectResponseURL: consuming WTF.URL,
-        _ timingAllowOrigin: consuming WTF.String,
-        _ answers: consuming WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        if redirect == .Error {
-            return redirectionError(
-                redirectResponseURL,
-                WTF.String("Not allowed to follow a redirection while loading "),
-                redirectResponseURL.stringCopy()
+        _ redirectResponse: consuming WebCore.ResourceResponse,
+        _ handler: WebKit.NetworkLoadCheckHandlerArgument
+    ) {
+        let completion = NetworkLoadCheckCompletion(
+            handler.take(),
+            isMainFrameLoad ? copy redirectRequest : WebCore.ResourceRequest()
+        )
+
+        let validation = validateResponse(entry, copy request, redirectResponse)
+        let redirectResponse = validation.response
+        let redirectResponseURL = redirectResponse.urlCopy()
+        let redirectURL = redirectRequest.urlCopy()
+        if !validation.error.isNull() {
+            completion.finish(
+                error: accessControlRefusal(
+                    redirectResponseURL,
+                    WTF.String("Cross-origin redirection to "),
+                    redirectURL.stringCopy(),
+                    WTF.String(" denied by Cross-Origin Resource Sharing policy: "),
+                    validation.error.localizedDescriptionCopy()
+                )
             )
+            return
+        }
+        completion.redirection = (copy request, copy redirectResponse)
+
+        if redirect == .Error {
+            completion.finish(
+                error: accessControlRefusal(
+                    redirectResponseURL,
+                    WTF.String("Not allowed to follow a redirection while loading "),
+                    redirectResponseURL.stringCopy()
+                )
+            )
+            return
         }
         if redirect == .Manual {
-            return decision(redirectRequest, .Done)
+            completion.finish(request: redirectRequest)
+            return
         }
 
         // FIXME: We should check that redirections are only HTTP(s) as per fetch spec.
         // See https://github.com/whatwg/fetch/issues/393
 
-        if mode == .Cors && (!isSameOriginRequest || !answers.isRedirectSourceSameOrigin) {
-            let redirectURL = redirectRequest.urlCopy().stringCopy()
-            if !answers.isLocationCORSEnabledScheme {
-                return redirectionError(
-                    redirectResponseURL,
-                    WTF.String("Cross-origin redirection to "),
-                    redirectURL,
-                    WTF.String(
-                        " denied by Cross-Origin Resource Sharing policy: not allowed to follow a cross-origin CORS redirection with non CORS scheme"
+        if mode == .Cors {
+            let redirectSourceIsSameOrigin = entry.urlIsSameOrigin(request.urlCopy())
+            if !isSameOriginRequest || !redirectSourceIsSameOrigin {
+                let location = WebKit.NetworkLoadChecker.redirectLocation(redirectResponse)
+                if !entry.isCORSEnabledScheme(location) {
+                    completion.finish(
+                        error: accessControlRefusal(
+                            redirectResponseURL,
+                            WTF.String("Cross-origin redirection to "),
+                            redirectURL.stringCopy(),
+                            WTF.String(
+                                " denied by Cross-Origin Resource Sharing policy: not allowed to follow a cross-origin CORS redirection with non CORS scheme"
+                            )
+                        )
                     )
-                )
-            }
-            if answers.location.hasCredentials() {
-                return redirectionError(
-                    redirectResponseURL,
-                    WTF.String("Cross-origin redirection to "),
-                    redirectURL,
-                    WTF.String(" denied by Cross-Origin Resource Sharing policy: redirection URL "),
-                    answers.location.stringCopy(),
-                    WTF.String(" has credentials")
-                )
+                    return
+                }
+                if location.hasCredentials() {
+                    completion.finish(
+                        error: accessControlRefusal(
+                            redirectResponseURL,
+                            WTF.String("Cross-origin redirection to "),
+                            redirectURL.stringCopy(),
+                            WTF.String(" denied by Cross-Origin Resource Sharing policy: redirection URL "),
+                            location.stringCopy(),
+                            WTF.String(" has credentials")
+                        )
+                    )
+                    return
+                }
             }
         }
 
         // A load stops at its 21st redirection, so the count never comes near overflowing.
         redirectCount += 1
         if redirectCount > Int(WebCore.maxRedirectCount) {
-            return redirectionError(
-                redirectResponseURL,
-                WTF.String("Load cannot follow more than \(WebCore.maxRedirectCount) redirections")
+            completion.finish(
+                error: accessControlRefusal(
+                    redirectResponseURL,
+                    WTF.String("Load cannot follow more than \(WebCore.maxRedirectCount) redirections")
+                )
             )
+            return
         }
 
         if mode == .Navigate {
             var values = WebKit.TimingAllowValues()
-            networkLoadCheckerForEachTimingAllowValue(timingAllowOrigin) { value in
+            networkLoadCheckerForEachTimingAllowValue(redirectResponse.httpHeaderField(.TimingAllowOrigin)) { value in
                 values.append(consuming: value)
             }
             navigationTimingAllowValuesList.append(consuming: values)
         }
 
-        if answers.isCrossOriginRedirect {
+        if entry.isCrossOriginRedirect(redirectURL) {
             hasCrossOriginRedirectTaint = true
         }
 
-        if redirectionConvertsToGET(originalMethod, redirectStatusCode) {
+        if redirectionConvertsToGET(request.httpMethodCopy(), redirectResponse.httpStatusCode()) {
             firstRequestHeaders.removeRequestBodyHeaders()
             originalRequestHeaders.removeRequestBodyHeaders()
         }
 
-        var next = checkRequest(redirectRequest, answers)
-        next.followsRedirection = true
-        return next
+        // The redirected request's previous URL is the load's URL until the redirection is followed.
+        entry.followRedirection(redirectURL)
+        checkRequest(entry, redirectRequest, completion)
     }
 
-    /// The decision once the entry ran the content rule lists: `blockingError` is null when they let the load go on.
-    public func continueAfterContentRuleLists(
-        _ request: consuming WebCore.ResourceRequest,
-        _ blockingError: consuming WebCore.ResourceError,
-        _ answers: consuming WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        if !blockingError.isNull() {
-            var refusal = WebKit.CheckDecision()
-            refusal.error = blockingError
-            return refusal
-        }
-        return continueCheckingRequestOrDoSyntheticRedirect(request, answers)
-    }
-
-    /// The decision once the entry ran the content security policy.
-    public func continueAfterContentSecurityPolicy(
-        _ request: consuming WebCore.ResourceRequest,
-        _ isAllowed: Bool,
-        _ answers: consuming WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        if !isAllowed {
-            var refusal = WebKit.CheckDecision()
-            refusal.error = networkLoadCheckerAccessControlError(answers.url, WTF.String("Blocked by Content Security Policy."))
-            return refusal
-        }
-        return checkContentRuleLists(request, answers)
-    }
-
-    /// The decision once the entry made the load's origin opaque, or kept it opaque.
-    public func continueAfterOpaqueOrigin(
-        _ request: consuming WebCore.ResourceRequest,
-        _ answers: consuming WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        // An opaque origin serializes as "null".
-        origin = WTF.String("null")
-        return continueCheckingCORSRedirectedRequest(request)
-    }
-
-    /// The decision once the entry ran the CORS preflight: `preflightError` is null when it passed.
-    public func continueAfterPreflight(
-        _ request: consuming WebCore.ResourceRequest,
-        _ preflightError: consuming WebCore.ResourceError
-    ) -> WebKit.CheckDecision {
-        if !preflightError.isNull() {
-            var refusal = WebKit.CheckDecision()
-            refusal.error = preflightError
-            return refusal
-        }
-        return decision(request, .UpdateForAccessControl)
-    }
-
-    /// The response as the load's client gets it, or the error the load fails with, and the check the entry runs next.
+    /// The response as the load's client gets it, and the error the load fails with, null when the response passes.
     public func validateResponse(
-        _ response: consuming WebCore.ResourceResponse,
-        _ answers: consuming WebKit.CheckAnswers
+        _ entry: WebKit.NetworkLoadChecker,
+        _ request: consuming WebCore.ResourceRequest,
+        _ response: consuming WebCore.ResourceResponse
     ) -> WebKit.ResourceResponseValidation {
         var response = response
         if response.containsInvalidHTTPHeaders() {
             var validation = WebKit.ResourceResponseValidation()
-            validation.error = WebCore.badResponseHeadersError(answers.url)
+            validation.error = WebCore.badResponseHeadersError(request.urlCopy())
             validation.response = response
             return validation
         }
@@ -258,28 +249,42 @@ public final class NetworkLoadCheckerImpl {
 
         if response.type() == .Opaqueredirect {
             response.setTainting(.Opaqueredirect)
-            return finishValidating(response, WebCore.ResourceError())
+            return finishValidating(entry, response, WebCore.ResourceError())
         }
 
         if mode == .Navigate || isSameOriginRequest {
-            if answers.hasParentOrigin && mode == .Navigate {
-                return responseCheck(
-                    response,
-                    .ParentCrossOriginResourcePolicy,
+            let hasParentOrigin = entry.hasParentOrigin()
+            if hasParentOrigin && mode == .Navigate {
+                let error = entry.crossOriginResourcePolicyError(
                     parentCrossOriginEmbedderPolicy,
-                    WebCore.DocumentIsolationPolicy()
+                    WebCore.DocumentIsolationPolicy(),
+                    true,
+                    response
                 )
+                if error.isNull() {
+                    response.setTainting(.Basic)
+                }
+                return finishValidating(entry, response, error)
             }
             response.setTainting(.Basic)
-            return finishValidating(response, WebCore.ResourceError())
+            return finishValidating(entry, response, WebCore.ResourceError())
         }
 
-        if answers.requestHasRange {
+        if request.hasHTTPHeaderField(.Range) {
             response.setAsRangeRequested()
         }
 
         if mode == .NoCors {
-            return responseCheck(response, .CrossOriginResourcePolicy, crossOriginEmbedderPolicy, documentIsolationPolicy)
+            let error = entry.crossOriginResourcePolicyError(
+                crossOriginEmbedderPolicy,
+                documentIsolationPolicy,
+                false,
+                response
+            )
+            if error.isNull() {
+                response.setTainting(.Opaque)
+            }
+            return finishValidating(entry, response, error)
         }
 
         assert(mode == .Cors)
@@ -287,35 +292,11 @@ public final class NetworkLoadCheckerImpl {
         // If we have a 304, the cached response is in WebProcess so we let WebProcess do the CORS check on the cached response.
         if response.httpStatusCode() == WebCore.httpStatus304NotModified {
             response.setTainting(.Cors)
-            return finishValidating(response, WebCore.ResourceError())
+            return finishValidating(entry, response, WebCore.ResourceError())
         }
 
-        let error = accessControlCheckError(&response, answers)
-        return finishValidating(response, error)
-    }
-
-    /// The response once the entry ran the check a validation named: `checkError` is null when it passed.
-    public func continueValidatingResponse(
-        _ response: consuming WebCore.ResourceResponse,
-        _ checkError: consuming WebCore.ResourceError
-    ) -> WebKit.ResourceResponseValidation {
-        var response = response
-        let check = pendingResponseCheck
-        pendingResponseCheck = .None
-        if !checkError.isNull() {
-            return finishValidating(response, checkError)
-        }
-        switch check {
-        case .ParentCrossOriginResourcePolicy:
-            response.setTainting(.Basic)
-        case .CrossOriginResourcePolicy:
-            response.setTainting(.Opaque)
-        case .None:
-            preconditionFailure("A response continues validating only after the check its validation named")
-        @unknown default:
-            preconditionFailure("A response check is a resource policy check")
-        }
-        return finishValidating(response, WebCore.ResourceError())
+        let error = accessControlCheckError(entry, &response)
+        return finishValidating(entry, response, error)
     }
 
     // https://fetch.spec.whatwg.org/#cross-origin-embedder-policy-allows-credentials
@@ -408,11 +389,6 @@ public final class NetworkLoadCheckerImpl {
         checksContentExtensions
     }
 
-    /// Records the result of the navigation timing allow check of a navigation's response.
-    public func setNavigationTAOCheckPassed(_ passed: Bool) {
-        passedNavigationTAOCheck = passed
-    }
-
     /// Whether a navigation's response passed its navigation timing allow check.
     public func navigationTAOCheckPassed() -> Bool {
         passedNavigationTAOCheck
@@ -420,80 +396,103 @@ public final class NetworkLoadCheckerImpl {
 
     // MARK: Request checks
 
-    private func decision(_ request: consuming WebCore.ResourceRequest, _ next: WebKit.CheckStep) -> WebKit.CheckDecision {
-        var decision = WebKit.CheckDecision()
-        decision.request = request
-        decision.next = next
-        decision.storedCredentialsPolicy = storedCredentialsPolicy
-        return decision
-    }
-
-    private func redirectionError(_ responseURL: borrowing WTF.URL, _ parts: WTF.String...) -> WebKit.CheckDecision {
+    private func accessControlRefusal(_ responseURL: borrowing WTF.URL, _ parts: WTF.String...) -> WebCore.ResourceError {
         var message = WTF.StringBuilder()
         for part in parts {
             message.append(part)
         }
-        var refusal = WebKit.CheckDecision()
-        refusal.error = networkLoadCheckerAccessControlError(responseURL, message.toStringCopy())
-        return refusal
+        return networkLoadCheckerAccessControlError(responseURL, message.toStringCopy())
     }
 
     private func checkRequest(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: borrowing WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        if answers.hasContentSecurityPolicy {
-            return decision(request, .ContentSecurityPolicy)
+        _ completion: NetworkLoadCheckCompletion
+    ) {
+        if entry.hasContentSecurityPolicy() {
+            let check = entry.allowsByContentSecurityPolicy(request)
+            if !check.isAllowed {
+                completion.finish(
+                    error: networkLoadCheckerAccessControlError(
+                        entry.urlCopy(),
+                        WTF.String("Blocked by Content Security Policy.")
+                    )
+                )
+                return
+            }
+            checkContentRuleLists(entry, check.request, completion)
+            return
         }
-        return checkContentRuleLists(request, answers)
+        checkContentRuleLists(entry, request, completion)
     }
 
     private func checkContentRuleLists(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: borrowing WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
-        if answers.checksContentRuleLists {
-            return decision(request, .ContentRuleLists)
-        }
-        return continueCheckingRequestOrDoSyntheticRedirect(request, answers)
+        _ completion: NetworkLoadCheckCompletion
+    ) {
+        #if ENABLE_CONTENT_EXTENSIONS
+        // The entry calls back at once or later, and a checker that died meanwhile has the handler called with a cancellation.
+        let weakEntry = WebKit.WeakPtrNetworkLoadChecker(entry, .Yes)
+        entry.checkContentRuleLists(
+            request,
+            consuming: WebKit.ContentRuleListsCheckHandler { result in
+                if !result.error.isNull() {
+                    completion.finish(error: result.error)
+                    return
+                }
+                guard let entry = weakEntry.get() else {
+                    preconditionFailure("The checker that ran the content rule lists is alive when they finish")
+                }
+                self.continueCheckingRequestOrDoSyntheticRedirect(entry, result.request, completion)
+            }
+        )
+        #else
+        continueCheckingRequestOrDoSyntheticRedirect(entry, request, completion)
+        #endif
     }
 
     private func continueCheckingRequestOrDoSyntheticRedirect(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: borrowing WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         // If main frame load and request has been modified, trigger a synthetic redirect.
-        // A condition list, not `&&`: its right side is a closure, which cannot capture the borrowed `answers`.
-        if isMainFrameLoad, !WTF.equalIgnoringNullity(request.urlCopy().stringCopy(), answers.originalURL.stringCopy()) {
-            var redirection = decision(request, .Done)
-            redirection.isSyntheticRedirect = true
-            return redirection
+        // A condition list, not `&&`: its right side is a closure, which cannot capture the consumed `request`.
+        if isMainFrameLoad,
+            !WTF.equalIgnoringNullity(request.urlCopy().stringCopy(), completion.originalRequest.urlCopy().stringCopy())
+        {
+            completion.finishWithSyntheticRedirection(request)
+            return
         }
-        return continueCheckingRequest(request, answers)
+        continueCheckingRequest(entry, request, completion)
     }
 
     private func continueCheckingRequest(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: borrowing WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         var request = request
-        // Read into locals: the right side of `&&` and `||` is a closure, which cannot capture the borrowed `answers`.
-        let canRequest = answers.canRequest
-        let urlIsSameOrigin = answers.isSameOrigin // Not `isSameOrigin`, the method below.
-        let isCORSEnabledScheme = answers.isCORSEnabledScheme
-
+        let requestURL = request.urlCopy()
+        // Read into locals: the right side of `&&` and `||` is a closure.
         if credentials == .SameOrigin {
-            storedCredentialsPolicy = isSameOriginRequest && canRequest ? .Use : .DoNotUse
+            let originCanRequest = entry.originCanRequest(requestURL)
+            storedCredentialsPolicy = isSameOriginRequest && originCanRequest ? .Use : .DoNotUse
         }
 
+        let urlIsSameOrigin = entry.urlIsSameOrigin(requestURL)
         isSameOriginRequest = isSameOriginRequest && urlIsSameOrigin
 
         if !crossOriginEmbedderPolicyAllowsCredentials {
             request.setAllowCookies(false)
         }
 
+        // Every scheme is CORS enabled for a mode that does not check it.
+        let isCORSEnabledScheme = (mode == .Cors || mode == .SameOrigin) ? entry.isCORSEnabledScheme(requestURL) : true
         if mode == .NoCors || mode == .Navigate || !isCORSEnabledScheme || isSameOriginRequest {
-            return decision(request, .Done)
+            completion.finish(request: request)
+            return
         }
 
         if mode == .SameOrigin {
@@ -506,65 +505,123 @@ public final class NetworkLoadCheckerImpl {
             message.append(WTF.String(" from origin "))
             message.append(origin)
             message.append(WTF.String(". Domains, protocols and ports must match.\n"))
-            var refusal = WebKit.CheckDecision()
-            refusal.error = networkLoadCheckerAccessControlError(answers.url, message.toStringCopy())
-            return refusal
+            completion.finish(error: networkLoadCheckerAccessControlError(entry.urlCopy(), message.toStringCopy()))
+            return
         }
 
         if redirectCount != 0 {
             WebKit.LogChannel.Network().releaseLog.log("NetworkLoadChecker::checkRequest - Redirect requires CORS checks")
-            return checkCORSRedirectedRequest(request, answers)
+            checkCORSRedirectedRequest(entry, request, requestURL, completion)
+            return
         }
 
-        return checkCORSRequest(request)
+        checkCORSRequest(entry, request, completion)
     }
 
-    private func checkCORSRequest(_ request: consuming WebCore.ResourceRequest) -> WebKit.CheckDecision {
+    private func checkCORSRequest(
+        _ entry: WebKit.NetworkLoadChecker,
+        _ request: consuming WebCore.ResourceRequest,
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         assert(mode == .Cors)
 
         // Except in case where preflight is needed, loading should be able to continue on its own.
         switch preflightPolicy {
         case .Force:
-            return preflight(request)
+            preflight(entry, request, completion)
         case .Consider:
             if isSimpleRequest && WebCore.isSimpleCrossOriginAccessRequest(request.httpMethodCopy(), originalRequestHeaders) {
-                return decision(request, .UpdateForAccessControl)
+                completion.finish(request: entry.updateForAccessControl(request, storedCredentialsPolicy))
+                return
             }
-            return preflight(request)
+            preflight(entry, request, completion)
         case .Prevent:
-            return decision(request, .UpdateForAccessControl)
+            completion.finish(request: entry.updateForAccessControl(request, storedCredentialsPolicy))
         @unknown default:
             preconditionFailure("A preflight policy is Force, Consider or Prevent")
         }
     }
 
-    // The preflight's decision carries the client's request headers, which the preflight request is made with.
-    private func preflight(_ request: consuming WebCore.ResourceRequest) -> WebKit.CheckDecision {
+    // The preflight is made with the client's request headers. The entry keeps its checker until the preflight passes,
+    // and the closure holds the entry weakly, as the checker's preflight must not keep it alive.
+    private func preflight(
+        _ entry: WebKit.NetworkLoadChecker,
+        _ request: consuming WebCore.ResourceRequest,
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         isSimpleRequest = false
-        var preflightDecision = decision(request, .Preflight)
-        preflightDecision.originalRequestHeaders = originalRequestHeaders
-        return preflightDecision
+        let policy = storedCredentialsPolicy
+        if entry.canSkipPreflight(request, originalRequestHeaders, policy) {
+            completion.finish(request: entry.updateForAccessControl(request, policy))
+            return
+        }
+
+        let isRedirected = entry.isRedirected()
+        let weakEntry = WebKit.WeakPtrNetworkLoadChecker(entry, .Yes)
+        let pendingRequest = copy request
+        entry.startCORSPreflight(
+            request,
+            originalRequestHeaders,
+            policy,
+            shouldCaptureExtraNetworkLoadMetrics,
+            consuming: WebKit.NetworkLoadPreflightCompletionHandler { error in
+                guard let entry = weakEntry.get() else {
+                    completion.finish(request: pendingRequest)
+                    return
+                }
+                WebKit.LogChannel.Network().releaseLog
+                    .log(
+                        "NetworkLoadChecker::checkCORSRequestWithPreflight - makeCrossOriginAccessRequestWithPreflight preflight complete, success=\(error.isNull() ? 1 : 0) forRedirect=\(isRedirected ? 1 : 0)"
+                    )
+                if error.isNull() {
+                    if self.shouldCaptureExtraNetworkLoadMetrics {
+                        self.storePreflightTransaction(entry.takePreflightInformation())
+                    }
+                    entry.endPreflight()
+                    completion.finish(request: entry.updateForAccessControl(pendingRequest, self.storedCredentialsPolicy))
+                    return
+                }
+                completion.finish(error: error)
+            }
+        )
     }
 
     private func checkCORSRedirectedRequest(
+        _ entry: WebKit.NetworkLoadChecker,
         _ request: consuming WebCore.ResourceRequest,
-        _ answers: borrowing WebKit.CheckAnswers
-    ) -> WebKit.CheckDecision {
+        _ requestURL: borrowing WTF.URL,
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         assert(mode == .Cors)
         assert(redirectCount != 0)
 
         // Force any subsequent request to use these checks.
         isSameOriginRequest = false
 
-        if !answers.canRequestPreviousURL {
+        // Whether the load's origin can request the previous URL, or it has the request's scheme, host and port.
+        let previousURL = entry.previousURLCopy()
+        var canRequestPreviousURL = true
+        if !previousURL.isNull() {
+            canRequestPreviousURL = entry.originCanRequest(previousURL)
+            if !canRequestPreviousURL {
+                canRequestPreviousURL = WTF.protocolHostAndPortAreEqual(previousURL, requestURL)
+            }
+        }
+        if !canRequestPreviousURL {
             // Use an opaque origin for subsequent loads if needed.
             // https://fetch.spec.whatwg.org/#concept-http-redirect-fetch (Step 10).
-            return decision(request, .OpaqueOrigin)
+            entry.makeOriginOpaque()
+            // An opaque origin serializes as "null".
+            origin = WTF.String("null")
         }
-        return continueCheckingCORSRedirectedRequest(request)
+        continueCheckingCORSRedirectedRequest(entry, request, completion)
     }
 
-    private func continueCheckingCORSRedirectedRequest(_ request: consuming WebCore.ResourceRequest) -> WebKit.CheckDecision {
+    private func continueCheckingCORSRedirectedRequest(
+        _ entry: WebKit.NetworkLoadChecker,
+        _ request: consuming WebCore.ResourceRequest,
+        _ completion: NetworkLoadCheckCompletion
+    ) {
         var request = request
 
         // FIXME: We should set the request referrer according the referrer policy.
@@ -575,7 +632,7 @@ public final class NetworkLoadCheckerImpl {
         }
         request.setHTTPHeaderFields(firstRequestHeaders)
 
-        return checkCORSRequest(request)
+        checkCORSRequest(entry, request, completion)
     }
 
     // Whether the redirect converts the method to GET, which strips the request-body headers.
@@ -598,29 +655,17 @@ public final class NetworkLoadCheckerImpl {
 
     // MARK: Response checks
 
-    private func responseCheck(
-        _ response: consuming WebCore.ResourceResponse,
-        _ kind: WebKit.ResponseCheckKind,
-        _ embedderPolicy: consuming WebCore.CrossOriginEmbedderPolicy,
-        _ isolationPolicy: consuming WebCore.DocumentIsolationPolicy
-    ) -> WebKit.ResourceResponseValidation {
-        pendingResponseCheck = kind
-        var validation = WebKit.ResourceResponseValidation()
-        validation.response = response
-        validation.next.kind = kind
-        validation.next.crossOriginEmbedderPolicy = embedderPolicy
-        validation.next.documentIsolationPolicy = isolationPolicy
-        return validation
-    }
-
     // The CORS access control check of a cross-origin response, which sets its tainting when it passes: the error
     // the load fails with, null when the check passed.
     private func accessControlCheckError(
-        _ response: inout WebCore.ResourceResponse,
-        _ answers: borrowing WebKit.CheckAnswers
+        _ entry: WebKit.NetworkLoadChecker,
+        _ response: inout WebCore.ResourceResponse
     ) -> WebCore.ResourceError {
-        let check: WebCore.CrossOriginAccessControlCheck = answers.checksAccessControl ? .Enabled : .Disabled
-        let result = WebCore.passesAccessControlCheck(response, storedCredentialsPolicy, answers.originString, check)
+        guard let origin else {
+            preconditionFailure("A cross-origin CORS load has an origin")
+        }
+        let check: WebCore.CrossOriginAccessControlCheck = entry.crossOriginAccessControlCheckEnabled() ? .Enabled : .Disabled
+        let result = WebCore.passesAccessControlCheck(response, storedCredentialsPolicy, origin, check)
         if result.has_value() {
             response.setTainting(.Cors)
             return WebCore.ResourceError()
@@ -632,20 +677,24 @@ public final class NetworkLoadCheckerImpl {
         // Safe: the result holds an error, and its message is copied out while the result is alive.
         let message = unsafe result.__errorUnsafe().pointee
         #endif
-        return networkLoadCheckerAccessControlError(answers.loadURL, message)
+        return networkLoadCheckerAccessControlError(entry.urlCopy(), message)
     }
 
     private func finishValidating(
+        _ entry: WebKit.NetworkLoadChecker,
         _ response: consuming WebCore.ResourceResponse,
         _ error: consuming WebCore.ResourceError
     ) -> WebKit.ResourceResponseValidation {
-        var validation = WebKit.ResourceResponseValidation()
-        validation.failsTAOCheck = !checkTAO(response)
+        var response = response
+        // The entry marks the response's metrics, which Swift cannot write through their box.
+        if !checkTAO(response) {
+            WebKit.NetworkLoadChecker.setFailsTAOCheck(&response)
+        }
         // https://fetch.spec.whatwg.org/#navigation-tao-check
         if mode == .Navigate && !response.isRedirection() {
-            validation.checksNavigationTimingAllowOrigin = true
-            validation.navigationTimingAllowValues = navigationTimingAllowValuesList
+            passedNavigationTAOCheck = entry.passesNavigationTAOCheck(navigationTimingAllowValuesList)
         }
+        var validation = WebKit.ResourceResponseValidation()
         validation.response = response
         validation.error = error
         return validation
@@ -702,14 +751,25 @@ extension WebKit.NetworkLoadChecker {
         !m_previousURL.isNull()
     }
 
+    // Whether a URL is same-origin with the load's origin, which a load with no origin is with every URL.
     @cxx
     @implementation
-    func isSameOrigin(_ url: WTF.URL, _ origin: WebCore.SecurityOrigin?) -> Bool {
-        guard let origin else {
+    func urlIsSameOrigin(_ url: WTF.URL) -> Bool {
+        guard let origin = m_origin.get() else {
             return true
         }
         let originCanRequest = canRequest(origin, url)
         return NetworkLoadCheckerImpl.isSameOrigin(url, originCanRequest)
+    }
+
+    // Whether the load's origin can request a URL, which a load with no origin cannot.
+    @cxx
+    @implementation
+    func originCanRequest(_ url: WTF.URL) -> Bool {
+        guard let origin = m_origin.get() else {
+            return false
+        }
+        return canRequest(origin, url)
     }
 
     // https://fetch.spec.whatwg.org/#concept-request-tainted-origin: whether a redirect to `redirectURL` leaves the load's
@@ -717,7 +777,7 @@ extension WebKit.NetworkLoadChecker {
     @cxx
     @implementation
     func isCrossOriginRedirect(_ redirectURL: WTF.URL) -> Bool {
-        if isSameOrigin(m_url, m_origin.get()) {
+        if urlIsSameOrigin(m_url) {
             return false
         }
         let from = WebCore.SecurityOrigin.create(m_url)
@@ -754,27 +814,60 @@ extension WebKit.NetworkLoadChecker {
     func passesNavigationTAOCheck(_ values: WebKit.NavigationTimingAllowValuesList) -> Bool {
         WebCore.passesNavigationTAOCheck(values, WebCore.SecurityOrigin.create(m_url).get())
     }
+}
 
-    // The answers of the call that runs the request's origin checks: the last call of a request's check.
-    @cxx
-    @implementation
-    func requestAnswers(_ url: WTF.URL, _ originalURL: WTF.URL, _ previousURL: WTF.URL) -> WebKit.CheckAnswers {
-        var answers = urlAnswers()
-        let origin = m_origin.get()
-        answers.originalURL = originalURL
-        answers.isSameOrigin = isSameOrigin(url, origin)
-        let mode = m_options.mode
-        if m_options.credentials == .SameOrigin {
-            answers.canRequest = origin.map { canRequest($0, url) } ?? false
+// A load check's handler, which the check calls once. A redirection check's result is made around the request and the
+// redirect response its caller handed in, so it keeps them.
+private final class NetworkLoadCheckCompletion {
+    private var handler: WebKit.NetworkLoadCheckHandler
+    // Main frame loads only: the request the load started with, which a synthetic redirect is made from.
+    let originalRequest: WebCore.ResourceRequest
+    // A redirection check's request and redirect response.
+    var redirection: (request: WebCore.ResourceRequest, response: WebCore.ResourceResponse)?
+
+    init(_ handler: consuming WebKit.NetworkLoadCheckHandler, _ originalRequest: consuming WebCore.ResourceRequest) {
+        self.handler = handler
+        self.originalRequest = originalRequest
+    }
+
+    /// The load fails with the error.
+    func finish(error: consuming WebCore.ResourceError) {
+        var result = WebKit.NetworkLoadCheckResult()
+        result.error = error
+        handler(consuming: result)
+    }
+
+    /// The load goes on with the request: a redirection check's request is the redirect request.
+    func finish(request: consuming WebCore.ResourceRequest) {
+        var result = WebKit.NetworkLoadCheckResult()
+        if let redirection {
+            result.request = redirection.request
+            result.redirectRequest = request
+            result.redirectResponse = redirection.response
+            result.isRedirection = true
+        } else {
+            result.request = request
         }
-        if mode == .Cors || mode == .SameOrigin {
-            answers.isCORSEnabledScheme = isCORSEnabledScheme(url)
+        handler(consuming: result)
+    }
+
+    /// The load redirects to the request, which a check changed from the request the main frame load started with.
+    func finishWithSyntheticRedirection(_ request: consuming WebCore.ResourceRequest) {
+        var result = WebKit.NetworkLoadCheckResult()
+        if let redirection {
+            // FIXME: if checkRequest returns a redirection, it means the requested URL has changed and we should update the redirectResponse to match.
+            result.request = redirection.request
+            result.redirectResponse = redirection.response
+        } else {
+            result.request = originalRequest
+            result.redirectResponse = WebCore.ResourceResponseBase.syntheticRedirectResponse(
+                originalRequest.urlCopy(),
+                request.urlCopy()
+            )
         }
-        if mode == .Cors && !previousURL.isNull() {
-            let canRequestPreviousURL = origin.map { canRequest($0, previousURL) } ?? false
-            answers.canRequestPreviousURL = canRequestPreviousURL || WTF.protocolHostAndPortAreEqual(previousURL, url)
-        }
-        return answers
+        result.redirectRequest = request
+        result.isRedirection = true
+        handler(consuming: result)
     }
 }
 

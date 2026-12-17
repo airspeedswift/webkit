@@ -357,27 +357,27 @@ void NetworkResourceLoader::startRequest(const ResourceRequest& newRequest)
         if (!protectedThis)
             return;
 
-        WTF::switchOn(result,
-            [protectedThis](ResourceError& error) {
-                LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check returned an error (error.domain=%" PUBLIC_LOG_STRING ", error.code=%d, isCancellation=%d)", makeUTF8CString(error.domain()), error.errorCode(), error.isCancellation());
-                if (!error.isCancellation())
-                    protectedThis->didFailLoading(error);
-            },
-            [protectedThis](NetworkLoadChecker::RedirectionTriplet& triplet) {
-                LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check returned a synthetic redirect");
-                protectedThis->m_isWaitingContinueWillSendRequestForCachedRedirect = true;
-                protectedThis->willSendRedirectedRequest(WTF::move(triplet.request), WTF::move(triplet.redirectRequest), WTF::move(triplet.redirectResponse), [](auto) { });
-            },
-            [protectedThis](ResourceRequest& request) {
-                LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check is done");
-                if (protectedThis->canUseCache(request)) {
-                    protectedThis->retrieveCacheEntry(WTF::move(request));
-                    return;
-                }
+        if (!result.error.isNull()) {
+            LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check returned an error (error.domain=%" PUBLIC_LOG_STRING ", error.code=%d, isCancellation=%d)", makeUTF8CString(result.error.domain()), result.error.errorCode(), result.error.isCancellation());
+            if (!result.error.isCancellation())
+                protectedThis->didFailLoading(result.error);
+            return;
+        }
 
-                protectedThis->startNetworkLoad(WTF::move(request), FirstLoad::Yes);
-            }
-        );
+        if (result.isRedirection) {
+            LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check returned a synthetic redirect");
+            protectedThis->m_isWaitingContinueWillSendRequestForCachedRedirect = true;
+            protectedThis->willSendRedirectedRequest(WTF::move(result.request), WTF::move(result.redirectRequest), WTF::move(result.redirectResponse), [](auto) { });
+            return;
+        }
+
+        LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "start: NetworkLoadChecker::check is done");
+        if (protectedThis->canUseCache(result.request)) {
+            protectedThis->retrieveCacheEntry(WTF::move(result.request));
+            return;
+        }
+
+        protectedThis->startNetworkLoad(WTF::move(result.request), FirstLoad::Yes);
     });
 }
 
@@ -1192,9 +1192,9 @@ void NetworkResourceLoader::checkRedirectionWithLoadChecker(ResourceRequest&& re
     m_networkLoadChecker->storeRedirectionIfNeeded(request, redirectResponse);
 
     m_networkLoadChecker->checkRedirection(WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse), this, [protectedThis = Ref { *this }, storedCredentialsPolicy = m_networkLoadChecker->storedCredentialsPolicy(), privateClickMeasurementAttributionTriggerData = WTF::move(privateClickMeasurementAttributionTriggerData), completionHandler = WTF::move(completionHandler)](auto&& result) mutable {
-        if (!result.has_value())
-            return protectedThis->didFailRedirectionCheck(WTF::move(result.error()), WTF::move(completionHandler));
-        protectedThis->continueAfterRedirectionCheck(WTF::move(result->request), WTF::move(result->redirectRequest), WTF::move(result->redirectResponse), storedCredentialsPolicy, WTF::move(privateClickMeasurementAttributionTriggerData), WTF::move(completionHandler));
+        if (!result.error.isNull())
+            return protectedThis->didFailRedirectionCheck(WTF::move(result.error), WTF::move(completionHandler));
+        protectedThis->continueAfterRedirectionCheck(WTF::move(result.request), WTF::move(result.redirectRequest), WTF::move(result.redirectResponse), storedCredentialsPolicy, WTF::move(privateClickMeasurementAttributionTriggerData), WTF::move(completionHandler));
     });
 }
 

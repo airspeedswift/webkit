@@ -78,7 +78,7 @@ NetworkLoadChecker::NetworkLoadChecker(NetworkResourceLoader* networkResourceLoa
     if (m_requestLoadType == LoadType::MainFrame)
         m_origin = m_topOrigin;
 
-    bool isSameOriginRequest = isSameOrigin(m_url, protect(m_origin));
+    bool isSameOriginRequest = urlIsSameOrigin(m_url);
     m_impl = std::unique_ptr<Impl, SwiftImplDeleter<Impl>>(new Impl(Impl::init(m_options, preflightPolicy, shouldCaptureExtraNetworkLoadMetrics, m_requestLoadType == LoadType::MainFrame, WTF::move(originalRequestHeaders), m_origin ? m_origin->toString() : String { }, isSameOriginRequest)));
 }
 
@@ -147,170 +147,51 @@ static ResourceError accessControlError(const URL& url, String&& message)
     return ResourceError { String { }, 0, url, WTF::move(message), ResourceError::Type::AccessControl };
 }
 
-// Whether the checker runs the content rule lists, a step after the content security policy's, on every request.
-#if ENABLE(CONTENT_EXTENSIONS)
-static constexpr bool checksContentRuleLists = true;
-#else
-static constexpr bool checksContentRuleLists = false;
-#endif
-
-CheckAnswers NetworkLoadChecker::urlAnswers()
-{
-    CheckAnswers answers;
-    answers.url = m_url;
-    answers.hasContentSecurityPolicy = !!contentSecurityPolicy();
-    answers.checksContentRuleLists = checksContentRuleLists;
-    return answers;
-}
-
-void NetworkLoadChecker::check(ResourceRequest&& request, ContentSecurityPolicyClient* client, ValidationHandler&& handler)
+void NetworkLoadChecker::check(ResourceRequest&& request, ContentSecurityPolicyClient* client, NetworkLoadCheckHandler&& handler)
 {
     ASSERT(!isChecking());
     m_cspClient = client;
     auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
-
-    // Only a main frame load makes a synthetic redirect from the request it started with.
-    ResourceRequest originalRequest;
-    if (m_requestLoadType == LoadType::MainFrame)
-        originalRequest = request;
-
-    auto answers = contentSecurityPolicy() || checksContentRuleLists ? urlAnswers() : requestAnswers(request.url(), originalRequest.url(), m_previousURL);
-    applyDecision(m_impl->check(WTF::move(request), WTF::move(answers)), WTF::move(originalRequest), client, WTF::move(handler));
+    m_impl->check(*this, WTF::move(request), WTF::move(handler));
 }
 
-static inline NetworkLoadChecker::RedirectionRequestOrError redirectionError(const ResourceResponse& redirectResponse, String&& errorMessage)
-{
-    return makeUnexpected(ResourceError { String { }, 0, redirectResponse.url(), WTF::move(errorMessage), ResourceError::Type::AccessControl });
-}
-
-void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceRequest&& redirectRequest, ResourceResponse&& redirectResponse, ContentSecurityPolicyClient* client, RedirectionValidationHandler&& handler)
+void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceRequest&& redirectRequest, ResourceResponse&& redirectResponse, ContentSecurityPolicyClient* client, NetworkLoadCheckHandler&& handler)
 {
     ASSERT(!isChecking());
     m_cspClient = client;
     auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
-
-    auto error = validateResponse(request, redirectResponse);
-    if (!error.isNull()) {
-        handler(redirectionError(redirectResponse, makeString("Cross-origin redirection to "_s, redirectRequest.url().string(), " denied by Cross-Origin Resource Sharing policy: "_s, error.localizedDescription())));
-        return;
-    }
-
-    URL redirectURL = redirectRequest.url();
-    ResourceRequest originalRequest;
-    if (m_requestLoadType == LoadType::MainFrame)
-        originalRequest = redirectRequest;
-
-    // The answers for the redirect's refusals, and for the redirected request's checks when no step comes first. The
-    // redirected request's previous URL is the load's URL until the redirection is followed.
-    auto answers = contentSecurityPolicy() || checksContentRuleLists ? urlAnswers() : requestAnswers(redirectRequest.url(), originalRequest.url(), m_url);
-    answers.url = redirectURL;
-    if (m_options.redirect == FetchOptions::Redirect::Follow) {
-        if (m_options.mode == FetchOptions::Mode::Cors) {
-            answers.isRedirectSourceSameOrigin = isSameOrigin(request.url(), protect(m_origin));
-            answers.location = URL(redirectResponse.url(), redirectResponse.httpHeaderField(HTTPHeaderName::Location));
-            answers.isLocationCORSEnabledScheme = isCORSEnabledScheme(answers.location);
-        }
-        answers.isCrossOriginRedirect = isCrossOriginRedirect(redirectURL);
-    }
-
-    auto timingAllowOrigin = m_options.mode == FetchOptions::Mode::Navigate ? redirectResponse.httpHeaderField(HTTPHeaderName::TimingAllowOrigin) : String { };
-    auto decision = m_impl->checkRedirection(WTF::move(redirectRequest), request.httpMethod(), redirectResponse.httpStatusCode(), redirectResponse.url(), WTF::move(timingAllowOrigin), WTF::move(answers));
-    if (decision.followsRedirection)
-        m_previousURL = std::exchange(m_url, WTF::move(redirectURL));
-
-    applyDecision(WTF::move(decision), WTF::move(originalRequest), client, [handler = WTF::move(handler), request = WTF::move(request), redirectResponse = WTF::move(redirectResponse)](auto&& result) mutable {
-        WTF::switchOn(result,
-            [&handler] (ResourceError& error) mutable {
-                handler(makeUnexpected(WTF::move(error)));
-            },
-            [&handler, &request, &redirectResponse] (RedirectionTriplet& triplet) mutable {
-                // FIXME: if checkRequest returns a RedirectionTriplet, it means the requested URL has changed and we should update the redirectResponse to match.
-                handler(RedirectionTriplet { WTF::move(request), WTF::move(triplet.redirectRequest), WTF::move(redirectResponse) });
-            },
-            [&handler, &request, &redirectResponse] (ResourceRequest& redirectRequest) mutable {
-                handler(RedirectionTriplet { WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse) });
-            }
-        );
-    });
+    m_impl->checkRedirection(*this, WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse), WTF::move(handler));
 }
 
-void NetworkLoadChecker::applyDecision(CheckDecision&& decision, ResourceRequest&& originalRequest, ContentSecurityPolicyClient* client, ValidationHandler&& handler)
+ResourceError NetworkLoadChecker::validateResponse(const ResourceRequest& request, ResourceResponse& response)
 {
-    if (!decision.error.isNull()) {
-        handler(WTF::move(decision.error));
-        return;
-    }
-
-    auto request = WTF::move(decision.request);
-    switch (decision.next) {
-    case CheckStep::Done:
-        if (decision.isSyntheticRedirect) {
-            auto redirectResponse = ResourceResponseBase::syntheticRedirectResponse(originalRequest.url(), request.url());
-            handler(RedirectionTriplet { WTF::move(originalRequest), WTF::move(request), WTF::move(redirectResponse) });
-            return;
-        }
-        handler(WTF::move(request));
-        return;
-    case CheckStep::ContentSecurityPolicy: {
-        auto check = allowsByContentSecurityPolicy(WTF::move(request));
-        request = WTF::move(check.request);
-        bool isAllowed = check.isAllowed;
-        auto answers = !isAllowed || checksContentRuleLists ? urlAnswers() : requestAnswers(request.url(), originalRequest.url(), m_previousURL);
-        applyDecision(m_impl->continueAfterContentSecurityPolicy(WTF::move(request), isAllowed, WTF::move(answers)), WTF::move(originalRequest), client, WTF::move(handler));
-        return;
-    }
-    case CheckStep::ContentRuleLists:
-#if ENABLE(CONTENT_EXTENSIONS)
-        processContentRuleListsForLoad(WTF::move(request), [weakThis = WeakPtr { *this }, handler = WTF::move(handler), originalRequest = WTF::move(originalRequest)](auto&& result) mutable {
-            if (!result.has_value()) {
-                ASSERT(result.error().isCancellation());
-                handler(WTF::move(result.error()));
-                return;
-            }
-
-            RefPtr protectedThis = weakThis;
-            if (!protectedThis)
-                return handler({ ResourceError { ResourceError::Type::Cancellation } });
-
-            ResourceError blockingError;
-            if (result.value().results.shouldBlock())
-                blockingError = accessControlError(protectedThis->m_url, "Blocked by content extension"_s);
-            else if (protectedThis->shouldBlockForTrackingPolicy(result.value().request))
-                blockingError = accessControlError(protectedThis->m_url, "Blocked by tracking protections"_s);
-
-            auto answers = !blockingError.isNull() ? protectedThis->urlAnswers() : protectedThis->requestAnswers(result.value().request.url(), originalRequest.url(), protectedThis->m_previousURL);
-            protectedThis->applyDecision(protectedThis->m_impl->continueAfterContentRuleLists(WTF::move(result.value().request), WTF::move(blockingError), WTF::move(answers)), WTF::move(originalRequest), nullptr, WTF::move(handler));
-        });
-#else
-        ASSERT_NOT_REACHED();
-        handler(WTF::move(request));
-#endif
-        return;
-    case CheckStep::OpaqueOrigin:
-        // Use an opaque origin for subsequent loads if needed.
-        // https://fetch.spec.whatwg.org/#concept-http-redirect-fetch (Step 10).
-        makeOriginOpaque();
-        applyDecision(m_impl->continueAfterOpaqueOrigin(WTF::move(request), urlAnswers()), WTF::move(originalRequest), client, WTF::move(handler));
-        return;
-    case CheckStep::Preflight:
-        runPreflight(WTF::move(request), WTF::move(decision.originalRequestHeaders), decision.storedCredentialsPolicy, WTF::move(handler));
-        return;
-    case CheckStep::UpdateForAccessControl:
-        handler(updateForAccessControl(WTF::move(request), decision.storedCredentialsPolicy));
-        return;
-    }
-    ASSERT_NOT_REACHED();
+    auto validation = m_impl->validateResponse(*this, request, WTF::move(response));
+    response = WTF::move(validation.response);
+    return WTF::move(validation.error);
 }
 
-void NetworkLoadChecker::runPreflight(ResourceRequest&& request, HTTPHeaderMap&& originalRequestHeaders, StoredCredentialsPolicy storedCredentialsPolicy, ValidationHandler&& handler)
+URL NetworkLoadChecker::redirectLocation(const ResourceResponse& response)
+{
+    return URL(response.url(), response.httpHeaderField(HTTPHeaderName::Location));
+}
+
+bool NetworkLoadChecker::crossOriginAccessControlCheckEnabled() const
+{
+    RefPtr loader = m_networkResourceLoader.get();
+    return !loader || loader->parameters().crossOriginAccessControlCheckEnabled;
+}
+
+bool NetworkLoadChecker::canSkipPreflight(const ResourceRequest& request, const HTTPHeaderMap& originalRequestHeaders, StoredCredentialsPolicy storedCredentialsPolicy) const
+{
+    if (!CrossOriginPreflightResultCache::singleton().canSkipPreflight(m_sessionID, { m_topOrigin->data(), m_origin->data() }, request.url(), storedCredentialsPolicy, request.httpMethod(), originalRequestHeaders))
+        return false;
+    LOAD_CHECKER_RELEASE_LOG("checkCORSRequestWithPreflight - preflight can be skipped thanks to cached result");
+    return true;
+}
+
+void NetworkLoadChecker::startCORSPreflight(ResourceRequest request, HTTPHeaderMap originalRequestHeaders, StoredCredentialsPolicy storedCredentialsPolicy, bool capturesExtraNetworkLoadMetrics, NetworkLoadPreflightCompletionHandler callback)
 {
     ASSERT(m_options.mode == FetchOptions::Mode::Cors);
-
-    if (CrossOriginPreflightResultCache::singleton().canSkipPreflight(m_sessionID, { m_topOrigin->data(), m_origin->data() }, request.url(), storedCredentialsPolicy, request.httpMethod(), originalRequestHeaders)) {
-        LOAD_CHECKER_RELEASE_LOG("checkCORSRequestWithPreflight - preflight can be skipped thanks to cached result");
-        handler(updateForAccessControl(WTF::move(request), storedCredentialsPolicy));
-        return;
-    }
 
     auto requestForPreflight = request;
     // We need to set header fields to the original request headers to correctly compute Access-Control-Request-Headers header value.
@@ -329,79 +210,24 @@ void NetworkLoadChecker::runPreflight(ResourceRequest&& request, HTTPHeaderMap&&
         request.hasHTTPHeaderField(HTTPHeaderName::SecFetchSite)
     };
     RefPtr networkResourceLoader = m_networkResourceLoader.get();
-    m_corsPreflightChecker = NetworkCORSPreflightChecker::create(networkResourceLoader.get(), WTF::move(parameters), m_impl->capturesExtraNetworkLoadMetrics(), [weakThis = WeakPtr { *this }, request = WTF::move(request), handler = WTF::move(handler), isRedirected = isRedirected()](auto&& error) mutable {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis) {
-            handler(WTF::move(request));
-            return;
-        }
-
-        LOAD_CHECKER_RELEASE_LOG_WITH_THIS(protectedThis.get(), "checkCORSRequestWithPreflight - makeCrossOriginAccessRequestWithPreflight preflight complete, success=%d forRedirect=%d", error.isNull(), isRedirected);
-
-        if (error.isNull()) {
-            if (protectedThis->m_impl->capturesExtraNetworkLoadMetrics())
-                protectedThis->m_impl->storePreflightTransaction(protect(protectedThis->m_corsPreflightChecker)->takeInformation());
-            protectedThis->m_corsPreflightChecker = nullptr;
-        }
-
-        // The preflight checker is gone once it passed, so a step after it starts no other check.
-        protectedThis->applyDecision(protectedThis->m_impl->continueAfterPreflight(WTF::move(request), WTF::move(error)), { }, nullptr, WTF::move(handler));
-    });
+    m_corsPreflightChecker = NetworkCORSPreflightChecker::create(networkResourceLoader.get(), WTF::move(parameters), capturesExtraNetworkLoadMetrics, WTF::move(callback));
     protect(m_corsPreflightChecker)->startPreflight();
 }
 
-ResourceError NetworkLoadChecker::runResponseCheck(const ResponseCheck& check, const ResourceResponse& response)
+NetworkTransactionInformation NetworkLoadChecker::takePreflightInformation()
 {
-    switch (check.kind) {
-    case ResponseCheckKind::None:
-        return { };
-    case ResponseCheckKind::ParentCrossOriginResourcePolicy:
-        return crossOriginResourcePolicyError(check.crossOriginEmbedderPolicy, check.documentIsolationPolicy, *protect(m_parentOrigin), response, ForNavigation::Yes);
-    case ResponseCheckKind::CrossOriginResourcePolicy:
-        return crossOriginResourcePolicyError(check.crossOriginEmbedderPolicy, check.documentIsolationPolicy, *protect(origin()), response, ForNavigation::No);
-    }
-    ASSERT_NOT_REACHED();
-    return { };
+    return protect(m_corsPreflightChecker)->takeInformation();
 }
 
-ResourceError NetworkLoadChecker::validateResponse(const ResourceRequest& request, ResourceResponse& response)
+ResourceError NetworkLoadChecker::crossOriginResourcePolicyError(const CrossOriginEmbedderPolicy& embedderCOEP, const DocumentIsolationPolicy& documentIsolationPolicy, bool isForNavigation, const ResourceResponse& response)
 {
-    CheckAnswers answers;
-    answers.url = request.url();
-    answers.hasParentOrigin = !!m_parentOrigin;
-    if (m_options.mode != FetchOptions::Mode::Navigate)
-        answers.requestHasRange = request.hasHTTPHeaderField(HTTPHeaderName::Range);
-    if (m_options.mode == FetchOptions::Mode::Cors && !m_impl->isSameOrigin()) {
-        answers.loadURL = m_url;
-        answers.originString = protect(origin())->toString();
-        RefPtr loader = m_networkResourceLoader;
-        answers.checksAccessControl = !loader || loader->parameters().crossOriginAccessControlCheckEnabled;
-    }
-
-    auto validation = m_impl->validateResponse(WTF::move(response), WTF::move(answers));
-    if (validation.next.kind != ResponseCheckKind::None) {
-        auto checkError = runResponseCheck(validation.next, validation.response);
-        validation = m_impl->continueValidatingResponse(WTF::move(validation.response), WTF::move(checkError));
-    }
-
-    if (validation.failsTAOCheck)
-        setFailsTAOCheck(validation.response);
-
-    // https://fetch.spec.whatwg.org/#navigation-tao-check
-    if (validation.checksNavigationTimingAllowOrigin)
-        m_impl->setNavigationTAOCheckPassed(passesNavigationTAOCheck(validation.navigationTimingAllowValues));
-
-    response = WTF::move(validation.response);
-    return WTF::move(validation.error);
-}
-
-ResourceError NetworkLoadChecker::crossOriginResourcePolicyError(const CrossOriginEmbedderPolicy& embedderCOEP, const DocumentIsolationPolicy& documentIsolationPolicy, const SecurityOrigin& embedderOrigin, const ResourceResponse& response, ForNavigation forNavigation)
-{
+    RefPtr embedderOrigin = isForNavigation ? m_parentOrigin : m_origin;
+    auto forNavigation = isForNavigation ? ForNavigation::Yes : ForNavigation::No;
     RefPtr loader = m_networkResourceLoader;
     if (!loader)
-        return performCrossOriginResourcePolicyCheck(embedderCOEP, documentIsolationPolicy, embedderOrigin, m_url, response, forNavigation, originAccessPatterns(), nullptr).value_or(ResourceError { });
+        return performCrossOriginResourcePolicyCheck(embedderCOEP, documentIsolationPolicy, *embedderOrigin, m_url, response, forNavigation, originAccessPatterns(), nullptr).value_or(ResourceError { });
     CORPViolationReportContext reportContext { *loader, loader->contextURLForReport(), loader->parameters().options.destination, loader->firstResponseURL() };
-    return performCrossOriginResourcePolicyCheck(embedderCOEP, documentIsolationPolicy, embedderOrigin, m_url, response, forNavigation, originAccessPatterns(), &reportContext).value_or(ResourceError { });
+    return performCrossOriginResourcePolicyCheck(embedderCOEP, documentIsolationPolicy, *embedderOrigin, m_url, response, forNavigation, originAccessPatterns(), &reportContext).value_or(ResourceError { });
 }
 
 void NetworkLoadChecker::setFailsTAOCheck(ResourceResponse& response)
@@ -583,6 +409,29 @@ ContentSecurityPolicy* NetworkLoadChecker::contentSecurityPolicy()
 }
 
 #if ENABLE(CONTENT_EXTENSIONS)
+void NetworkLoadChecker::checkContentRuleLists(ResourceRequest request, ContentRuleListsCheckHandler handler)
+{
+    processContentRuleListsForLoad(WTF::move(request), [weakThis = WeakPtr { *this }, handler = WTF::move(handler)](auto&& result) mutable {
+        if (!result.has_value()) {
+            ASSERT(result.error().isCancellation());
+            handler(ContentRuleListsCheckResult { { }, WTF::move(result.error()) });
+            return;
+        }
+
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return handler(ContentRuleListsCheckResult { { }, ResourceError { ResourceError::Type::Cancellation } });
+
+        ResourceError blockingError;
+        if (result.value().results.shouldBlock())
+            blockingError = accessControlError(protectedThis->m_url, "Blocked by content extension"_s);
+        else if (protectedThis->shouldBlockForTrackingPolicy(result.value().request))
+            blockingError = accessControlError(protectedThis->m_url, "Blocked by tracking protections"_s);
+
+        handler(ContentRuleListsCheckResult { WTF::move(result.value().request), WTF::move(blockingError) });
+    });
+}
+
 void NetworkLoadChecker::processContentRuleListsForLoad(ResourceRequest&& request, ContentExtensionCallback&& callback)
 {
     // FIXME: Enable content blockers for navigation loads.

@@ -36,12 +36,14 @@
 namespace WebKit {
 
 class NetworkLoad;
+class NetworkLoadChecker;
 class NetworkLoadScheduler;
 class PendingDownload;
 
 // The instantiations of NetworkLoad's holders that the load's and its scheduler's Swift members take or keep
 // (NetworkLoad.swift, NetworkLoadScheduler.swift).
 using WeakPtrNetworkLoad = WeakPtr<NetworkLoad>;
+using WeakPtrNetworkLoadChecker = WeakPtr<NetworkLoadChecker>;
 using WeakPtrNetworkLoadScheduler = WeakPtr<NetworkLoadScheduler>;
 using WeakPtrPendingDownload = WeakPtr<PendingDownload>;
 using NetworkLoadVector = Vector<Ref<NetworkLoad>>;
