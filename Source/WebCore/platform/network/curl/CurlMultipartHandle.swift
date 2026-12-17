@@ -167,7 +167,7 @@ final class CurlMultipartParser {
             }
             calls.didReceiveHeader(cxxHeaders)
         case .data(let part):
-            WebCore.curlMultipartCallDidReceiveData(calls, part.span)
+            calls.receiveData(part.span)
         case .complete:
             calls.didComplete()
         }

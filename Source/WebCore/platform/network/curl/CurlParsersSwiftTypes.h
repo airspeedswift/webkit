@@ -49,9 +49,10 @@ struct CurlMultipartHandleCalls {
     Function<void(Vector<String>)> didReceiveHeader;
     Function<void(std::span<const uint8_t>)> didReceiveData;
     Function<void()> didComplete;
-};
 
-inline void curlMultipartCallDidReceiveData(const CurlMultipartHandleCalls& calls, std::span<const uint8_t> data NOESCAPE) { calls.didReceiveData(data); }
+    // didReceiveData for a Span, which Swift cannot pass to a Function's std::span parameter by itself.
+    void receiveData(std::span<const uint8_t> data NOESCAPE) const { didReceiveData(data); }
+};
 
 // A parsed cookie, or none: the Swift returns this, and CookieUtil::parseCookieHeader's std::optional is made from it.
 struct CurlParsedCookie {
