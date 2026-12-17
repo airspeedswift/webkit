@@ -1350,6 +1350,25 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setCustomTextEncodingName(_ encodingName: WTF.String) {
+        if m_customTextEncodingName == encodingName {
+            return
+        }
+
+        m_customTextEncodingName = encodingName
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetCustomTextEncodingName(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            encodingName
+        )
+    }
+
+    @cxx
+    @implementation
     func setBackgroundColor(_ color: WebKit.OptionalColor) {
         let internals = WebKit.WebPageProxy.Internals.fromPage(self)
         let current = internals.backgroundColor

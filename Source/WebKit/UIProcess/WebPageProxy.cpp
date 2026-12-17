@@ -7354,17 +7354,6 @@ void WebPageProxy::resume(CompletionHandler<void(bool)>&& completionHandler)
     }
 }
 
-void WebPageProxy::setCustomTextEncodingName(String encodingName)
-{
-    if (m_customTextEncodingName == encodingName)
-        return;
-    m_customTextEncodingName = encodingName;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetCustomTextEncodingName(encodingName));
-}
-
 SessionState WebPageProxy::sessionState(WTF::Function<bool (WebBackForwardListItem&)>&& filter) const
 {
     RELEASE_ASSERT(RunLoop::isMain());
