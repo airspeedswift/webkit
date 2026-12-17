@@ -101,6 +101,9 @@ namespace WebKit {
 
 enum class ExemptAllowlistedCookies : bool { No, Yes };
 
+// getAllCookies()'s result, named for its Swift implementation (NetworkStorageSessionCurl.swift).
+using CookieVector = Vector<WebCore::Cookie>;
+
 class NetworkStorageSession
     : public WebCore::CookieStorageSession
     , public RefCounted<NetworkStorageSession>
