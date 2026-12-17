@@ -1878,8 +1878,6 @@ public:
 
     void didSetPageScaleFactor(IPC::Connection&, double);
     void viewScaleFactorDidChange(IPC::Connection&, double);
-    void pluginScaleFactorDidChange(IPC::Connection&, double);
-    void pluginZoomFactorDidChange(IPC::Connection&, double);
 
     // Find.
     void findString(const String&, OptionSet<FindOptions>, unsigned maxMatchCount);

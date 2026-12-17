@@ -7794,18 +7794,6 @@ void WebPageProxy::viewScaleFactorDidChange(IPC::Connection& connection, double 
     });
 }
 
-void WebPageProxy::pluginScaleFactorDidChange(IPC::Connection& connection, double pluginScaleFactor)
-{
-    MESSAGE_CHECK_BASE(isValidScaleFactor(pluginScaleFactor), connection);
-    m_pluginScaleFactor = pluginScaleFactor;
-}
-
-void WebPageProxy::pluginZoomFactorDidChange(IPC::Connection& connection, double pluginZoomFactor)
-{
-    MESSAGE_CHECK_BASE(isValidScaleFactor(pluginZoomFactor), connection);
-    m_pluginZoomFactor = pluginZoomFactor;
-}
-
 void WebPageProxy::findStringMatches(const String& string, OptionSet<FindOptions> options, unsigned maxMatchCount)
 {
     if (string.isEmpty()) {

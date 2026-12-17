@@ -69,6 +69,14 @@ extension WebKit.WebPageProxy {
         process.willAcquireUniversalFileReadSandboxExtension()
     }
 
+    func storePluginScaleFactor(_ scaleFactor: Double) {
+        m_pluginScaleFactor = scaleFactor
+    }
+
+    func storePluginZoomFactor(_ zoomFactor: Double) {
+        m_pluginZoomFactor = zoomFactor
+    }
+
     func markExecutedAppBoundBehaviorBeforeNavigation() {
         m_hasExecutedAppBoundBehaviorBeforeNavigation = true
     }

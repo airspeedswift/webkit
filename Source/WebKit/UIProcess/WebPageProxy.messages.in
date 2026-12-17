@@ -230,8 +230,8 @@ messages -> WebPageProxy {
 
     DidSetPageScaleFactor(double scaleFactor)
     ViewScaleFactorDidChange(double scaleFactor)
-    PluginScaleFactorDidChange(double zoomFactor)
-    PluginZoomFactorDidChange(double zoomFactor)
+    PluginScaleFactorDidChange(double zoomFactor) SwiftTypes
+    PluginZoomFactorDidChange(double zoomFactor) SwiftTypes
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     # Support for connecting the Accessibility worlds of the UI and the Web processes

@@ -48,6 +48,7 @@
 #include "LogInitialization.h"
 #include "Logging.h"
 #include "NetworkConnectionToWebProcess.h"
+#include "PageScaleFactor.h"
 #include "ProcessThrottler.h"
 #include "SecurityFlags.h"
 #include "StreamClientConnection.h"

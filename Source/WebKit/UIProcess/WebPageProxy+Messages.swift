@@ -41,6 +41,16 @@ extension WebKit.WebPageProxy {
         storeCanShortCircuitHorizontalWheelEventsForMainFrameProcess(canShortCircuitHorizontalWheelEvents)
     }
 
+    func pluginScaleFactorDidChange(connection: IPC.Connection, zoomFactor: Double) throws(InvalidMessage) {
+        try messageCheck { WebKit.isValidScaleFactor(zoomFactor) }
+        storePluginScaleFactor(zoomFactor)
+    }
+
+    func pluginZoomFactorDidChange(connection: IPC.Connection, zoomFactor: Double) throws(InvalidMessage) {
+        try messageCheck { WebKit.isValidScaleFactor(zoomFactor) }
+        storePluginZoomFactor(zoomFactor)
+    }
+
     func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {
         didChangeInspectorFrontendCount(count)
     }
