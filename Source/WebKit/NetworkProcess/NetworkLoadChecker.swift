@@ -818,7 +818,7 @@ extension WebKit.NetworkLoadChecker {
 
 // A load check's handler, which the check calls once. A redirection check's result is made around the request and the
 // redirect response its caller handed in, so it keeps them.
-private final class NetworkLoadCheckCompletion {
+final class NetworkLoadCheckCompletion {
     private var handler: WebKit.NetworkLoadCheckHandler
     // Main frame loads only: the request the load started with, which a synthetic redirect is made from.
     let originalRequest: WebCore.ResourceRequest
