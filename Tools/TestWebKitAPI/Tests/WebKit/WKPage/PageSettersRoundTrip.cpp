@@ -190,6 +190,25 @@ TEST(WebKit, PageSettersRoundTrip)
     EXPECT_EQ(pageZoomFactor, WKPageGetPageZoomFactor(page));
     EXPECT_EQ(textZoomFactor, WKPageGetTextZoomFactor(page));
 
+    // about:blank is a text document in the main frame, so both text zoom and a text encoding apply to it.
+    EXPECT_TRUE(WKPageSupportsTextZoom(page));
+    EXPECT_TRUE(WKPageSupportsTextEncoding(page));
+
+    // Setting the same name again reaches the setter's early return; each change is sent to the web content process.
+    WKPageSetCustomTextEncodingName(page, Util::toWK("ISO-8859-1").get());
+    EXPECT_WK_STREQ("ISO-8859-1", adoptWK(WKPageCopyCustomTextEncodingName(page)));
+    WKPageSetCustomTextEncodingName(page, Util::toWK("ISO-8859-1").get());
+    WKPageSetCustomTextEncodingName(page, Util::toWK("").get());
+    EXPECT_WK_STREQ("", adoptWK(WKPageCopyCustomTextEncodingName(page)));
+
+    // With no custom user agent, a new application name changes the standard user agent; the same name again changes nothing.
+    auto applicationName = adoptWK(WKPageCopyApplicationNameForUserAgent(page));
+    WKPageSetApplicationNameForUserAgent(page, Util::toWK("PageSettersRoundTrip/1.0").get());
+    EXPECT_WK_STREQ("PageSettersRoundTrip/1.0", adoptWK(WKPageCopyApplicationNameForUserAgent(page)));
+    WKPageSetApplicationNameForUserAgent(page, Util::toWK("PageSettersRoundTrip/1.0").get());
+    WKPageSetApplicationNameForUserAgent(page, applicationName.get());
+    EXPECT_WK_STREQ(applicationName, adoptWK(WKPageCopyApplicationNameForUserAgent(page)));
+
     WKSize fixedLayoutSize = WKPageFixedLayoutSize(page);
     WKPageSetFixedLayoutSize(page, WKSizeMake(320, 240));
     EXPECT_EQ(320, WKPageFixedLayoutSize(page).width);
