@@ -254,7 +254,8 @@ public:
     WEBCORE_EXPORT static ResourceResponse dataURLResponse(const URL&, const DataURLDecoder::Result&);
     WEBCORE_EXPORT static ResourceResponse responseForMIMEType(URL&&, const String& mimeType, long long expectedLength, const String& textEncodingName);
     
-    WEBCORE_EXPORT ResourceResponseBase(std::optional<ResourceResponseData>&&);
+    // Not for Swift: a bare ResourceResponseBase is not a ResourceResponse, which its platform members assume.
+    SWIFT_UNAVAILABLE_IN_SWIFT WEBCORE_EXPORT ResourceResponseBase(std::optional<ResourceResponseData>&&);
     
     WEBCORE_EXPORT std::optional<ResourceResponseData> getResponseData() const;
 

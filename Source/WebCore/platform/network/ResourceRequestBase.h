@@ -127,7 +127,8 @@ public:
         ThirdPartyCookieBlockingDecision m_latchedThirdPartyCookieBlockingDecision { ThirdPartyCookieBlockingDecision::None };
     };
 
-    ResourceRequestBase(RequestData&& requestData)
+    // Not for Swift: a bare ResourceRequestBase is not a ResourceRequest, which isolatedCopy() and others assume.
+    SWIFT_UNAVAILABLE_IN_SWIFT ResourceRequestBase(RequestData&& requestData)
         : m_requestData(WTF::move(requestData))
         , m_resourceRequestUpdated(true)
         , m_platformRequestUpdated(false)
