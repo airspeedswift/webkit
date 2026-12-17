@@ -95,7 +95,7 @@ final class TestWithSwiftConditionallyWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.testAsyncMessage(
                         connection: connection,
@@ -156,7 +156,7 @@ final class TestWithSwiftConditionallyWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.testSyncMessage(
                         connection: connection,

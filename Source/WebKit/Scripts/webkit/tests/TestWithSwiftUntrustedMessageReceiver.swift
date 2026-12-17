@@ -93,7 +93,7 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.untrustedOrigin(
                         connection: connection,
@@ -159,7 +159,7 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.untrustedOptionalOrigin(
                         connection: connection,
@@ -216,7 +216,7 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.untrustedOriginWithoutReply(
                         connection: connection,
@@ -271,7 +271,7 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.untrustedOriginWithReplies(
                         connection: connection,
@@ -332,7 +332,7 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.untrustedOriginWithUnnamedReply(
                         connection: connection,
