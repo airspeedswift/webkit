@@ -447,6 +447,33 @@ extension WebKit.NetworkDataTaskCurl {
         }
     }
 
+    // Cookies are blocked for a stateless load, and otherwise as the storage session's tracking prevention decides.
+    @cxx
+    @implementation
+    @MainActor
+    func shouldBlockCookies(_ firstPartyForCookies: WTF.URL, _ url: WTF.URL) -> Bool {
+        if storedCredentialsPolicy() == .EphemeralStateless {
+            return true
+        }
+
+        guard let session = networkSession(),
+            let storageSession = WebKit.NetworkProcess.singleton().protectedStorageSession(session.sessionID()).get()
+        else {
+            return false
+        }
+
+        let shouldRelaxThirdPartyCookieBlocking = WebKit.NetworkProcess.singleton()
+            .shouldRelaxThirdPartyCookieBlockingForPage(m_webPageProxyID.asOptional())
+        return storageSession.shouldBlockCookies(
+            firstPartyForCookies,
+            url,
+            m_frameID.asOptional(),
+            m_webPageProxyID.asOptional(),
+            shouldRelaxThirdPartyCookieBlocking,
+            .No
+        )
+    }
+
     @cxx
     @implementation
     func blockCookies() {

@@ -157,14 +157,14 @@ public:
     void destroyPrivateClickMeasurementStore(VoidReply);
 
     WebResourceLoadStatisticsStore* resourceLoadStatistics() const LIFETIME_BOUND { return m_resourceLoadStatistics.get(); }
-    void setTrackingPreventionEnabled(bool);
+    SWIFT_MAIN_ACTOR void setTrackingPreventionEnabled(bool);
     NODELETE bool isTrackingPreventionEnabled() const;
     static WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
     static WebCore::IsKnownCrossSiteTracker isResourceFromKnownCrossSiteTracker(URL firstParty, URL resource);
     bool isPrevalentDomain(const URL&) const;
     using WebsiteDataTypes = OptionSet<WebsiteDataType>;
     using RegistrableDomainSetReply = WTF::MoveOnlyArgument<CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>>;
-    void deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType>, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor&&, CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>&&);
+    SWIFT_MAIN_ACTOR void deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType>, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor, RegistrableDomainSetReply);
     void registrableDomainsWithWebsiteData(WebsiteDataTypes, RegistrableDomainSetReply);
     bool enableResourceLoadStatisticsLogTestingEvent() const { return m_enableResourceLoadStatisticsLogTestingEvent; }
     void setResourceLoadStatisticsLogTestingEvent(bool log) { m_enableResourceLoadStatisticsLogTestingEvent = log; }
@@ -175,7 +175,7 @@ public:
     SWIFT_MAIN_ACTOR void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode);
     WebCore::ThirdPartyCookieBlockingMode thirdPartyCookieBlockingMode() const { return m_thirdPartyCookieBlockingMode; }
     SWIFT_MAIN_ACTOR void setShouldEnbleSameSiteStrictEnforcement(WebCore::SameSiteStrictEnforcementEnabled);
-    void setExemptAllowlistedCookiesFromITP(bool);
+    SWIFT_MAIN_ACTOR void setExemptAllowlistedCookiesFromITP(bool);
     void setFirstPartyHostCNAMEDomain(String&& firstPartyHost, WebCore::RegistrableDomain&& cnameDomain);
     std::optional<WebCore::RegistrableDomain> firstPartyHostCNAMEDomain(const String& firstPartyHost);
     void setFirstPartyHostIPAddress(const String& firstPartyHost, const String& addressString);
@@ -388,6 +388,7 @@ protected:
     uint64_t swiftStateToken() const { return m_swiftStateToken; }
 
     SWIFT_MAIN_ACTOR void forwardResourceLoadStatisticsSettings();
+    String logIdentifier() const;
     NODELETE WebSWOriginStore* swOriginStore() const LIFETIME_BOUND;
 
     // SWServerDelegate

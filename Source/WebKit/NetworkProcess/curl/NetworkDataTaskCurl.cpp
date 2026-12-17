@@ -75,7 +75,7 @@ NetworkDataTaskCurl::NetworkDataTaskCurl(NetworkSession& session, NetworkDataTas
         }
     }
 
-    if (shouldBlockCookies(request))
+    if (shouldBlockCookies(request.firstPartyForCookies(), request.url()))
         blockCookies();
     restrictRequestReferrerToOriginIfNeeded(request);
 
@@ -248,7 +248,7 @@ void NetworkDataTaskCurl::willPerformHTTPRedirection()
         }
     }
 
-    if (!m_blockingCookies && shouldBlockCookies(request))
+    if (!m_blockingCookies && shouldBlockCookies(request.firstPartyForCookies(), request.url()))
         blockCookies();
     auto response = ResourceResponse(m_response);
     m_client->willPerformHTTPRedirection(WTF::move(response), WTF::move(request), [this, protectedThis = Ref { *this }, didChangeCredential](ResourceRequest&& newRequest) {
@@ -355,18 +355,6 @@ void NetworkDataTaskCurl::updateNetworkLoadMetrics(WebCore::NetworkLoadMetrics& 
     networkLoadMetrics.redirectCount = m_redirectCount;
     networkLoadMetrics.failsTAOCheck = m_failsTAOCheck;
     networkLoadMetrics.hasCrossOriginRedirect = m_hasCrossOriginRedirect;
-}
-
-bool NetworkDataTaskCurl::shouldBlockCookies(const WebCore::ResourceRequest& request)
-{
-    bool shouldBlockCookies = m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::EphemeralStateless;
-
-    if (!shouldBlockCookies && m_session->networkStorageSession())
-        shouldBlockCookies = protect(m_session->networkStorageSession())->shouldBlockCookies(request, m_frameID, m_webPageProxyID, protect(NetworkProcess::singleton())->shouldRelaxThirdPartyCookieBlockingForPage(m_webPageProxyID), WebCore::IsKnownCrossSiteTracker::No);
-
-    if (shouldBlockCookies)
-        return true;
-    return false;
 }
 
 void NetworkDataTaskCurl::setPendingDownloadLocation(const String& filename, SandboxExtension::Handle&& sandboxExtensionHandle, bool allowOverwrite)

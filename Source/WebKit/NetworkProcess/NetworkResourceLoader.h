@@ -475,9 +475,6 @@ private:
     // Stores the redirect in the cache, if the load can use a cached redirect, with the max age cap the redirect
     // entry held for its validation gives.
     void storeRedirectInCacheIfNeeded(const WebCore::ResourceRequest&, const WebCore::ResourceRequest& redirectRequest, const WebCore::ResourceResponse& redirectResponse);
-    // The max age cap to store a redirect of the load with. Removes the redirect entry held for its validation at the
-    // prevalent resource age cap from the cache, if the loader holds one.
-    NetworkCache::OptionalSeconds validateCacheEntryForMaxAgeCapValidation(const WebCore::ResourceRequest&, const WebCore::ResourceRequest& redirectRequest, const WebCore::ResourceResponse&);
     // Checks the redirect with the load checker, then calls continueAfterRedirectionCheck with the checked redirect,
     // or didFailRedirectionCheck with the error. Moves the handler out of the RedirectCompletionHandler it is given.
     void checkRedirectionWithLoadChecker(WebCore::ResourceRequest&&, WebCore::ResourceRequest&& redirectRequest, WebCore::ResourceResponse&&, WebCore::PrivateClickMeasurement::OptionalAttributionTriggerData&&, RedirectCompletionHandler&);

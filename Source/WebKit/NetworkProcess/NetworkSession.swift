@@ -243,6 +243,13 @@ extension WebKit.NetworkSession {
 extension WebKit.NetworkSession {
     @cxx
     @implementation
+    @MainActor
+    func setExemptAllowlistedCookiesFromITP(_ exempt: Bool) {
+        WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()?.setExemptAllowlistedCookiesFromITP(exempt)
+    }
+
+    @cxx
+    @implementation
     static func isResourceFromKnownCrossSiteTracker(
         _ firstParty: WTF.URL,
         _ resource: WTF.URL
@@ -783,6 +790,49 @@ extension WebKit.NetworkSession {
     @cxx
     @implementation
     @MainActor
+    func setTrackingPreventionEnabled(_ enabled: Bool) {
+        assert(!m_isInvalidated)
+        let isCurrentlyEnabled = resourceLoadStatisticsStore != nil
+        if isCurrentlyEnabled == enabled {
+            return
+        }
+
+        WebKit.LogChannel.Storage().releaseLog
+            .log(
+                "\(self.logIdentifier().description, privacy: .public) - NetworkSession::setTrackingPreventionEnabled: sessionID=\(self.m_sessionID.toUInt64(), privacy: .public), enabled=\(enabled ? 1 : 0, privacy: .public)"
+            )
+
+        WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()?.setTrackingPreventionEnabled(enabled)
+        guard enabled else {
+            destroyResourceLoadStatistics(.init(consuming: .init {}))
+            return
+        }
+
+        let isEphemeral: WebCore.ResourceLoadStatistics.IsEphemeral = m_sessionID.isEphemeral() ? .Yes : .No
+        let resourceLoadStatistics = WebKit.WebResourceLoadStatisticsStore.create(
+            self,
+            m_resourceLoadStatisticsDirectory,
+            m_shouldIncludeLocalhostInResourceLoadStatistics,
+            isEphemeral
+        )
+        let store = resourceLoadStatistics.get()
+        m_resourceLoadStatistics = .init(store)
+        if !m_sessionID.isEphemeral() {
+            store.populateMemoryStoreFromDisk()
+        }
+        if m_enableResourceLoadStatisticsDebugMode == .Yes {
+            store.setResourceLoadStatisticsDebugMode(true)
+        }
+        // This should always be forwarded since debug mode may be enabled at runtime.
+        if !m_resourceLoadStatisticsManualPrevalentResource.isEmpty() {
+            store.setPrevalentResourceForDebugMode(m_resourceLoadStatisticsManualPrevalentResource)
+        }
+        forwardResourceLoadStatisticsSettings()
+    }
+
+    @cxx
+    @implementation
+    @MainActor
     func forwardResourceLoadStatisticsSettings() {
         guard let store = resourceLoadStatisticsStore else {
             preconditionFailure("The session has no resource load statistics store")
@@ -813,6 +863,35 @@ extension WebKit.NetworkSession {
     func setPersistedDomains(_ domains: WebKit.NetworkLoaderRegistrableDomainSet) {
         m_persistedDomains = domains
         resourceLoadStatisticsStore?.setPersistedDomains(persistedDomainsVector())
+    }
+}
+
+// MARK: Website data
+
+extension WebKit.NetworkSession {
+    // Deletes the website data of the given domains, after making their cookies same-site strict first.
+    @cxx
+    @implementation
+    @MainActor
+    func deleteAndRestrictWebsiteDataForRegistrableDomains(
+        _ dataTypes: WebKit.NetworkSession.WebsiteDataTypes,
+        _ domains: WebKit.RegistrableDomainsToDeleteOrRestrictWebsiteDataFor,
+        _ reply: WebKit.NetworkSession.RegistrableDomainSetReply
+    ) {
+        var domains = domains
+        if let storageSession = WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get() {
+            for domain in domains.domainsToEnforceSameSiteStrictFor {
+                storageSession.setAllCookiesToSameSiteStrict(domain, consuming: .init {})
+            }
+        }
+        domains.domainsToEnforceSameSiteStrictFor.clear()
+        WebKit.NetworkProcess.singleton()
+            .deleteAndRestrictWebsiteDataForRegistrableDomains(
+                m_sessionID,
+                dataTypes,
+                consuming: domains,
+                consuming: reply.take()
+            )
     }
 }
 

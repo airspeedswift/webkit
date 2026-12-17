@@ -34,7 +34,7 @@ final class NetworkResourceLoaderImpl {
     // Released with this state, which the loader's C++ destroys among its members, after its destructor's body has
     // answered the waiting response handlers.
     private var cacheEntryForValidation: NetworkCacheEntry?
-    private var cacheEntryForMaxAgeCapValidation: NetworkCacheEntry?
+    private var cacheEntryForMaxAgeCapValidation: (entry: NetworkCacheEntry, cache: NetworkDiskCache)?
     var cacheEntryWaitingForContinueDidReceiveResponse: NetworkCacheEntry?
 
     /// The state before the load starts.
@@ -170,15 +170,46 @@ final class NetworkResourceLoaderImpl {
         cacheEntryForMaxAgeCapValidation != nil
     }
 
-    /// Keeps the redirect entry the loader checks again at the prevalent resource age cap.
-    func setCacheEntryForMaxAgeCapValidation(_ entry: NetworkCacheEntry) {
-        cacheEntryForMaxAgeCapValidation = entry
+    /// Keeps the redirect entry the loader checks again at the prevalent resource age cap, and the cache it came from.
+    func setCacheEntryForMaxAgeCapValidation(_ entry: NetworkCacheEntry, _ cache: NetworkDiskCache) {
+        cacheEntryForMaxAgeCapValidation = (entry, cache)
     }
 
-    /// The redirect entry checked again at the prevalent resource age cap, which the caller takes.
-    func takeCacheEntryForMaxAgeCapValidation() -> NetworkCacheEntry? {
-        defer { cacheEntryForMaxAgeCapValidation = nil }
-        return cacheEntryForMaxAgeCapValidation
+    /// `NetworkResourceLoader::validateCacheEntryForMaxAgeCapValidation`: the max age cap to store a redirect of the
+    /// load in `sessionID` with.
+    ///
+    /// Removes the redirect entry checked again at the prevalent resource age cap from its cache, if the loader holds
+    /// one. The cap is none when that entry's Location is the new redirect response's, and else the storage session's.
+    @MainActor
+    func validateCacheEntryForMaxAgeCapValidation(
+        _ sessionID: PAL.SessionID,
+        _ request: borrowing WebCore.ResourceRequest,
+        _ redirectResponse: borrowing WebCore.ResourceResponse
+    ) -> WebKit.NetworkCache.OptionalSeconds {
+        var existingCacheEntryMatchesNewResponse = false
+        if let held = cacheEntryForMaxAgeCapValidation {
+            cacheEntryForMaxAgeCapValidation = nil
+            // Values, not `&&` or the response in `assert`: an autoclosure cannot capture the borrowed response.
+            let isFromNetwork = redirectResponse.source() == .Network
+            let isRedirection = redirectResponse.isRedirection()
+            assert(isFromNetwork)
+            assert(isRedirection)
+            if redirectResponse.httpHeaderField(.Location) == held.entry.response().httpHeaderField(.Location) {
+                existingCacheEntryMatchesNewResponse = true
+            }
+
+            held.cache.removeKey(held.entry.key())
+        }
+
+        guard !existingCacheEntryMatchesNewResponse,
+            let networkStorageSession = WebKit.NetworkProcess.singleton().protectedStorageSession(sessionID).get()
+        else {
+            return .init()
+        }
+        return networkStorageSession.maxAgeCacheCap(
+            request,
+            WebKit.NetworkSession.isRequestToKnownCrossSiteTracker(request)
+        )
     }
 
     /// Whether the loader holds an entry waiting for ContinueDidReceiveResponse.
@@ -1314,7 +1345,7 @@ extension WebKit.NetworkResourceLoader {
             )
             if isRedirect {
                 retrieveCacheEntryInternal(cache.makeRedirectEntry(request, response, redirectRequest), copy request, cache, impl)
-                let maxAgeCap = validateCacheEntryForMaxAgeCapValidation(request, redirectRequest, response)
+                let maxAgeCap = impl.validateCacheEntryForMaxAgeCapValidation(sessionID(), request, response)
                 _ = cache.storeRedirect(request, response, redirectRequest, maxAgeCap)
                 return
             }
@@ -1385,7 +1416,7 @@ extension WebKit.NetworkResourceLoader {
             log.log(
                 "\(self.logPrefix, privacy: .public)retrieveCacheEntryInternal: Revalidating cached entry because it reached the prevalent resource age cap"
             )
-            impl.setCacheEntryForMaxAgeCapValidation(entry)
+            impl.setCacheEntryForMaxAgeCapValidation(entry, cache)
             let revalidationRequest = m_parameters.request
             startNetworkLoad(consuming: revalidationRequest, .Yes)
             return
