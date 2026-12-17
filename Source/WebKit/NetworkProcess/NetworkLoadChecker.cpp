@@ -152,7 +152,7 @@ void NetworkLoadChecker::check(ResourceRequest&& request, ContentSecurityPolicyC
     ASSERT(!isChecking());
     m_cspClient = client;
     auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
-    m_impl->check(*this, WTF::move(request), WTF::move(handler));
+    m_impl->check(this, WTF::move(request), WTF::move(handler));
 }
 
 void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceRequest&& redirectRequest, ResourceResponse&& redirectResponse, ContentSecurityPolicyClient* client, NetworkLoadCheckHandler&& handler)
@@ -160,12 +160,12 @@ void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceReq
     ASSERT(!isChecking());
     m_cspClient = client;
     auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
-    m_impl->checkRedirection(*this, WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse), WTF::move(handler));
+    m_impl->checkRedirection(this, WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse), WTF::move(handler));
 }
 
 ResourceError NetworkLoadChecker::validateResponse(const ResourceRequest& request, ResourceResponse& response)
 {
-    auto validation = m_impl->validateResponse(*this, request, WTF::move(response));
+    auto validation = m_impl->validateResponse(this, request, WTF::move(response));
     response = WTF::move(validation.response);
     return WTF::move(validation.error);
 }
@@ -212,6 +212,11 @@ void NetworkLoadChecker::startCORSPreflight(ResourceRequest request, HTTPHeaderM
     RefPtr networkResourceLoader = m_networkResourceLoader.get();
     m_corsPreflightChecker = NetworkCORSPreflightChecker::create(networkResourceLoader.get(), WTF::move(parameters), capturesExtraNetworkLoadMetrics, WTF::move(callback));
     protect(m_corsPreflightChecker)->startPreflight();
+}
+
+void NetworkLoadChecker::endPreflight()
+{
+    m_corsPreflightChecker = nullptr;
 }
 
 NetworkTransactionInformation NetworkLoadChecker::takePreflightInformation()

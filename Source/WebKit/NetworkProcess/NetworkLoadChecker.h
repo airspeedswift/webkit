@@ -195,7 +195,7 @@ public:
     bool canSkipPreflight(const WebCore::ResourceRequest&, const WebCore::HTTPHeaderMap& originalRequestHeaders, WebCore::StoredCredentialsPolicy) const;
     void startCORSPreflight(WebCore::ResourceRequest request, WebCore::HTTPHeaderMap originalRequestHeaders, WebCore::StoredCredentialsPolicy, bool capturesExtraNetworkLoadMetrics, NetworkLoadPreflightCompletionHandler&&);
     WebCore::NetworkTransactionInformation takePreflightInformation();
-    void endPreflight() { m_corsPreflightChecker = nullptr; }
+    void endPreflight();
 
     // FIXME: Remove this when Swift can read a std::optional result, and pass a reference to an abstract class.
     WebCore::ResourceError crossOriginResourcePolicyError(const WebCore::CrossOriginEmbedderPolicy&, const WebCore::DocumentIsolationPolicy&, bool isForNavigation, const WebCore::ResourceResponse&);
