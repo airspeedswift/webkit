@@ -106,7 +106,7 @@ extension WebKit.NetworkSessionCurl {
     @implementation
     @MainActor
     override func clearAlternativeServices(_ modifiedSince: WTF.WallTime) {
-        WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()?.clearAlternativeServices()
+        WebKit.NetworkProcess.singleton().protectedStorageSession(sessionID()).get()?.clearAlternativeServices()
     }
 }
 
