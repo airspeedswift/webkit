@@ -877,6 +877,18 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func authorizeDownloadForProcess(
+        _ processReceivingPolicyDecision: WebKit.WebProcessProxy,
+        _ downloadID: WebKit.DownloadID,
+        _ completionHandler: WebKit.WebPageProxy.CompletionHandlerArgument
+    ) {
+        let handler = completionHandler.take()
+        websiteDataStore().networkProcess()
+            .authorizeDownloadForWebProcess(processReceivingPolicyDecision, downloadID, consuming: handler)
+    }
+
+    @cxx
+    @implementation
     func hideFindUI() {
         for page in webContentProcessPages() {
             Messages.WebPage.sendHideFindUI(page.process.ptr(), page.pageID.toUInt64())
