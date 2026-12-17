@@ -33,7 +33,6 @@
 #include <WebCore/CookieJarDB.h>
 #include <WebCore/CookieStoreGetOptions.h>
 #include <WebCore/CurlContext.h>
-#include <WebCore/HTTPCookieAcceptPolicy.h>
 #include <optional>
 #include <wtf/FileSystem.h>
 #include <wtf/URL.h>
@@ -115,28 +114,6 @@ void NetworkStorageSession::setCookiesFromHTTPResponse(const URL& firstParty, co
     cookieDatabase().setCookie(firstParty, url, value, CookieJarDB::Source::Network);
 }
 
-void NetworkStorageSession::setCookieAcceptPolicy(CookieAcceptPolicy policy) const
-{
-    cookieDatabase().setAcceptPolicy(policy);
-}
-
-HTTPCookieAcceptPolicy NetworkStorageSession::cookieAcceptPolicy() const
-{
-    switch (cookieDatabase().acceptPolicy()) {
-    case CookieAcceptPolicy::Always:
-        return HTTPCookieAcceptPolicy::AlwaysAccept;
-    case CookieAcceptPolicy::Never:
-        return HTTPCookieAcceptPolicy::Never;
-    case CookieAcceptPolicy::OnlyFromMainDocumentDomain:
-        return HTTPCookieAcceptPolicy::OnlyFromMainDocumentDomain;
-    case CookieAcceptPolicy::ExclusivelyFromMainDocumentDomain:
-        return HTTPCookieAcceptPolicy::ExclusivelyFromMainDocumentDomain;
-    }
-
-    ASSERT_NOT_REACHED();
-    return HTTPCookieAcceptPolicy::OnlyFromMainDocumentDomain;
-}
-
 std::pair<String, bool> NetworkStorageSession::cookiesForDOM(const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, std::optional<FrameIdentifier>, std::optional<WebPageProxyIdentifier>, IncludeSecureCookies includeSecureCookies, ApplyTrackingPrevention, ShouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker) const
 {
     return cookiesForSession(*this, firstParty, sameSiteInfo, url, false, includeSecureCookies);
@@ -194,11 +171,6 @@ void NetworkStorageSession::deleteCookiesForHostnames(std::span<const String> co
     for (auto hostname : cookieHostNames)
         cookieDatabase().deleteCookiesForHostname(hostname, includeHttpOnlyCookies);
     completionHandler();
-}
-
-Vector<Cookie> NetworkStorageSession::getAllCookies()
-{
-    return cookieDatabase().getAllCookies();
 }
 
 void NetworkStorageSession::getHostnamesWithCookies(HashSet<String>& hostnames)

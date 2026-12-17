@@ -30,14 +30,51 @@ internal import wtf.Core.FileSystem
 import ucrt
 #endif
 
-// The curl storage session's members that are Swift's. The cookie members stay in NetworkStorageSessionCurl.cpp:
-// they reach the session's CookieJarDB, which Swift sees only through a pointer.
+// The curl storage session's members that are Swift's. The cookie database (CookieJarDB) is held only for the length
+// of a call, through protectedCookieDatabase(). The cookie members that take a value type by reference or a reply
+// stay in NetworkStorageSessionCurl.cpp: their declarations are shared with the other platforms' sessions.
 extension WebKit.NetworkStorageSession {
     /// Deletes the Alt-Svc cache file the curl context names, if any.
     @cxx
     @implementation
     public func clearAlternativeServices() {
         curlContextDeleteAlternativeServicesStorageFile(WebCore.curlContextAlternativeServicesStorageFile())
+    }
+
+    /// Sets the cookie database's accept policy.
+    @cxx
+    @implementation
+    @MainActor
+    public func setCookieAcceptPolicy(_ policy: WebCore.CookieAcceptPolicy) {
+        protectedCookieDatabase().get().setAcceptPolicy(policy)
+    }
+
+    /// The cookie database's accept policy, in the cross-platform form.
+    @cxx
+    @implementation
+    @MainActor
+    public func cookieAcceptPolicy() -> WebCore.HTTPCookieAcceptPolicy {
+        switch protectedCookieDatabase().get().acceptPolicy() {
+        case .Always:
+            return .AlwaysAccept
+        case .Never:
+            return .Never
+        case .OnlyFromMainDocumentDomain:
+            return .OnlyFromMainDocumentDomain
+        case .ExclusivelyFromMainDocumentDomain:
+            return .ExclusivelyFromMainDocumentDomain
+        @unknown default:
+            assertionFailure("an accept policy CookieJarDB.h does not name")
+            return .OnlyFromMainDocumentDomain
+        }
+    }
+
+    /// Every cookie in the database.
+    @cxx
+    @implementation
+    @MainActor
+    public func getAllCookies() -> WebKit.CookieVector {
+        protectedCookieDatabase().get().getAllCookies()
     }
 }
 

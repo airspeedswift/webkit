@@ -153,13 +153,13 @@ public:
     SWIFT_MAIN_ACTOR Ref<WebCore::CookieJarDB> protectedCookieDatabase() const;
     void setCookieDatabase(Ref<WebCore::CookieJarDB>&&);
     void setCookiesFromHTTPResponse(const URL& firstParty, const URL&, const String&) const;
-    void setCookieAcceptPolicy(WebCore::CookieAcceptPolicy) const;
+    SWIFT_MAIN_ACTOR void setCookieAcceptPolicy(WebCore::CookieAcceptPolicy) const;
     void setProxySettings(const WebCore::CurlProxySettings&);
 
     void clearAlternativeServices();
 #endif
 
-    WebCore::HTTPCookieAcceptPolicy cookieAcceptPolicy() const;
+    SWIFT_MAIN_ACTOR WebCore::HTTPCookieAcceptPolicy cookieAcceptPolicy() const;
 #if PLATFORM(COCOA)
     using WebCore::CookieStorageSession::setCookie;
 #else
@@ -181,7 +181,7 @@ public:
     void deleteCookies(const WebCore::ClientOrigin&, CompletionHandler<void()>&&);
     void deleteCookiesForHostnames(std::span<const String> cookieHostNames, CompletionHandler<void()>&&);
     void deleteCookiesForHostnames(std::span<const String> cookieHostNames, WebCore::IncludeHttpOnlyCookies, WebCore::ScriptWrittenCookiesOnly, ExemptAllowlistedCookies, CompletionHandler<void()>&&);
-    Vector<WebCore::Cookie> getAllCookies();
+    SWIFT_MAIN_ACTOR Vector<WebCore::Cookie> getAllCookies();
     Vector<WebCore::Cookie> getCookies(const URL&);
     void hasCookies(const WebCore::RegistrableDomain&, CompletionHandler<void(bool)>&&) const;
     bool getRawCookies(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, Vector<WebCore::Cookie>&) const;
