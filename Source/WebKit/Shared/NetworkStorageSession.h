@@ -148,8 +148,10 @@ private:
 public:
     ~NetworkStorageSession();
 
-    WebCore::CookieJarDB& cookieDatabase() const;
-    void setCookieDatabase(UniqueRef<WebCore::CookieJarDB>&&);
+    SWIFT_MAIN_ACTOR WebCore::CookieJarDB& cookieDatabase() const;
+    // For a call only: a hold that outlived setCookieDatabase() would keep the replaced database open.
+    SWIFT_MAIN_ACTOR Ref<WebCore::CookieJarDB> protectedCookieDatabase() const;
+    void setCookieDatabase(Ref<WebCore::CookieJarDB>&&);
     void setCookiesFromHTTPResponse(const URL& firstParty, const URL&, const String&) const;
     void setCookieAcceptPolicy(WebCore::CookieAcceptPolicy) const;
     void setProxySettings(const WebCore::CurlProxySettings&);
@@ -284,7 +286,7 @@ private:
     GRefPtr<SoupCookieJar> m_cookieStorage;
     Function<void ()> m_cookieObserverHandler;
 #elif USE(CURL)
-    mutable UniqueRef<WebCore::CookieJarDB> m_cookieDatabase;
+    mutable Ref<WebCore::CookieJarDB> m_cookieDatabase;
 #endif
 
 #if HAVE(COOKIE_CHANGE_LISTENER_API)

@@ -90,7 +90,7 @@ static std::pair<String, bool> cookiesForSession(const NetworkStorageSession& se
 NetworkStorageSession::NetworkStorageSession(PAL::SessionID sessionID, const String& alternativeServicesDirectory)
     : WebCore::CookieStorageSession(sessionID)
     // :memory: creates in-memory database, see https://www.sqlite.org/inmemorydb.html
-    , m_cookieDatabase(makeUniqueRef<CookieJarDB>(sessionID.isEphemeral() ? ":memory:"_s : defaultCookieJarPath()))
+    , m_cookieDatabase(CookieJarDB::create(sessionID.isEphemeral() ? ":memory:"_s : defaultCookieJarPath()))
 {
     if (!alternativeServicesDirectory.isEmpty()) {
         FileSystem::makeAllDirectories(alternativeServicesDirectory);
@@ -103,7 +103,7 @@ NetworkStorageSession::~NetworkStorageSession()
     clearCookiesVersionChangeCallbacks();
 }
 
-void NetworkStorageSession::setCookieDatabase(UniqueRef<CookieJarDB>&& cookieDatabase)
+void NetworkStorageSession::setCookieDatabase(Ref<CookieJarDB>&& cookieDatabase)
 {
     m_cookieDatabase = WTF::move(cookieDatabase);
 }
@@ -111,7 +111,12 @@ void NetworkStorageSession::setCookieDatabase(UniqueRef<CookieJarDB>&& cookieDat
 CookieJarDB& NetworkStorageSession::cookieDatabase() const
 {
     m_cookieDatabase->open();
-    return m_cookieDatabase;
+    return m_cookieDatabase.get();
+}
+
+Ref<CookieJarDB> NetworkStorageSession::protectedCookieDatabase() const
+{
+    return cookieDatabase();
 }
 
 void NetworkStorageSession::setCookiesFromDOM(const URL& firstParty, const SameSiteInfo&, const URL& url, std::optional<FrameIdentifier>, std::optional<WebPageProxyIdentifier> webPageProxyID, ApplyTrackingPrevention, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, const String& value, ShouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker) const

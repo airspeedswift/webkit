@@ -44,7 +44,7 @@ public:
     {
         m_cookieDirectory = FileSystem::createTemporaryDirectory();
 
-        m_cookieJar = makeUnique<WebCore::CookieJarDB>(FileSystem::pathByAppendingComponent(m_cookieDirectory, "cookiedb.sql"_s));
+        m_cookieJar = WebCore::CookieJarDB::create(FileSystem::pathByAppendingComponent(m_cookieDirectory, "cookiedb.sql"_s));
         m_cookieJar->open();
         m_cookieJar->setAcceptPolicy(CookieAcceptPolicy::Always);
     }
@@ -58,7 +58,7 @@ public:
     }
 
 protected:
-    std::unique_ptr<CookieJarDB> m_cookieJar;
+    RefPtr<CookieJarDB> m_cookieJar;
     String m_cookieDirectory;
 };
 

@@ -44,7 +44,7 @@ NetworkSessionCurl::NetworkSessionCurl(const NetworkSessionCreationParameters& p
 {
     if (auto* storageSession = networkStorageSession()) {
         if (!parameters.cookiePersistentStorageFile.isEmpty())
-            storageSession->setCookieDatabase(makeUniqueRef<CookieJarDB>(parameters.cookiePersistentStorageFile));
+            storageSession->setCookieDatabase(CookieJarDB::create(parameters.cookiePersistentStorageFile));
         storageSession->setProxySettings(parameters.proxySettings);
     }
 

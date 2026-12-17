@@ -31,6 +31,7 @@
 #include <expected>
 #include <wtf/HashMap.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/StringHash.h>
 
@@ -43,11 +44,13 @@ enum class CookieAcceptPolicy {
     ExclusivelyFromMainDocumentDomain
 };
 
-class CookieJarDB {
+class CookieJarDB : public RefCounted<CookieJarDB> {
     WTF_MAKE_TZONE_ALLOCATED(CookieJarDB);
     WTF_MAKE_NONCOPYABLE(CookieJarDB);
 
 public:
+    static Ref<CookieJarDB> create(const String& databasePath) { return adoptRef(*new CookieJarDB(databasePath)); }
+
     enum class Source : uint8_t {
         Network,
         Script
@@ -70,10 +73,11 @@ public:
     WEBCORE_EXPORT bool deleteCookiesForHostname(const String& hostname, IncludeHttpOnlyCookies);
     WEBCORE_EXPORT bool deleteAllCookies();
 
-    WEBCORE_EXPORT CookieJarDB(const String& databasePath);
     WEBCORE_EXPORT ~CookieJarDB();
 
 private:
+    WEBCORE_EXPORT CookieJarDB(const String& databasePath);
+
     enum class DatabaseError : uint8_t {
         Unavailable,
         Corrupt,
