@@ -811,7 +811,7 @@ extension WebKit.NetworkLoadChecker {
     // https://fetch.spec.whatwg.org/#navigation-tao-check
     @cxx
     @implementation
-    func passesNavigationTAOCheck(_ values: WebKit.NavigationTimingAllowValuesList) -> Bool {
+    func passesNavigationTAOCheck(_ values: borrowing WebKit.NavigationTimingAllowValuesList) -> Bool {
         WebCore.passesNavigationTAOCheck(values, WebCore.SecurityOrigin.create(m_url).get())
     }
 }

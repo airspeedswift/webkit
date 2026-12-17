@@ -52,16 +52,19 @@ public final class NetworkCORSPreflightCheckerImpl {
         self.shouldCaptureExtraNetworkLoadMetrics = shouldCaptureExtraNetworkLoadMetrics
     }
 
-    /// The preflight load's parameters, around the preflight request the entry made from the caller's request and
-    /// source origin.
+    /// The preflight load's parameters, around the preflight request made from the caller's request and source origin.
     public func loadParameters(
-        _ preflightRequest: consuming WebCore.ResourceRequest,
+        _ originalRequest: borrowing WebCore.ResourceRequest,
+        _ sourceOrigin: borrowing WebCore.SecurityOriginData,
+        _ referrer: borrowing WTF.String,
+        _ includeFetchMetadata: Bool,
         _ webPageProxyID: WebKit.NetworkCORSPreflightWebPageProxyID
     ) -> WebKit.NetworkLoadParameters {
         WebKit.LogChannel.Network().releaseLog.log("NetworkCORSPreflightChecker::startPreflight")
 
         var loadParameters = WebKit.NetworkLoadParameters()
-        loadParameters.request = preflightRequest
+        loadParameters.request = WebCore.createAccessControlPreflightRequest(
+            originalRequest, WebCore.SecurityOrigin.create(sourceOrigin).get(), referrer, includeFetchMetadata)
         loadParameters.advancedPrivacyProtections = advancedPrivacyProtections
         if !userAgent.isNull() {
             loadParameters.request.setHTTPHeaderField(.UserAgent, userAgent)
@@ -236,14 +239,5 @@ public final class NetworkCORSPreflightCheckerImpl {
         // static_assert in NetworkCORSPreflightChecker.cpp.
         let domain = WTF.String("WebKitInternal")
         return WebCore.ResourceError(domain, 0, url, message, .AccessControl, .No)
-    }
-}
-
-// The preflight request, which is made from the source origin the entry holds.
-extension WebKit.NetworkCORSPreflightChecker {
-    @cxx
-    @implementation
-    func preflightRequest() -> WebCore.ResourceRequest {
-        WebCore.createAccessControlPreflightRequest(m_originalRequest, m_sourceOrigin.get(), m_referrer, m_includeFetchMetadata)
     }
 }

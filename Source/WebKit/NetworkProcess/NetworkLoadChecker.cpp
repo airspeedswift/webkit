@@ -189,7 +189,7 @@ bool NetworkLoadChecker::canSkipPreflight(const ResourceRequest& request, const 
     return true;
 }
 
-void NetworkLoadChecker::startCORSPreflight(ResourceRequest request, HTTPHeaderMap originalRequestHeaders, StoredCredentialsPolicy storedCredentialsPolicy, bool capturesExtraNetworkLoadMetrics, NetworkLoadPreflightCompletionHandler callback)
+void NetworkLoadChecker::startCORSPreflight(ResourceRequest request, HTTPHeaderMap originalRequestHeaders, StoredCredentialsPolicy storedCredentialsPolicy, bool capturesExtraNetworkLoadMetrics, NetworkLoadPreflightCompletionHandler&& callback)
 {
     ASSERT(m_options.mode == FetchOptions::Mode::Cors);
 
