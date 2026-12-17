@@ -4258,11 +4258,6 @@ void WebPageProxy::requestFontAttributesAtSelectionStart(CompletionHandler<void(
     });
 }
 
-MediaProducerMutedStateFlags WebPageProxy::mutedStateFlags() const
-{
-    return internals().mutedState;
-}
-
 bool WebPageProxy::isMediaStreamCaptureMuted() const
 {
     return internals().mutedState.containsAny(MediaProducer::MediaStreamCaptureIsMuted);
@@ -20146,11 +20141,6 @@ void WebPageProxy::removeDidMoveToWindowObserver(WebViewDidMoveToWindowObserver&
 {
     auto result = m_webViewDidMoveToWindowObservers.remove(observer);
     ASSERT_UNUSED(result, result);
-}
-
-WindowKind WebPageProxy::windowKind() const
-{
-    return internals().windowKind;
 }
 
 void WebPageProxy::webViewDidMoveToWindow()

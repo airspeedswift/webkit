@@ -508,6 +508,18 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func mutedStateFlags() -> WebCore.MediaProducerMutedStateFlags {
+        WebKit.WebPageProxy.Internals.fromPage(self).mutedState
+    }
+
+    @cxx
+    @implementation
+    func windowKind() -> WebKit.WindowKind {
+        WebKit.WebPageProxy.Internals.fromPage(self).windowKind
+    }
+
+    @cxx
+    @implementation
     func isPlayingAudio() -> Bool {
         WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.IsPlayingAudio)
     }
