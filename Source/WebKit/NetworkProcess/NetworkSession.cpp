@@ -169,7 +169,7 @@ void NetworkSession::loadImageForDecoding(ResourceRequest&& request, WebPageProx
     ImageDecoderLoad::create(*this, WTF::move(request), pageID, maximumBytesFromNetwork, WTF::move(completionHandler));
 }
 
-std::unique_ptr<NetworkSession> NetworkSession::create(const NetworkSessionCreationParameters& parameters)
+Ref<NetworkSession> NetworkSession::create(const NetworkSessionCreationParameters& parameters)
 {
 #if PLATFORM(COCOA)
     return NetworkSessionCocoa::create(parameters);

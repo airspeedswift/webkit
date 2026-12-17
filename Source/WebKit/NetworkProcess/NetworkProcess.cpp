@@ -932,7 +932,7 @@ NetworkSession* NetworkProcess::networkSession(PAL::SessionID sessionID) const
     return m_networkSessions.get(sessionID);
 }
 
-void NetworkProcess::setSession(PAL::SessionID sessionID, std::unique_ptr<NetworkSession>&& session)
+void NetworkProcess::setSession(PAL::SessionID sessionID, Ref<NetworkSession>&& session)
 {
     RELEASE_ASSERT(RunLoop::isMain());
     m_networkSessions.set(sessionID, WTF::move(session));

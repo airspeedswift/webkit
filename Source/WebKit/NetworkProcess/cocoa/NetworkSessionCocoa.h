@@ -125,7 +125,7 @@ class NetworkSessionCocoa final : public NetworkSession {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSessionCocoa);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSessionCocoa);
 public:
-    static std::unique_ptr<NetworkSession> create(const NetworkSessionCreationParameters&);
+    static Ref<NetworkSession> create(const NetworkSessionCreationParameters&);
 
     NetworkSessionCocoa(const NetworkSessionCreationParameters&);
     ~NetworkSessionCocoa();

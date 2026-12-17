@@ -35,9 +35,9 @@ class WebSocketTask;
 
 class NetworkSessionCurl final : public NetworkSession {
 public:
-    static std::unique_ptr<NetworkSession> create(const NetworkSessionCreationParameters& parameters)
+    static Ref<NetworkSession> create(const NetworkSessionCreationParameters& parameters)
     {
-        return makeUnique<NetworkSessionCurl>(parameters);
+        return adoptRef(*new NetworkSessionCurl(parameters));
     }
     NetworkSessionCurl(const NetworkSessionCreationParameters&);
     ~NetworkSessionCurl();

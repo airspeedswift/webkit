@@ -199,7 +199,7 @@ public:
     SWIFT_MAIN_ACTOR NODELETE DownloadManager& downloadManager() LIFETIME_BOUND;
     SWIFT_MAIN_ACTOR Ref<DownloadManager> protectedDownloadManager() { return m_downloadManager; }
 
-    void setSession(PAL::SessionID, std::unique_ptr<NetworkSession>&&);
+    void setSession(PAL::SessionID, Ref<NetworkSession>&&);
     NetworkSession* networkSession(PAL::SessionID) const final;
     void destroySession(PAL::SessionID, CompletionHandler<void()>&& = [] { });
     void ensureSessionWithDataStoreIdentifierRemoved(WTF::UUID, CompletionHandler<void()>&&);
@@ -646,7 +646,7 @@ private:
 
     HashSet<PAL::SessionID> m_sessionsControlledByAutomation;
 
-    HashMap<PAL::SessionID, std::unique_ptr<NetworkSession>> m_networkSessions;
+    HashMap<PAL::SessionID, RefPtr<NetworkSession>> m_networkSessions;
     HashMap<PAL::SessionID, RefPtr<NetworkStorageSession>> m_networkStorageSessions;
     struct AllowedFirstParties {
         LoadedWebArchive loadedWebArchive { LoadedWebArchive::No };

@@ -1098,9 +1098,9 @@ NSURLCredentialStorage *NetworkSessionCocoa::nsCredentialStorage() const
     return m_defaultSessionSet->sessionWithCredentialStorage->session.get().configuration.URLCredentialStorage;
 }
 
-std::unique_ptr<NetworkSession> NetworkSessionCocoa::create(const NetworkSessionCreationParameters& parameters)
+Ref<NetworkSession> NetworkSessionCocoa::create(const NetworkSessionCreationParameters& parameters)
 {
-    return makeUnique<NetworkSessionCocoa>(parameters);
+    return adoptRef(*new NetworkSessionCocoa(parameters));
 }
 
 static RetainPtr<NSDictionary> proxyDictionary(const URL& httpProxy, const URL& httpsProxy)

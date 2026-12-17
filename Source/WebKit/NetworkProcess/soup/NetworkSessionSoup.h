@@ -48,9 +48,9 @@ class NetworkSessionSoup final : public NetworkSession {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSessionSoup);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSessionSoup);
 public:
-    static std::unique_ptr<NetworkSession> create(const NetworkSessionCreationParameters& parameters)
+    static Ref<NetworkSession> create(const NetworkSessionCreationParameters& parameters)
     {
-        return makeUnique<NetworkSessionSoup>(parameters);
+        return adoptRef(*new NetworkSessionSoup(parameters));
     }
     NetworkSessionSoup(const NetworkSessionCreationParameters&);
     ~NetworkSessionSoup();
