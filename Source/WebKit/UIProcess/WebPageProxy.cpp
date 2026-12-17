@@ -15102,11 +15102,6 @@ void WebPageProxy::checkGrammarOfString(const String& text, CompletionHandler<vo
     completionHandler(WTF::move(grammarDetails), badGrammarLocation, badGrammarLength);
 }
 
-void WebPageProxy::spellingUIIsShowing(CompletionHandler<void(bool)>&& completionHandler)
-{
-    completionHandler(TextChecker::spellingUIIsShowing());
-}
-
 void WebPageProxy::updateSpellingUIWithMisspelledWord(const String& misspelledWord)
 {
     TextChecker::updateSpellingUIWithMisspelledWord(spellDocumentTag(), misspelledWord);

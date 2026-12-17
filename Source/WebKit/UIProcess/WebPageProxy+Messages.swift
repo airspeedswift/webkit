@@ -41,6 +41,10 @@ extension WebKit.WebPageProxy {
         markExecutedAppBoundBehaviorBeforeNavigation()
     }
 
+    func spellingUIIsShowing(connection: IPC.Connection) -> Bool {
+        WebKit.TextChecker.spellingUIIsShowing()
+    }
+
     func didRestoreScrollPosition(connection: IPC.Connection) {
         pageClient()?.didRestoreScrollPosition()
     }
