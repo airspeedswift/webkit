@@ -179,7 +179,7 @@ messages -> WebPageProxy {
     [EnabledBy=SiteIsolationEnabled] RelayAccessibilitySelectedTextChangeToMainFrame(WebCore::FrameIdentifier frameID, struct WebCore::AXRemoteFrameSelectedTextChange change)
 #endif
 
-    MainFramePluginHandlesPageScaleGestureDidChange(bool mainFramePluginHandlesPageScaleGesture, double minScale, double maxScale)
+    MainFramePluginHandlesPageScaleGestureDidChange(bool mainFramePluginHandlesPageScaleGesture, double minScale, double maxScale) SwiftTypes
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     # Resource load messages
@@ -351,11 +351,11 @@ messages -> WebPageProxy {
     CheckSpellingOfString(String text) -> (int32_t misspellingLocation, int32_t misspellingLength) Synchronous
     CheckGrammarOfString(String text) -> (Vector<WebCore::GrammarDetail> results, int32_t badGrammarLocation, int32_t badGrammarLength) Synchronous
     SpellingUIIsShowing() -> (bool isShowing) Synchronous SwiftTypes
-    UpdateSpellingUIWithMisspelledWord(String misspelledWord)
+    UpdateSpellingUIWithMisspelledWord(String misspelledWord) SwiftTypes
     UpdateSpellingUIWithGrammarString(String badGrammarPhrase, struct WebCore::GrammarDetail grammarDetail)
     GetGuessesForWord(String word, String context, int32_t insertionPoint) -> (Vector<String> guesses) Synchronous SwiftTypes
-    LearnWord(String word)
-    IgnoreWord(String word)
+    LearnWord(String word) SwiftTypes
+    IgnoreWord(String word) SwiftTypes
     RequestCheckingOfString(WebKit::TextCheckerRequestID requestID, WebCore::TextCheckingRequestData request, int32_t insertionPoint)
     RequestExtendedCheckingOfString(WebKit::TextCheckerRequestID requestID, WebCore::TextCheckingRequestData request, int32_t insertionPoint)
 

@@ -102,6 +102,28 @@ extension WebKit.WebPageProxy {
         process.willAcquireUniversalFileReadSandboxExtension()
     }
 
+    func storeMainFramePluginPageScaleGesture(handles: Bool, minScale: Double, maxScale: Double) {
+        m_mainFramePluginHandlesPageScaleGesture = handles
+        m_pluginMinZoomFactor = .init(minScale)
+        m_pluginMaxZoomFactor = .init(maxScale)
+    }
+
+    func hasPendingLearnOrIgnoreWordMessage() -> Bool {
+        m_pendingLearnOrIgnoreWordMessageCount != 0
+    }
+
+    // The message check is the caller's: it runs messageCheck { hasPendingLearnOrIgnoreWordMessage() } first.
+    func learnPendingWord(_ word: WTF.String) {
+        m_pendingLearnOrIgnoreWordMessageCount -= 1
+        WebKit.TextChecker.learnWord(spellDocumentTag(), word)
+    }
+
+    // The message check is the caller's: it runs messageCheck { hasPendingLearnOrIgnoreWordMessage() } first.
+    func ignorePendingWord(_ word: WTF.String) {
+        m_pendingLearnOrIgnoreWordMessageCount -= 1
+        WebKit.TextChecker.ignoreWord(spellDocumentTag(), word)
+    }
+
     func storePluginScaleFactor(_ scaleFactor: Double) {
         m_pluginScaleFactor = scaleFactor
     }

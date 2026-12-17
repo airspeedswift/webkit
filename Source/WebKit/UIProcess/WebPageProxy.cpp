@@ -11001,13 +11001,6 @@ void WebPageProxy::didReachLayoutMilestone(OptionSet<WebCore::LayoutMilestone> l
     m_navigationClient->renderingProgressDidChange(*this, layoutMilestones);
 }
 
-void WebPageProxy::mainFramePluginHandlesPageScaleGestureDidChange(bool mainFramePluginHandlesPageScaleGesture, double minScale, double maxScale)
-{
-    m_mainFramePluginHandlesPageScaleGesture = mainFramePluginHandlesPageScaleGesture;
-    m_pluginMinZoomFactor = minScale;
-    m_pluginMaxZoomFactor = maxScale;
-}
-
 #if !PLATFORM(COCOA)
 void WebPageProxy::beginSafeBrowsingCheck(URL, API::Navigation&, bool forMainFrameNavigation)
 {
@@ -15052,30 +15045,9 @@ void WebPageProxy::checkGrammarOfString(const String& text, CompletionHandler<vo
     completionHandler(WTF::move(grammarDetails), badGrammarLocation, badGrammarLength);
 }
 
-void WebPageProxy::updateSpellingUIWithMisspelledWord(const String& misspelledWord)
-{
-    TextChecker::updateSpellingUIWithMisspelledWord(spellDocumentTag(), misspelledWord);
-}
-
 void WebPageProxy::updateSpellingUIWithGrammarString(const String& badGrammarPhrase, const GrammarDetail& grammarDetail)
 {
     TextChecker::updateSpellingUIWithGrammarString(spellDocumentTag(), badGrammarPhrase, grammarDetail);
-}
-
-void WebPageProxy::learnWord(IPC::Connection& connection, const String& word)
-{
-    MESSAGE_CHECK_BASE(m_pendingLearnOrIgnoreWordMessageCount, connection);
-    --m_pendingLearnOrIgnoreWordMessageCount;
-
-    TextChecker::learnWord(spellDocumentTag(), word);
-}
-
-void WebPageProxy::ignoreWord(IPC::Connection& connection, const String& word)
-{
-    MESSAGE_CHECK_BASE(m_pendingLearnOrIgnoreWordMessageCount, connection);
-    --m_pendingLearnOrIgnoreWordMessageCount;
-
-    TextChecker::ignoreWord(spellDocumentTag(), word);
 }
 
 void WebPageProxy::requestCheckingOfString(IPC::Connection& connection, TextCheckerRequestID requestID, const TextCheckingRequestData& request, int32_t insertionPoint)

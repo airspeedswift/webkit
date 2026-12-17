@@ -51,6 +51,30 @@ extension WebKit.WebPageProxy {
         storePluginZoomFactor(zoomFactor)
     }
 
+    func mainFramePluginHandlesPageScaleGestureDidChange(
+        connection: IPC.Connection,
+        mainFramePluginHandlesPageScaleGesture: Bool,
+        minScale: Double,
+        maxScale: Double
+    ) {
+        storeMainFramePluginPageScaleGesture(handles: mainFramePluginHandlesPageScaleGesture, minScale: minScale, maxScale: maxScale)
+    }
+
+    func updateSpellingUIWithMisspelledWord(connection: IPC.Connection, misspelledWord: String?) {
+        let word = misspelledWord.map { WTF.String($0) } ?? WTF.String()
+        WebKit.TextChecker.updateSpellingUIWithMisspelledWord(spellDocumentTag(), word)
+    }
+
+    func learnWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
+        try messageCheck { hasPendingLearnOrIgnoreWordMessage() }
+        learnPendingWord(word.map { WTF.String($0) } ?? WTF.String())
+    }
+
+    func ignoreWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
+        try messageCheck { hasPendingLearnOrIgnoreWordMessage() }
+        ignorePendingWord(word.map { WTF.String($0) } ?? WTF.String())
+    }
+
     func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {
         didChangeInspectorFrontendCount(count)
     }
