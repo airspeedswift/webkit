@@ -335,8 +335,6 @@ public:
 #endif
     // The session's statistics store, for the Swift message handlers; null without a session or a store.
     SWIFT_MAIN_ACTOR WebResourceLoadStatisticsStore* WTF_NULLABLE resourceLoadStatisticsForSwift();
-    // The storage session's answer, for the Swift message handlers; false without a session.
-    // It completes the Swift reply waiting under `replyIdentifier` (WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift).
     // Swift cannot pass this connection as its StorageAccessPermissionChangeObserver base.
     SWIFT_MAIN_ACTOR void startListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
     SWIFT_MAIN_ACTOR void stopListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
