@@ -64,6 +64,39 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setHasFocusedElementWithUserInteraction(_ value: Bool) {
+        m_hasFocusedElementWithUserInteraction = value
+    }
+
+    @cxx
+    @implementation
+    func willHandleHorizontalScrollEvents() -> Bool {
+        !m_canShortCircuitHorizontalWheelEvents
+    }
+
+    @cxx
+    @implementation
+    func hasRunningProcess() -> Bool {
+        // A page that has been explicitly closed is never valid.
+        if m_isClosed {
+            return false
+        }
+
+        return legacyMainFrameProcess().state() != .Terminated
+    }
+
+    @cxx
+    @implementation
+    func legacyMainFrameProcessID() -> WTF.ProcessID {
+        if m_isClosed {
+            return 0
+        }
+
+        return legacyMainFrameProcess().processID()
+    }
+
+    @cxx
+    @implementation
     func willAcquireUniversalFileReadSandboxExtension(_ process: WebKit.WebProcessProxy) {
         m_mayHaveUniversalFileReadSandboxExtension = true
         process.willAcquireUniversalFileReadSandboxExtension()

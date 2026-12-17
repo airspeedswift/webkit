@@ -1285,23 +1285,6 @@ ProcessID WebPageProxy::modelProcessID() const
     return 0;
 }
 
-ProcessID WebPageProxy::legacyMainFrameProcessID() const
-{
-    if (m_isClosed)
-        return 0;
-
-    return m_legacyMainFrameProcess->processID();
-}
-
-bool WebPageProxy::hasRunningProcess() const
-{
-    // A page that has been explicitly closed is never valid.
-    if (m_isClosed)
-        return false;
-
-    return m_legacyMainFrameProcess->state() != WebProcessProxy::State::Terminated;
-}
-
 void WebPageProxy::notifyProcessPoolToPrewarm()
 {
     protect(m_configuration->processPool())->didReachGoodTimeToPrewarm(protect(websiteDataStore()).ptr());
@@ -14168,11 +14151,6 @@ void WebPageProxy::setAllowsMediaDocumentInlinePlayback(bool allows)
 }
 #endif
 
-void WebPageProxy::setHasFocusedElementWithUserInteraction(bool value)
-{
-    m_hasFocusedElementWithUserInteraction = value;
-}
-
 #if HAVE(TOUCH_BAR)
 
 void WebPageProxy::setIsTouchBarUpdateSuppressedForHiddenContentEditable(bool ignoreTouchBarUpdate)
@@ -17868,11 +17846,6 @@ Color WebPageProxy::platformUnderPageBackgroundColor() const
 }
 
 #endif // !PLATFORM(COCOA)
-
-bool WebPageProxy::willHandleHorizontalScrollEvents() const
-{
-    return !m_canShortCircuitHorizontalWheelEvents;
-}
 
 void WebPageProxy::updateWebsitePolicies(const API::WebsitePolicies& policies)
 {
