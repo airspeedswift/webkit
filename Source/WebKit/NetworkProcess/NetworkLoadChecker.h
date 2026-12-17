@@ -217,6 +217,11 @@ private:
     WebCore::ContentSecurityPolicy* contentSecurityPolicy();
     NODELETE const WebCore::OriginAccessPatterns& originAccessPatterns() const;
     bool isSameOrigin(URL, const WebCore::SecurityOrigin*) const;
+    // NetworkLoadChecker.swift implements these, which read the load's origins.
+    bool isCrossOriginRedirect(URL redirectURL) const;
+    void makeOriginOpaque();
+    WebCore::ResourceRequest updateForAccessControl(WebCore::ResourceRequest, WebCore::StoredCredentialsPolicy) const;
+    bool passesNavigationTAOCheck(const NavigationTimingAllowValuesList&) const;
     bool canRequest(const WebCore::SecurityOrigin&, const URL&) const;
     bool isCORSEnabledScheme(const URL&) const;
     bool isChecking() const { return !!m_corsPreflightChecker; }

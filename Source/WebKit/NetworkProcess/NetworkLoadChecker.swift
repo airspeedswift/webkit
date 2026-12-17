@@ -712,6 +712,49 @@ extension WebKit.NetworkLoadChecker {
         return NetworkLoadCheckerImpl.isSameOrigin(url, originCanRequest)
     }
 
+    // https://fetch.spec.whatwg.org/#concept-request-tainted-origin: whether a redirect to `redirectURL` leaves the load's
+    // origin and the URL the load is at.
+    @cxx
+    @implementation
+    func isCrossOriginRedirect(_ redirectURL: WTF.URL) -> Bool {
+        if isSameOrigin(m_url, m_origin.get()) {
+            return false
+        }
+        let from = WebCore.SecurityOrigin.create(m_url)
+        let to = WebCore.SecurityOrigin.create(redirectURL)
+        return !from.get().isSameOriginAs(to.get())
+    }
+
+    // Use an opaque origin for subsequent loads if needed.
+    // https://fetch.spec.whatwg.org/#concept-http-redirect-fetch (Step 10).
+    @cxx
+    @implementation
+    func makeOriginOpaque() {
+        if let origin = m_origin.get(), origin.isOpaque() {
+            return
+        }
+        m_origin = type(of: m_origin).init(WebCore.SecurityOrigin.createOpaque().get())
+    }
+
+    // The request, updated for the access control check its load's origin is subject to.
+    @cxx
+    @implementation
+    func updateForAccessControl(_ request: WebCore.ResourceRequest, _ policy: WebCore.StoredCredentialsPolicy) -> WebCore.ResourceRequest {
+        guard let origin = m_origin.get() else {
+            preconditionFailure("A load that updates its request for access control has an origin")
+        }
+        var updated = request
+        WebCore.updateRequestForAccessControl(&updated, origin, policy)
+        return updated
+    }
+
+    // https://fetch.spec.whatwg.org/#navigation-tao-check
+    @cxx
+    @implementation
+    func passesNavigationTAOCheck(_ values: WebKit.NavigationTimingAllowValuesList) -> Bool {
+        WebCore.passesNavigationTAOCheck(values, WebCore.SecurityOrigin.create(m_url).get())
+    }
+
     // The answers of the call that runs the request's origin checks: the last call of a request's check.
     @cxx
     @implementation

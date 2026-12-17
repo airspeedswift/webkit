@@ -206,7 +206,7 @@ void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceReq
             answers.location = URL(redirectResponse.url(), redirectResponse.httpHeaderField(HTTPHeaderName::Location));
             answers.isLocationCORSEnabledScheme = isCORSEnabledScheme(answers.location);
         }
-        answers.isCrossOriginRedirect = !isSameOrigin(m_url, protect(m_origin)) && !SecurityOrigin::create(m_url)->isSameOriginAs(SecurityOrigin::create(redirectURL));
+        answers.isCrossOriginRedirect = isCrossOriginRedirect(redirectURL);
     }
 
     auto timingAllowOrigin = m_options.mode == FetchOptions::Mode::Navigate ? redirectResponse.httpHeaderField(HTTPHeaderName::TimingAllowOrigin) : String { };
@@ -289,16 +289,14 @@ void NetworkLoadChecker::applyDecision(CheckDecision&& decision, ResourceRequest
     case CheckStep::OpaqueOrigin:
         // Use an opaque origin for subsequent loads if needed.
         // https://fetch.spec.whatwg.org/#concept-http-redirect-fetch (Step 10).
-        if (!m_origin || !m_origin->isOpaque())
-            m_origin = SecurityOrigin::createOpaque();
+        makeOriginOpaque();
         applyDecision(m_impl->continueAfterOpaqueOrigin(WTF::move(request), urlAnswers()), WTF::move(originalRequest), client, WTF::move(handler));
         return;
     case CheckStep::Preflight:
         runPreflight(WTF::move(request), WTF::move(decision.originalRequestHeaders), decision.storedCredentialsPolicy, WTF::move(handler));
         return;
     case CheckStep::UpdateForAccessControl:
-        updateRequestForAccessControl(request, *protect(origin()), decision.storedCredentialsPolicy);
-        handler(WTF::move(request));
+        handler(updateForAccessControl(WTF::move(request), decision.storedCredentialsPolicy));
         return;
     }
     ASSERT_NOT_REACHED();
@@ -310,8 +308,7 @@ void NetworkLoadChecker::runPreflight(ResourceRequest&& request, HTTPHeaderMap&&
 
     if (CrossOriginPreflightResultCache::singleton().canSkipPreflight(m_sessionID, { m_topOrigin->data(), m_origin->data() }, request.url(), storedCredentialsPolicy, request.httpMethod(), originalRequestHeaders)) {
         LOAD_CHECKER_RELEASE_LOG("checkCORSRequestWithPreflight - preflight can be skipped thanks to cached result");
-        updateRequestForAccessControl(request, *protect(origin()), storedCredentialsPolicy);
-        handler(WTF::move(request));
+        handler(updateForAccessControl(WTF::move(request), storedCredentialsPolicy));
         return;
     }
 
@@ -392,7 +389,7 @@ ResourceError NetworkLoadChecker::validateResponse(const ResourceRequest& reques
 
     // https://fetch.spec.whatwg.org/#navigation-tao-check
     if (validation.checksNavigationTimingAllowOrigin)
-        m_impl->setNavigationTAOCheckPassed(passesNavigationTAOCheck(validation.navigationTimingAllowValues, SecurityOrigin::create(m_url)));
+        m_impl->setNavigationTAOCheckPassed(passesNavigationTAOCheck(validation.navigationTimingAllowValues));
 
     response = WTF::move(validation.response);
     return WTF::move(validation.error);

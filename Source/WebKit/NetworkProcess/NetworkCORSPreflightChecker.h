@@ -105,6 +105,8 @@ private:
     void wasBlockedByDisabledFTP() final;
 
     void completePreflight(WebCore::ResourceError&&);
+    // NetworkCORSPreflightChecker.swift implements this, which reads the source origin.
+    WebCore::ResourceRequest preflightRequest() const;
 
     // The Swift class, which Swift sees as an incomplete class of its own: a C++ declaration of the Swift class's
     // name would shadow it there.

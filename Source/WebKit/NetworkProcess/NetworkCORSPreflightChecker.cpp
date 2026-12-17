@@ -74,7 +74,7 @@ NetworkCORSPreflightChecker::~NetworkCORSPreflightChecker()
 
 void NetworkCORSPreflightChecker::startPreflight()
 {
-    auto loadParameters = m_impl->loadParameters(createAccessControlPreflightRequest(m_originalRequest, m_sourceOrigin, m_referrer, m_includeFetchMetadata), m_webPageProxyID);
+    auto loadParameters = m_impl->loadParameters(preflightRequest(), m_webPageProxyID);
     CheckedPtr networkSession = NetworkProcess::singleton().networkSession(m_sessionID);
     if (!networkSession) {
         ASSERT_NOT_REACHED();

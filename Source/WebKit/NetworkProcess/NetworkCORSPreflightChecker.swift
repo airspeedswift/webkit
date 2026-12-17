@@ -238,3 +238,12 @@ public final class NetworkCORSPreflightCheckerImpl {
         return WebCore.ResourceError(domain, 0, url, message, .AccessControl, .No)
     }
 }
+
+// The preflight request, which is made from the source origin the entry holds.
+extension WebKit.NetworkCORSPreflightChecker {
+    @cxx
+    @implementation
+    func preflightRequest() -> WebCore.ResourceRequest {
+        WebCore.createAccessControlPreflightRequest(m_originalRequest, m_sourceOrigin.get(), m_referrer, m_includeFetchMetadata)
+    }
+}
