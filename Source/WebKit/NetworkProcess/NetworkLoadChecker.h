@@ -122,6 +122,12 @@ struct CheckDecision {
     WebCore::StoredCredentialsPolicy storedCredentialsPolicy { WebCore::StoredCredentialsPolicy::DoNotUse };
 };
 
+// The request after the content security policy upgraded it, and whether the policy allows it.
+struct ContentSecurityPolicyCheck {
+    WebCore::ResourceRequest request;
+    bool isAllowed { false };
+};
+
 enum class ResponseCheckKind : uint8_t { None, CrossOriginResourcePolicy, ParentCrossOriginResourcePolicy };
 
 // A check NetworkLoadChecker runs on a response, with the values of NetworkLoadCheckerImpl's it needs. The kind says
@@ -242,7 +248,10 @@ private:
     void runPreflight(WebCore::ResourceRequest&&, WebCore::HTTPHeaderMap&& originalRequestHeaders, WebCore::StoredCredentialsPolicy, ValidationHandler&&);
     WebCore::ResourceError runResponseCheck(const ResponseCheck&, const WebCore::ResourceResponse&);
 
-    bool isAllowedByContentSecurityPolicy(const WebCore::ResourceRequest&, WebCore::ContentSecurityPolicyClient*);
+    // The content security policy's check of a request, with the client check or checkRedirection was called with. It
+    // stays C++: the client is abstract, which Swift cannot pass (12-06: the CSP checks stay on C++ entries).
+    ContentSecurityPolicyCheck allowsByContentSecurityPolicy(WebCore::ResourceRequest);
+    bool isAllowedByContentSecurityPolicy(const WebCore::ResourceRequest&);
 
     // FIXME: Remove this when Swift can read a std::optional result, and pass a reference to an abstract class.
     WebCore::ResourceError crossOriginResourcePolicyError(const WebCore::CrossOriginEmbedderPolicy&, const WebCore::DocumentIsolationPolicy&, const WebCore::SecurityOrigin& embedderOrigin, const WebCore::ResourceResponse&, WebCore::ForNavigation);
@@ -283,6 +292,8 @@ private:
     const std::unique_ptr<WebCore::ContentSecurityPolicy> m_contentSecurityPolicy;
     URL m_previousURL;
     String m_referrer;
+    // The client of the check or checkRedirection call that is running, which the content security policy reports to.
+    WebCore::ContentSecurityPolicyClient* m_cspClient { nullptr };
 
     LoadType m_requestLoadType;
     const RefPtr<NetworkSchemeRegistry> m_schemeRegistry;

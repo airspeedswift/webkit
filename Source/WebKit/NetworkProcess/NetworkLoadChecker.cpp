@@ -166,6 +166,8 @@ CheckAnswers NetworkLoadChecker::urlAnswers()
 void NetworkLoadChecker::check(ResourceRequest&& request, ContentSecurityPolicyClient* client, ValidationHandler&& handler)
 {
     ASSERT(!isChecking());
+    m_cspClient = client;
+    auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
 
     // Only a main frame load makes a synthetic redirect from the request it started with.
     ResourceRequest originalRequest;
@@ -184,6 +186,8 @@ static inline NetworkLoadChecker::RedirectionRequestOrError redirectionError(con
 void NetworkLoadChecker::checkRedirection(ResourceRequest&& request, ResourceRequest&& redirectRequest, ResourceResponse&& redirectResponse, ContentSecurityPolicyClient* client, RedirectionValidationHandler&& handler)
 {
     ASSERT(!isChecking());
+    m_cspClient = client;
+    auto clearContentSecurityPolicyClient = makeScopeExit([&] { m_cspClient = nullptr; });
 
     auto error = validateResponse(request, redirectResponse);
     if (!error.isNull()) {
@@ -248,13 +252,9 @@ void NetworkLoadChecker::applyDecision(CheckDecision&& decision, ResourceRequest
         handler(WTF::move(request));
         return;
     case CheckStep::ContentSecurityPolicy: {
-        CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy();
-        if (isRedirected()) {
-            auto type = m_options.mode == FetchOptions::Mode::Navigate ? ContentSecurityPolicy::InsecureRequestType::Navigation : ContentSecurityPolicy::InsecureRequestType::Load;
-            contentSecurityPolicy->upgradeInsecureRequestIfNeeded(request, type);
-        }
-        bool isAllowed = isAllowedByContentSecurityPolicy(request, client);
-        contentSecurityPolicy = nullptr;
+        auto check = allowsByContentSecurityPolicy(WTF::move(request));
+        request = WTF::move(check.request);
+        bool isAllowed = check.isAllowed;
         auto answers = !isAllowed || checksContentRuleLists ? urlAnswers() : requestAnswers(request.url(), originalRequest.url(), m_previousURL);
         applyDecision(m_impl->continueAfterContentSecurityPolicy(WTF::move(request), isAllowed, WTF::move(answers)), WTF::move(originalRequest), client, WTF::move(handler));
         return;
@@ -507,10 +507,21 @@ bool NetworkLoadChecker::shouldBlockForTrackingPolicy(const ResourceRequest& req
 }
 #endif // ENABLE(CONTENT_EXTENSIONS)
 
-bool NetworkLoadChecker::isAllowedByContentSecurityPolicy(const ResourceRequest& request, WebCore::ContentSecurityPolicyClient* client)
+ContentSecurityPolicyCheck NetworkLoadChecker::allowsByContentSecurityPolicy(ResourceRequest request)
+{
+    if (isRedirected()) {
+        auto type = m_options.mode == FetchOptions::Mode::Navigate ? ContentSecurityPolicy::InsecureRequestType::Navigation : ContentSecurityPolicy::InsecureRequestType::Load;
+        CheckedPtr policy = contentSecurityPolicy();
+        policy->upgradeInsecureRequestIfNeeded(request, type);
+    }
+    bool isAllowed = isAllowedByContentSecurityPolicy(request);
+    return { WTF::move(request), isAllowed };
+}
+
+bool NetworkLoadChecker::isAllowedByContentSecurityPolicy(const ResourceRequest& request)
 {
     CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy();
-    contentSecurityPolicy->setClient(client);
+    contentSecurityPolicy->setClient(m_cspClient);
     auto clearContentSecurityPolicyClient = makeScopeExit([&] {
         contentSecurityPolicy->setClient(nullptr);
     });
