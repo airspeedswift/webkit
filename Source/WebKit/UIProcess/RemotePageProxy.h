@@ -38,6 +38,7 @@
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <WebCore/Site.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace IPC {
@@ -97,8 +98,8 @@ public:
     static Ref<RemotePageProxy> create(WebPageProxy&, WebProcessProxy&, const WebCore::Site&, WebPageProxyMessageReceiverRegistration* = nullptr, std::optional<WebCore::PageIdentifier> = std::nullopt);
     ~RemotePageProxy();
 
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     NODELETE WebPageProxy* page() const;
 
@@ -199,6 +200,18 @@ private:
 #endif
 
     EditorState m_editorState;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRemotePageProxy, derefRemotePageProxy);
 
 }
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+SWIFT_UNSAFE inline void refRemotePageProxy(WebKit::RemotePageProxy* WTF_NONNULL obj)
+{
+    obj->ref();
+}
+
+SWIFT_UNSAFE inline void derefRemotePageProxy(WebKit::RemotePageProxy* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif
