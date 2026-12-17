@@ -55,7 +55,7 @@ public final class NetworkCORSPreflightCheckerImpl {
     /// The preflight load's parameters, around the preflight request made from the caller's request and source origin.
     public func loadParameters(
         _ originalRequest: borrowing WebCore.ResourceRequest,
-        _ sourceOrigin: borrowing WebCore.SecurityOriginData,
+        _ sourceOrigin: consuming WebCore.SecurityOriginData,
         _ referrer: borrowing WTF.String,
         _ includeFetchMetadata: Bool,
         _ webPageProxyID: WebKit.NetworkCORSPreflightWebPageProxyID
@@ -64,7 +64,7 @@ public final class NetworkCORSPreflightCheckerImpl {
 
         var loadParameters = WebKit.NetworkLoadParameters()
         loadParameters.request = WebCore.createAccessControlPreflightRequest(
-            originalRequest, WebCore.SecurityOrigin.create(sourceOrigin).get(), referrer, includeFetchMetadata)
+            originalRequest, WebCore.SecurityOrigin.create(consuming: sourceOrigin).get(), referrer, includeFetchMetadata)
         loadParameters.advancedPrivacyProtections = advancedPrivacyProtections
         if !userAgent.isNull() {
             loadParameters.request.setHTTPHeaderField(.UserAgent, userAgent)

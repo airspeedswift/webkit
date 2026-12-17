@@ -177,7 +177,7 @@ public:
     bool isCrossOriginRedirect(URL redirectURL) const;
     void makeOriginOpaque();
     WebCore::ResourceRequest updateForAccessControl(WebCore::ResourceRequest, WebCore::StoredCredentialsPolicy) const;
-    bool passesNavigationTAOCheck(const NavigationTimingAllowValuesList&) const;
+    bool passesNavigationTAOCheck(NavigationTimingAllowValuesList) const;
 
     URL urlCopy() const { return m_url; }
     URL previousURLCopy() const { return m_previousURL; }
