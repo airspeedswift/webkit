@@ -700,39 +700,6 @@ NetworkStorageSession* NetworkConnectionToWebProcess::storageSession()
     return NetworkProcess::singleton().storageSession(m_sessionID);
 }
 
-void NetworkConnectionToWebProcess::removeStorageAccessForFrame(FrameIdentifier frameID, WebPageProxyIdentifier webPageProxyID)
-{
-    if (CheckedPtr storageSession = NetworkProcess::singleton().storageSession(m_sessionID))
-        storageSession->removeStorageAccessForFrame(frameID, webPageProxyID);
-}
-
-void NetworkConnectionToWebProcess::hasCookiesForSwift(const RegistrableDomain& domain, uint64_t replyIdentifier)
-{
-    if (!networkSession())
-        return WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift(replyIdentifier, false);
-    CheckedRef { *storageSession() }->hasCookies(domain, [replyIdentifier](bool hasCookies) {
-        WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift(replyIdentifier, hasCookies);
-    });
-}
-
-void NetworkConnectionToWebProcess::cookiesEnabled(URL firstParty, URL url, std::optional<FrameIdentifier> frameID, WebPageProxyIdentifier webPageProxyID, BoolReply reply)
-{
-    auto completionHandler = reply.take();
-    auto access = validateCookieAccess(IPC::MessageName::NetworkConnectionToWebProcess_CookiesEnabled, firstParty, url, false, webPageProxyID);
-    MESSAGE_CHECK_COMPLETION(access != CookieAccess::Terminate, completionHandler(false));
-    if (access != CookieAccess::Allow)
-        return completionHandler(false);
-
-    CheckedPtr networkStorageSession = storageSession();
-    if (!networkStorageSession) {
-        completionHandler(false);
-        return;
-    }
-
-    networkStorageSession->addCookiesEnabledStateObserver(*this);
-    completionHandler(networkStorageSession->cookiesEnabled(firstParty, url, frameID, webPageProxyID, NetworkProcess::singleton().shouldRelaxThirdPartyCookieBlockingForPage(webPageProxyID), NetworkSession::isResourceFromKnownCrossSiteTracker(firstParty, url)));
-}
-
 void NetworkConnectionToWebProcess::startDownload(DownloadID downloadID, const ResourceRequest& request, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTopOrigin, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, const String& suggestedName, FromDownloadAttribute fromDownloadAttribute, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID)
 {
     auto topOrigin = WTF::move(untrustedTopOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);

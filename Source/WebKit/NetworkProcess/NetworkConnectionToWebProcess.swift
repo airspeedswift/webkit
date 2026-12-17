@@ -325,6 +325,56 @@ extension WebKit.NetworkConnectionToWebProcess {
     @cxx
     @implementation
     @MainActor
+    func cookiesEnabled(
+        _ firstParty: WTF.URL,
+        _ url: WTF.URL,
+        _ frameID: WebKit.NetworkLoaderOptionalFrameIdentifier,
+        _ webPageProxyID: WebKit.WebPageProxyIdentifier,
+        _ reply: BoolReply
+    ) {
+        var completionHandler = reply.take()
+        let access = validateCookieAccess(
+            .NetworkConnectionToWebProcess_CookiesEnabled,
+            firstParty,
+            url,
+            false,
+            OptionalWebPageProxyIdentifier(webPageProxyID),
+            .No
+        )
+        do throws(InvalidMessage) {
+            try messageCheck { access != .Terminate }
+        } catch {
+            markMessageInvalid(error, on: m_connection.get())
+            completionHandler(false)
+            return
+        }
+        guard access == .Allow,
+            let networkStorageSession = WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()
+        else {
+            completionHandler(false)
+            return
+        }
+
+        observeCookiesEnabledState(networkStorageSession)
+        let shouldRelaxThirdPartyCookieBlocking = WebKit.NetworkProcess.singleton()
+            .shouldRelaxThirdPartyCookieBlockingForPage(
+                OptionalWebPageProxyIdentifier(webPageProxyID)
+            )
+        completionHandler(
+            networkStorageSession.cookiesEnabled(
+                firstParty,
+                url,
+                frameID,
+                OptionalWebPageProxyIdentifier(webPageProxyID),
+                shouldRelaxThirdPartyCookieBlocking,
+                WebKit.NetworkSession.isResourceFromKnownCrossSiteTracker(firstParty, url)
+            )
+        )
+    }
+
+    @cxx
+    @implementation
+    @MainActor
     func takeNetworkResourceLoader(_ identifier: WebCore.ResourceLoaderIdentifier) -> WebKit.RefPtrNetworkResourceLoader {
         let state = state
         guard let loader = state.networkResourceLoaders.removeValue(forKey: identifier.toUInt64()) else {
@@ -712,6 +762,16 @@ extension WebKit.NetworkConnectionToWebProcess {
     }
 }
 
+// The members that reach the storage session, which they hold for the call (protectedStorageSession).
+extension WebKit.NetworkConnectionToWebProcess {
+    @cxx
+    @implementation
+    @MainActor
+    func removeStorageAccessForFrame(_ frameID: WebCore.FrameIdentifier, _ webPageProxyID: WebKit.WebPageProxyIdentifier) {
+        WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get()?.removeStorageAccessForFrame(frameID, webPageProxyID)
+    }
+}
+
 // The members that send one message to the web process's NetworkProcessConnection, on its Swift sender. The C++ sent
 // each with destination 0.
 extension WebKit.NetworkConnectionToWebProcess {
@@ -1094,6 +1154,25 @@ func networkConnectionToWebProcessAllowsCookieAccess(_ firstParty: borrowing WTF
 }
 
 extension WebKit.NetworkConnectionToWebProcess {
+    // Answers the resource load statistics' cookie query under `replyIdentifier`
+    // (WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift), false without a network session.
+    @MainActor
+    func hasCookiesForSwift(_ domain: WebCore.RegistrableDomain, _ replyIdentifier: UInt64) {
+        guard networkSession() != nil else {
+            WebKit.WebResourceLoadStatisticsStore.completeStatisticsBoolReplyForSwift(replyIdentifier, false)
+            return
+        }
+        guard let storageSession = WebKit.NetworkProcess.singleton().protectedStorageSession(m_sessionID).get() else {
+            preconditionFailure("A connection with a network session has a storage session")
+        }
+        storageSession.hasCookies(
+            domain,
+            consuming: WTF.BoolCompletionHandler { hasCookies in
+                WebKit.WebResourceLoadStatisticsStore.completeStatisticsBoolReplyForSwift(replyIdentifier, hasCookies)
+            }
+        )
+    }
+
     // Records the local network access of the frame.
     func recordLocalNetworkAccessFrame(_ frameID: WebCore.FrameIdentifier, consuming record: LocalNetworkAccessFrameRecord) {
         setLocalNetworkAccessFrameRecord(frameID, record)

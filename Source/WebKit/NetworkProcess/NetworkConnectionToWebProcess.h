@@ -291,6 +291,9 @@ public:
 
     NetworkSchemeRegistry& schemeRegistry() LIFETIME_BOUND { return m_schemeRegistry.get(); }
 
+    // Swift sees CookiesEnabledStateObserver as a value type, so it cannot pass the connection as one.
+    void observeCookiesEnabledState(NetworkStorageSession& session) { session.addCookiesEnabledStateObserver(*this); }
+
     void cookieAcceptPolicyChanged(WebCore::HTTPCookieAcceptPolicy);
 
     void broadcastConsoleMessage(JSC::MessageSource, JSC::MessageLevel, const String& message);
@@ -334,7 +337,6 @@ public:
     SWIFT_MAIN_ACTOR WebResourceLoadStatisticsStore* WTF_NULLABLE resourceLoadStatisticsForSwift();
     // The storage session's answer, for the Swift message handlers; false without a session.
     // It completes the Swift reply waiting under `replyIdentifier` (WebResourceLoadStatisticsStore::completeStatisticsBoolReplyForSwift).
-    SWIFT_MAIN_ACTOR void hasCookiesForSwift(const WebCore::RegistrableDomain&, uint64_t replyIdentifier);
     // Swift cannot pass this connection as its StorageAccessPermissionChangeObserver base.
     SWIFT_MAIN_ACTOR void startListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
     SWIFT_MAIN_ACTOR void stopListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
@@ -507,7 +509,7 @@ private:
 
     SWIFT_MAIN_ACTOR void clearPageSpecificData(WebCore::PageIdentifier);
 
-    void removeStorageAccessForFrame(WebCore::FrameIdentifier, WebPageProxyIdentifier);
+    SWIFT_MAIN_ACTOR void removeStorageAccessForFrame(WebCore::FrameIdentifier, WebPageProxyIdentifier);
 
     void storageAccessQuirkForTopFrameDomain(URL topFrameURL, RegistrableDomainsReply);
 
