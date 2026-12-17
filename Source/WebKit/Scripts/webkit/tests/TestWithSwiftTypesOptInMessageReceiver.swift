@@ -94,7 +94,7 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.cxxTypedMessage(
                         connection: connection,
@@ -168,7 +168,7 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.swiftTypedMessage(
                         connection: connection,
@@ -229,7 +229,7 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.swiftTypedMessageWithoutReply(
                         connection: connection,
@@ -291,7 +291,7 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.swiftTypedSynchronousMessage(
                         connection: connection,
@@ -349,7 +349,7 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.cxxTypedSynchronousMessage(
                         connection: connection,

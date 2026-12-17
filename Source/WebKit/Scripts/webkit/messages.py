@@ -3719,7 +3719,8 @@ def generate_swift_message_handler(receiver):
         # messages, and which inherits that isolation, so it stays on the main thread. The work
         # lives in an async method rather than the Task's closure: a typed `catch` inside the closure
         # widens to `any Error`, and spelling the type makes the closure throwing, which
-        # -Werror NoUseUnstructuredThrowingTask rejects.
+        # -Werror NoUseUnstructuredThrowingTask rejects. The method's do block spells its thrown type, so
+        # the catch of a handler declared throws(InvalidMessage) is given an InvalidMessage.
         # A SwiftSyncHandler handler is called directly instead, with no Task or Invocation. Calling an
         # async handler there does not compile.
         # A stream receiver's handler is always called directly, on the stream connection's work queue
@@ -3951,7 +3952,7 @@ def generate_swift_message_handler(receiver):
         result.append('\n')
         result.append('        @MainActor\n')
         result.append('        func run() async {\n')
-        append_handler_call('            ', 'await ', False)
+        append_handler_call('            ', 'await ', True)
         result.append('        }\n')
         result.append('    }\n')
 

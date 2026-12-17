@@ -105,7 +105,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.messageWithoutReply(
                         connection: connection,
@@ -154,7 +154,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.messageWithoutParameters(
                         connection: connection
@@ -221,7 +221,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithReply(
                         connection: connection,
@@ -293,7 +293,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithMultipleReplies(
                         connection: connection,
@@ -361,7 +361,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.messageWithEmptyReply(
                         connection: connection,
@@ -437,7 +437,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithRefs(
                         connection: connection,
@@ -510,7 +510,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.synchronousMessage(
                         connection: connection,
@@ -566,7 +566,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.synchronousMessageWithoutParameters(
                         connection: connection
@@ -629,7 +629,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithCxxTypes(
                         connection: connection,
@@ -828,7 +828,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithBuffersAndPairs(
                         connection: connection,
@@ -900,7 +900,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.messageWithTimesAndExpected(
                         connection: connection,
@@ -969,7 +969,7 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.conditionalMessage(
                         connection: connection,

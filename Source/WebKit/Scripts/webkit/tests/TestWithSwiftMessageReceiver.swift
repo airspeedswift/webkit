@@ -91,7 +91,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.testAsyncMessage(
                         connection: connection,
@@ -152,7 +152,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.testSyncMessage(
                         connection: connection,
@@ -208,7 +208,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.testMessageWithAliasedParameter(
                         connection: connection,
@@ -263,7 +263,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.testThrowingMessageWithReply(
                         connection: connection,
@@ -324,7 +324,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.testThrowingMessageWithoutReply(
                         connection: connection,
@@ -380,7 +380,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.testMessageWithEmptyReply(
                         connection: connection,
@@ -437,7 +437,7 @@ final class TestWithSwiftWeakRef: @unchecked Sendable {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.testMessageWithCompletionHandler(
                         connection: connection,

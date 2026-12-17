@@ -73,7 +73,7 @@ extension SwiftDispatch.TestWithSwiftImplementation {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 try await mayThrowInvalidMessage(
                     target.sendString(
                         connection: connection,
@@ -135,7 +135,7 @@ extension SwiftDispatch.TestWithSwiftImplementation {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.sendStringAsync(
                         connection: connection,
@@ -200,7 +200,7 @@ extension SwiftDispatch.TestWithSwiftImplementation {
 
         @MainActor
         func run() async {
-            do {
+            do throws(InvalidMessage) {
                 let reply = try await mayThrowInvalidMessage(
                     target.sendStringSync(
                         connection: connection,
