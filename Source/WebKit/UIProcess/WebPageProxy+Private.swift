@@ -1678,3 +1678,35 @@ extension WebKit.WebPageProxy {
         return false
     }
 }
+
+// Members of WebPageProxy that start the page's first process or track the frame under the mouse.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func launchInitialProcessIfNecessary() {
+        guard legacyMainFrameProcess().isDummyProcessProxy() else {
+            return
+        }
+        // The same URL as WTF::aboutBlankURL(), which Swift sees only as a pointer to the shared value.
+        let aboutBlank = WTF.URL.fromAbsoluteString(WTF.String(stringLiteral: "about:blank"))
+        launchProcess(WebCore.Site(aboutBlank), .InitialProcess)
+    }
+
+    @cxx
+    @implementation
+    func mouseMoveWasHandledInFrame(_ frameID: WebCore.FrameIdentifier) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        let previousFrameID = internals.lastFrameHandlingMouseMove
+        internals.lastFrameHandlingMouseMove = WebKit.OptionalFrameIdentifier(frameID)
+        guard let previous = previousFrameID.value, !contentsMatch(previous, frameID),
+            WebKit.WebFrameProxy.webFrame(previousFrameID) != nil
+        else {
+            return
+        }
+        Messages.WebPage.sendMouseDidLeaveLocalRoot(
+            sendTargetProcess(previousFrameID),
+            sendTargetPageID(previousFrameID).toUInt64(),
+            previous
+        )
+    }
+}

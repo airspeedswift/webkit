@@ -4856,15 +4856,6 @@ void WebPageProxy::sendMouseEvent(FrameIdentifier frameID, Ref<NativeWebMouseEve
     });
 }
 
-void WebPageProxy::mouseMoveWasHandledInFrame(FrameIdentifier frameID)
-{
-    auto previousFrameID = std::exchange(internals().lastFrameHandlingMouseMove, frameID);
-    if (!previousFrameID || *previousFrameID == frameID || !WebFrameProxy::webFrame(*previousFrameID))
-        return;
-
-    sendToProcessContainingFrame(*previousFrameID, Messages::WebPage::MouseDidLeaveLocalRoot(*previousFrameID));
-}
-
 void WebPageProxy::recordUIProcessUserActivation(const WebEvent& event)
 {
     if (event.isActivationTriggeringEvent())
@@ -8063,12 +8054,6 @@ void WebPageProxy::replaceMatches(Vector<uint32_t>&& matchIndices, const String&
             *replacementCount += count;
         }, webPageIDInProcess(process));
     }
-}
-
-void WebPageProxy::launchInitialProcessIfNecessary()
-{
-    if (protect(legacyMainFrameProcess())->isDummyProcessProxy())
-        launchProcess(Site(aboutBlankURL()), ProcessLaunchReason::InitialProcess);
 }
 
 void WebPageProxy::runJavaScriptInMainFrame(RunJavaScriptParameters&& parameters, bool wantsResult, RunJavaScriptInFrameCompletionHandler&& callbackFunction)
