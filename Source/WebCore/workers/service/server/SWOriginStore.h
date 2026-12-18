@@ -28,12 +28,12 @@
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/HashMap.h>
 #include <wtf/RefCounted.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 
 namespace WebCore {
 
 class SWIFT_PRIVATE_FILEID("WebCore/SWOriginStore.swift") SWOriginStore : public RefCounted<SWOriginStore> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(SWOriginStore, WEBCORE_EXPORT);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(SWOriginStore);
 public:
     virtual ~SWOriginStore() = default;
 

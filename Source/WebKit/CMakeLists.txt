@@ -1014,9 +1014,6 @@ set(WebKit_SWIFT_INTEROP_SOURCES
     NetworkProcess/NetworkResourceLoader.cpp
     NetworkProcess/NetworkSession.cpp
 
-    NetworkProcess/ServiceWorker/ServiceWorkerNavigationPreloader.cpp
-    NetworkProcess/ServiceWorker/ServiceWorkerSoftUpdateLoader.cpp
-
     NetworkProcess/cache/NetworkCache.cpp
     NetworkProcess/cache/NetworkCacheSpeculativeLoad.cpp
     NetworkProcess/cache/NetworkCacheTestSupport.cpp
@@ -1907,10 +1904,14 @@ set_source_files_properties(
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkStorageManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/RemoteVideoFrameObjectHeapMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerDownloadTaskMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerFetchTaskMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebAuthenticatorCoordinatorProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebBackForwardListMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebNotificationManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebProcessMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebSWClientConnectionMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebSWContextManagerConnectionMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerConnectionMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerToContextConnectionMessageReceiver.swift
     PROPERTIES GENERATED TRUE)
@@ -1957,15 +1958,21 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/NetworkProcess/PrivateClickMeasurement/PrivateClickMeasurementManager.swift
     ${WEBKIT_DIR}/NetworkProcess/ServiceWorker/ServiceWorkerFetchTask.swift
     ${WEBKIT_DIR}/NetworkProcess/ServiceWorker/ServiceWorkerSoftUpdateLoader.swift
-    ${WEBKIT_DIR}/NetworkProcess/ServiceWorker/WebSWOriginStore.swift
     ${WEBKIT_DIR}/NetworkProcess/ServiceWorker/WebSWServerConnection.swift
     ${WEBKIT_DIR}/NetworkProcess/ServiceWorker/WebSWServerToContextConnection.swift
+    ${WEBKIT_DIR}/WebProcess/Storage/WebSWClientConnection.swift
+    ${WEBKIT_DIR}/WebProcess/Storage/WebSWContextManagerConnection.swift
     ${WebKit_DERIVED_SOURCES_DIR}/IPCConnectionTesterMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/IPCStreamTesterMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerDownloadTaskMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerFetchTaskMessageReceiver.swift
+    ${WEBKIT_DIR}/Shared/Notifications/ServiceWorkerNotifications.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebBackForwardListMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebNotificationManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebProcessMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebSWClientConnectionMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebSWContextManagerConnectionMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerConnectionMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerToContextConnectionMessageReceiver.swift
     ${WEBKIT_DIR}/NetworkProcess/cache/NetworkCache.swift

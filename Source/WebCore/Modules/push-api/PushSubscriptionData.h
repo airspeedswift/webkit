@@ -40,8 +40,11 @@ struct PushSubscriptionData {
     Vector<uint8_t> clientECDHPublicKey;
     Vector<uint8_t> sharedAuthenticationSecret;
 
-    WEBCORE_EXPORT PushSubscriptionData isolatedCopy() const &;
-    WEBCORE_EXPORT PushSubscriptionData isolatedCopy() &&;
+    // FIXME: Implement isolatedCopy directly on PushSubscriptionData when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static PushSubscriptionData isolatedCopyValue(PushSubscriptionData);
+
+    PushSubscriptionData isolatedCopy() const & { return isolatedCopyValue(*this); }
+    PushSubscriptionData isolatedCopy() && { return isolatedCopyValue(WTF::move(*this)); }
 };
 
 } // namespace WebCore

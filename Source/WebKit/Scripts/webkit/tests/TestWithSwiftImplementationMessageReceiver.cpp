@@ -115,19 +115,25 @@ void TestWithSwiftImplementation::didReceiveSyncMessage(IPC::Connection& connect
 
 namespace IPC {
 
-URL takeDecoded(CxxDecodedArgument<URL>& argument)
+#ifndef IPC_TAKEDECODED_URL
+#define IPC_TAKEDECODED_URL
+__attribute__((weak)) URL takeDecoded(CxxDecodedArgument<URL>& argument)
 {
     auto value = argument.take();
     RELEASE_ASSERT(value);
     return WTF::move(*value);
 }
+#endif
 #if PLATFORM(COCOA)
-WebCore::ResourceRequest takeDecoded(CxxDecodedArgument<WebCore::ResourceRequest>& argument)
+#ifndef IPC_TAKEDECODED_WebCore__ResourceRequest
+#define IPC_TAKEDECODED_WebCore__ResourceRequest
+__attribute__((weak)) WebCore::ResourceRequest takeDecoded(CxxDecodedArgument<WebCore::ResourceRequest>& argument)
 {
     auto value = argument.take();
     RELEASE_ASSERT(value);
     return WTF::move(*value);
 }
+#endif
 #endif
 
 } // namespace IPC

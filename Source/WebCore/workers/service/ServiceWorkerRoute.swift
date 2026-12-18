@@ -21,8 +21,11 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+internal import WebCore_Private.Core.ExceptionData
 internal import WebCore_Private.Core.FetchOptions
+internal import WebCore_Private.Core.SecurityPoliciesSwiftTypes
 internal import WebCore_Private.Core.ServiceWorkerRoute
+internal import wtf.Core.text.WTFString
 
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // them name (rdar://192229293).
@@ -79,4 +82,151 @@ extension WebCore.ServiceWorkerRouteCondition {
 
         return true
     }
+
+    // https://w3c.github.io/ServiceWorker/#count-router-inner-conditions
+    @inline(__always)
+    func countInnerConditions(result: Int, depth: Int) -> Int? {
+        let remaining = result &- 1
+        if remaining == 0 || depth == 0 {
+            return nil
+        }
+        if orConditionCount() == 0 && !hasNotCondition() {
+            return remaining
+        }
+        return countNestedInnerConditions(remaining: remaining, depth: depth)
+    }
+
+    @inline(never)
+    private func countNestedInnerConditions(remaining: Int, depth: Int) -> Int? {
+        var current = remaining
+        for index in 0..<orConditionCount() {
+            guard let orResult = self[index].countInnerConditions(result: current, depth: depth &- 1) else {
+                return nil
+            }
+            current = orResult
+        }
+
+        if hasNotCondition() {
+            guard let notResult = self[.Condition].countInnerConditions(result: current, depth: depth &- 1) else {
+                return nil
+            }
+            current = notResult
+        }
+
+        return current
+    }
+    mutating func validate() -> WebCore.OptionalExceptionData {
+        let patternException = validateURLPattern()
+        if patternException.hasValue {
+            return patternException
+        }
+        for index in 0..<orConditionCount() {
+            let exception = self[index].validate()
+            if exception.hasValue {
+                return exception
+            }
+        }
+        if hasNotCondition() {
+            let exception = self[.Condition].validate()
+            if exception.hasValue {
+                return exception
+            }
+        }
+        let method = requestMethodValue()
+        if !method.isNull() {
+            let exception = validateRouteRequestMethod(method)
+            if exception.hasValue {
+                return exception
+            }
+            normalizeRequestMethod()
+        }
+        return .init()
+    }
+}
+
+extension WebCore.ServiceWorkerRoutePattern {
+    /// Implements `isolatedCopyOf(_:)`.
+    @cxx
+    @implementation
+    public static func isolatedCopyOf(
+        _ pattern: WebCore.ServiceWorkerRoutePattern
+    ) -> WebCore.ServiceWorkerRoutePattern {
+        var copy = pattern
+        copy.protocol = pattern.protocol.isolatedCopy()
+        copy.username = pattern.username.isolatedCopy()
+        copy.password = pattern.password.isolatedCopy()
+        copy.hostname = pattern.hostname.isolatedCopy()
+        copy.port = pattern.port.isolatedCopy()
+        copy.pathname = pattern.pathname.isolatedCopy()
+        copy.search = pattern.search.isolatedCopy()
+        copy.hash = pattern.hash.isolatedCopy()
+        return copy
+    }
+}
+
+private let invalidHTTPMethodTokenBytes = Array("Method is not a valid HTTP token.".utf8)
+private let forbiddenMethodBytes = Array("Method is forbidden.".utf8)
+
+// RFC 7230 §3.2.6 tchar bitmasks for ASCII 0x00..0x3F and 0x40..0x7F (0 data-cache loads).
+private let asciiHTTPTokenLowMask: UInt64 = 0x03FF_6CFA_0000_0000
+private let asciiHTTPTokenHighMask: UInt64 = 0x57FF_FFFF_C7FF_FFFE
+
+@inline(__always)
+private func isValidRouteHTTPToken<CodeUnit: HTTPHeaderStringCodeUnit>(_ characters: Span<CodeUnit>) -> Bool {
+    let count = characters.count
+    if count == 0 {
+        return false
+    }
+    for index in 0..<count {
+        let unit = characters[index]
+        if unit >= 128 {
+            return false
+        }
+        let bit = UInt64(1) &<< (UInt64(unit) & 63)
+        let mask = unit < 64 ? asciiHTTPTokenLowMask : asciiHTTPTokenHighMask
+        if (mask & bit) == 0 {
+            return false
+        }
+    }
+    return true
+}
+
+@inline(never)
+private func makeInvalidHTTPMethodTokenException() -> WebCore.OptionalExceptionData {
+    .init(
+        WebCore.ExceptionData(
+            code: .TypeError,
+            message: WTF.makeStringFromLatin1Characters(invalidHTTPMethodTokenBytes.span)
+        )
+    )
+}
+
+@inline(never)
+private func makeForbiddenHTTPMethodException() -> WebCore.OptionalExceptionData {
+    .init(
+        WebCore.ExceptionData(
+            code: .TypeError,
+            message: WTF.makeStringFromLatin1Characters(forbiddenMethodBytes.span)
+        )
+    )
+}
+
+private func validateRouteRequestMethodCharacters<CodeUnit: HTTPHeaderStringCodeUnit>(
+    _ characters: Span<CodeUnit>
+) -> WebCore.OptionalExceptionData {
+    if !isValidRouteHTTPToken(characters) {
+        return makeInvalidHTTPMethodTokenException()
+    }
+    if FetchHeaderChecks.isForbiddenMethod(characters) {
+        return makeForbiddenHTTPMethodException()
+    }
+    return .init()
+}
+
+private func validateRouteRequestMethod(_ method: WTF.String) -> WebCore.OptionalExceptionData {
+    let bytes: Span<UInt8> = WebCore.securityPoliciesSpan8(method)
+    if !bytes.isEmpty || method.isEmpty() {
+        return validateRouteRequestMethodCharacters(bytes)
+    }
+    return validateRouteRequestMethodCharacters(method.checkedSpan16())
 }

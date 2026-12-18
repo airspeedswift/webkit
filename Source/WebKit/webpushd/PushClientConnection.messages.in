@@ -25,7 +25,8 @@
 [
     ExceptionForDispatchedFrom,
     ExceptionForDispatchedTo,
-    ExceptionForEnabledBy
+    ExceptionForEnabledBy,
+    CxxSenders
 ]
 messages -> WebPushD::PushClientConnection NotUsingIPCConnection {
     SetPushAndNotificationsEnabledForOrigin(String originString, bool enabled) -> ()

@@ -301,17 +301,10 @@ Modules/pictureinpicture/HTMLVideoElementPictureInPicture.cpp
 Modules/pictureinpicture/PictureInPictureEvent.cpp
 Modules/pictureinpicture/PictureInPictureWindow.cpp
 Modules/pictureinpicture/VideoPictureInPicture.cpp
-Modules/push-api/PushCrypto.cpp
-Modules/push-api/PushDatabase.cpp
 Modules/push-api/PushEvent.cpp
 Modules/push-api/PushManager.cpp
-Modules/push-api/PushMessageCrypto.cpp
-Modules/push-api/PushMessageData.cpp
 Modules/push-api/PushSubscription.cpp
 Modules/push-api/PushSubscriptionChangeEvent.cpp
-Modules/push-api/PushSubscriptionData.cpp
-Modules/push-api/PushSubscriptionIdentifier.cpp
-Modules/push-api/PushSubscriptionOptions.cpp
 Modules/push-api/ServiceWorkerRegistrationPushAPI.cpp
 Modules/remoteplayback/RemotePlayback.cpp
 Modules/reporting/DeprecationReportBody.cpp
@@ -3618,48 +3611,22 @@ workers/service/ExtendableMessageEvent.cpp
 workers/service/FetchEvent.cpp
 workers/service/InstallEvent.cpp @cost:4
 workers/service/NavigationPreloadManager.cpp
-workers/service/SWClientConnection.cpp
 workers/service/ServiceWorker.cpp
 workers/service/ServiceWorkerClient.cpp
-workers/service/ServiceWorkerClientData.cpp
 workers/service/ServiceWorkerClients.cpp @cost:3
 workers/service/ServiceWorkerContainer.cpp @cost:4
-workers/service/ServiceWorkerContextData.cpp
-workers/service/ServiceWorkerData.cpp
 workers/service/ServiceWorkerGlobalScope.cpp @cost:3
-workers/service/ServiceWorkerJob.cpp
-workers/service/ServiceWorkerJobData.cpp
-workers/service/ServiceWorkerProvider.cpp
 workers/service/ServiceWorkerRegistration.cpp
-workers/service/ServiceWorkerRegistrationData.cpp
-workers/service/ServiceWorkerRegistrationKey.cpp
-workers/service/ServiceWorkerRegistrationOptions.cpp
-workers/service/ServiceWorkerRoute.cpp
 workers/service/ServiceWorkerWindowClient.cpp
-workers/service/WorkerSWClientConnection.cpp @cost:3
-workers/service/background-fetch/BackgroundFetch.cpp
-workers/service/background-fetch/BackgroundFetchEngine.cpp
 workers/service/background-fetch/BackgroundFetchEvent.cpp
 workers/service/background-fetch/BackgroundFetchManager.cpp
 workers/service/background-fetch/BackgroundFetchRecord.cpp
 workers/service/background-fetch/BackgroundFetchRegistration.cpp @cost:3
 workers/service/background-fetch/BackgroundFetchUpdateUIEvent.cpp
 workers/service/background-fetch/ServiceWorkerRegistrationBackgroundFetchAPI.cpp
-workers/service/context/SWContextManager.cpp
-workers/service/context/ServiceWorkerDebuggable.cpp
 workers/service/context/ServiceWorkerFetch.cpp
-workers/service/context/ServiceWorkerInspectorProxy.cpp
 workers/service/context/ServiceWorkerThread.cpp @cost:3
 workers/service/context/ServiceWorkerThreadProxy.cpp @cost:4
-workers/service/server/SWOriginStore.cpp
-workers/service/server/SWRegistrationDatabase.cpp
-workers/service/server/SWRegistrationDatabaseRecords.cpp
-workers/service/server/SWScriptStorage.cpp
-workers/service/server/SWServer.cpp @cost:3
-workers/service/server/SWServerJobQueue.cpp
-workers/service/server/SWServerRegistration.cpp
-workers/service/server/SWServerToContextConnection.cpp
-workers/service/server/SWServerWorker.cpp
 workers/shared/SharedWorker.cpp
 workers/shared/SharedWorkerGlobalScope.cpp
 workers/shared/SharedWorkerObjectConnection.cpp

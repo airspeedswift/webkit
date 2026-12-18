@@ -25,29 +25,66 @@
 
 #pragma once
 
+#include "Blob.h"
+#include "ExceptionOr.h"
+#include "JSDOMGlobalObject.h"
+#include "PushCrypto.h"
 #include <JavaScriptCore/ArrayBuffer.h>
+#include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/JSCJSValue.h>
+#include <JavaScriptCore/JSCJSValueInlines.h>
+#include <JavaScriptCore/JSLock.h>
+#include <JavaScriptCore/JSONObject.h>
 #include <JavaScriptCore/Uint8Array.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/Borrow.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
-class Blob;
-class JSDOMGlobalObject;
 class ScriptExecutionContext;
-template<typename> class ExceptionOr;
 
 class PushMessageData final : public RefCounted<PushMessageData> {
-    WTF_MAKE_TZONE_ALLOCATED(PushMessageData);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(PushMessageData);
 public:
     static Ref<PushMessageData> create(Vector<uint8_t>&& data) { return adoptRef(*new PushMessageData(WTF::move(data))); }
 
-    ExceptionOr<Ref<JSC::ArrayBuffer>> arrayBuffer();
-    Ref<Blob> blob(ScriptExecutionContext&);
-    ExceptionOr<Ref<JSC::Uint8Array>> bytes();
-    ExceptionOr<JSC::JSValue> json(JSDOMGlobalObject&);
-    String text();
+    ExceptionOr<Ref<JSC::ArrayBuffer>> arrayBuffer()
+    {
+        RefPtr buffer = JSC::ArrayBuffer::tryCreate(borrow(m_data)->span());
+        if (!buffer)
+            return Exception { ExceptionCode::OutOfMemoryError };
+        return buffer.releaseNonNull();
+    }
+
+    Ref<Blob> blob(ScriptExecutionContext& context)
+    {
+        return Blob::create(&context, Vector<uint8_t> { m_data }, { });
+    }
+
+    ExceptionOr<Ref<JSC::Uint8Array>> bytes()
+    {
+        RefPtr view = JSC::Uint8Array::tryCreate(borrow(m_data)->span());
+        if (!view)
+            return Exception { ExceptionCode::OutOfMemoryError };
+        return view.releaseNonNull();
+    }
+
+    ExceptionOr<JSC::JSValue> json(JSDOMGlobalObject& globalObject)
+    {
+        JSC::JSLockHolder lock(&globalObject);
+
+        auto value = JSC::JSONParse(&globalObject, text());
+        if (!value)
+            return Exception { ExceptionCode::SyntaxError, "JSON parsing failed"_s };
+
+        return value;
+    }
+
+    String text()
+    {
+        return PushCrypto::decodePushMessageTextUTF8(m_data);
+    }
 
 private:
     explicit PushMessageData(Vector<uint8_t>&&);

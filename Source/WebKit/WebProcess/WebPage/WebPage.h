@@ -97,6 +97,10 @@
 #include <wtf/WeakHashSet.h>
 #include <wtf/text/WTFString.h>
 
+#if ENABLE(GPU_PROCESS)
+#include "RemoteSnapshotRecorderProxy.h"
+#endif
+
 #if USE(ATSPI)
 #include <WebCore/AccessibilityRootAtspi.h>
 #endif

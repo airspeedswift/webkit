@@ -26,7 +26,9 @@
 #pragma once
 
 #include <optional>
+#include <wtf/AbstractRefCounted.h>
 #include <wtf/Forward.h>
+#include <wtf/SwiftBridging.h>
 
 namespace IPC {
 
@@ -91,6 +93,12 @@ private:
 
 protected:
     MessageSender() = default;
+};
+
+class SWIFT_SHARED_REFERENCE(.ref, .deref) RefCountedMessageSender : public AbstractRefCounted, public MessageSender {
+public:
+    void ref() const override = 0;
+    void deref() const override = 0;
 };
 
 } // namespace IPC

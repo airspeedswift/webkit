@@ -35,8 +35,10 @@
 
 namespace WebCore {
 
+class Document;
+class LocalFrame;
 class SWClientConnection;
-class ScriptExecutionContext;
+class WorkerGlobalScope;
 
 enum class AdvancedPrivacyProtections : uint16_t;
 enum class LastNavigationWasAppInitiated : bool { No, Yes };
@@ -59,10 +61,22 @@ struct ServiceWorkerClientData {
     Vector<String> ancestorOrigins;
     std::optional<bool> globalPrivacyControlEnabled;
 
-    WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() &&;
+    WEBCORE_EXPORT static ServiceWorkerClientData isolatedCopyOf(ServiceWorkerClientData);
+    ServiceWorkerClientData isolatedCopy() const & { return isolatedCopyOf(*this); }
+    ServiceWorkerClientData isolatedCopy() && { return isolatedCopyOf(WTF::move(*this)); }
 
-    WEBCORE_EXPORT static ServiceWorkerClientData from(ScriptExecutionContext&);
+    WEBCORE_EXPORT static ServiceWorkerClientData from(Document&);
+    WEBCORE_EXPORT static ServiceWorkerClientData from(WorkerGlobalScope&);
+
+    struct ContextClientInfo {
+        ScriptExecutionContextIdentifier identifier;
+        URL url;
+        URL ownerURL;
+        std::optional<bool> globalPrivacyControlEnabled;
+    };
+    static LocalFrame* documentFrame(Document&);
+    static ContextClientInfo extractDocumentInfo(Document&);
+    static ContextClientInfo extractWorkerInfo(WorkerGlobalScope&);
 };
 
 using ServiceWorkerClientsMatchAllCallback = CompletionHandler<void(Vector<ServiceWorkerClientData>&&)>;

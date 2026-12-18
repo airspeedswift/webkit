@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -32,15 +32,13 @@
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ServiceWorkerRegistrationData.h>
 #include <WebCore/ServiceWorkerTypes.h>
-#include <WebCore/Timer.h>
 #include <wtf/Forward.h>
-#include <wtf/HashCountedSet.h>
 #include <wtf/HashSet.h>
 #include <wtf/Identified.h>
-#include <wtf/ListHashSet.h>
 #include <wtf/MonotonicTime.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/WallTime.h>
 #include <wtf/WeakPtr.h>
 
@@ -55,29 +53,32 @@ struct ServiceWorkerContextData;
 
 enum class IsAppInitiated : bool { No, Yes };
 
-// Swift names a template specialization only through a type alias; getNewestWorker() returns this one.
+// Swift names a template specialization only through a type alias.
 using RefPtrSWServerWorker = RefPtr<SWServerWorker>;
+using CookieChangeSubscriptionVector = Vector<CookieChangeSubscription>;
 
 class SWIFT_PRIVATE_FILEID("WebCore/SWServerRegistration.swift") SWServerRegistration : public RefCountedAndCanMakeWeakPtr<SWServerRegistration>, public Identified<ServiceWorkerRegistrationIdentifier> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(SWServerRegistration, WEBCORE_EXPORT);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(SWServerRegistration);
 public:
-    static Ref<SWServerRegistration> create(SWServer&, const ServiceWorkerRegistrationKey&, ServiceWorkerUpdateViaCache, const URL& scopeURL, const URL& scriptURL, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, NavigationPreloadState&&);
-    WEBCORE_EXPORT ~SWServerRegistration();
+    static Ref<SWServerRegistration> create(SWServer& server, const ServiceWorkerRegistrationKey& key, ServiceWorkerUpdateViaCache updateViaCache, const URL& scopeURL, const URL& scriptURL, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, NavigationPreloadState&& navigationPreloadState)
+    {
+        return adoptRef(*new SWServerRegistration(server, key, updateViaCache, scopeURL, scriptURL, serviceWorkerPageIdentifier, WTF::move(navigationPreloadState)));
+    }
+    ~SWServerRegistration() { swiftDestroy(); }
 
     const ServiceWorkerRegistrationKey& key() const LIFETIME_BOUND { return m_registrationKey; }
-    // For Swift: key() returns a reference into the object, and Swift does not import members of the Identified base.
     ServiceWorkerRegistrationKey keyValue() const { return m_registrationKey; }
     ServiceWorkerRegistrationIdentifier identifierValue() const { return identifier(); }
 
-    RefPtrSWServerWorker getNewestWorker();
+    WEBCORE_EXPORT RefPtrSWServerWorker getNewestWorker();
     WEBCORE_EXPORT ServiceWorkerRegistrationData data() const;
 
     void setLastUpdateTime(WallTime);
-    WallTime lastUpdateTime() const { return m_lastUpdateTime; }
-    bool isStale() const { return m_lastUpdateTime && (WallTime::now() - m_lastUpdateTime) > 86400_s; }
+    WEBCORE_EXPORT WallTime lastUpdateTime() const;
+    WEBCORE_EXPORT bool isStale() const;
 
     void setUpdateViaCache(ServiceWorkerUpdateViaCache);
-    ServiceWorkerUpdateViaCache updateViaCache() const { return m_updateViaCache; }
+    WEBCORE_EXPORT ServiceWorkerUpdateViaCache updateViaCache() const;
 
     void updateRegistrationState(ServiceWorkerRegistrationState, SWServerWorker*);
     void updateWorkerState(SWServerWorker&, ServiceWorkerState);
@@ -87,16 +88,20 @@ public:
     void removeClientServiceWorkerRegistration(SWServerConnectionIdentifier);
 
     void setPreInstallationWorker(SWServerWorker*);
-    SWServerWorker* preInstallationWorker() const { return m_preInstallationWorker.get(); }
-    SWServerWorker* installingWorker() const { return m_installingWorker.get(); }
-    SWServerWorker* waitingWorker() const { return m_waitingWorker.get(); }
-    SWServerWorker* activeWorker() const { return m_activeWorker.get(); }
+    SWServerWorker* preInstallationWorker() const { return preInstallationWorkerWeak().get(); }
+    SWServerWorker* installingWorker() const { return installingWorkerWeak().get(); }
+    SWServerWorker* waitingWorker() const { return waitingWorkerWeak().get(); }
+    SWServerWorker* activeWorker() const { return activeWorkerWeak().get(); }
+    WEBCORE_EXPORT WeakPtrSWServerWorker preInstallationWorkerWeak() const;
+    WEBCORE_EXPORT WeakPtrSWServerWorker installingWorkerWeak() const;
+    WEBCORE_EXPORT WeakPtrSWServerWorker waitingWorkerWeak() const;
+    WEBCORE_EXPORT WeakPtrSWServerWorker activeWorkerWeak() const;
 
-    MonotonicTime creationTime() const { return m_creationTime; }
+    WEBCORE_EXPORT MonotonicTime creationTime() const;
 
-    bool hasClientsUsingRegistration() const { return !m_clientsUsingRegistration.isEmpty(); }
-    void addClientUsingRegistration(const ScriptExecutionContextIdentifier&);
-    void removeClientUsingRegistration(const ScriptExecutionContextIdentifier&);
+    WEBCORE_EXPORT bool hasClientsUsingRegistration() const;
+    void addClientUsingRegistration(ScriptExecutionContextIdentifier);
+    void removeClientUsingRegistration(ScriptExecutionContextIdentifier);
     void unregisterServerConnection(SWServerConnectionIdentifier);
 
     void notifyClientsOfControllerChange();
@@ -107,66 +112,64 @@ public:
     bool tryClear();
     void tryActivate();
     void didFinishActivation(ServiceWorkerIdentifier);
-    
+
     bool isUnregistered() const;
+    WEBCORE_EXPORT Vector<Ref<SWServer::Connection>> activeConnections() const;
 
-    void forEachConnection(NOESCAPE const Function<void(SWServer::Connection&)>&);
-
-    // By value: a member implemented in Swift takes a const reference only as unsafe.
     WEBCORE_EXPORT bool shouldSoftUpdate(FetchOptions) const;
     WEBCORE_EXPORT void scheduleSoftUpdate(IsAppInitiated);
     static constexpr Seconds softUpdateDelay { 1_s };
 
-    URL scopeURLWithoutFragment() const { return m_scopeURL; }
-    URL scriptURL() const { return m_scriptURL; }
+    WEBCORE_EXPORT URL scopeURLWithoutFragment() const;
+    WEBCORE_EXPORT URL scriptURL() const;
 
-    bool isAppInitiated() const { return m_isAppInitiated; }
-    std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const { return m_serviceWorkerPageIdentifier; }
-    void setServiceWorkerPageIdentifier(std::optional<ScriptExecutionContextIdentifier> identifier) { m_serviceWorkerPageIdentifier = identifier; }
+    WEBCORE_EXPORT bool isAppInitiated() const;
+    WEBCORE_EXPORT std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const;
+    void setServiceWorkerPageIdentifier(std::optional<ScriptExecutionContextIdentifier>);
 
     WEBCORE_EXPORT std::optional<ExceptionData> enableNavigationPreload();
     WEBCORE_EXPORT std::optional<ExceptionData> disableNavigationPreload();
-    WEBCORE_EXPORT std::optional<ExceptionData> setNavigationPreloadHeaderValue(String&&);
+    WEBCORE_EXPORT OptionalExceptionData setNavigationPreloadHeaderValue(String);
     const NavigationPreloadState& navigationPreloadState() const LIFETIME_BOUND { return m_preloadState; }
+    NavigationPreloadState navigationPreloadStateCopy() const { return m_preloadState; }
 
-    WEBCORE_EXPORT void addCookieChangeSubscriptions(Vector<CookieChangeSubscription>&&);
-    WEBCORE_EXPORT void removeCookieChangeSubscriptions(Vector<CookieChangeSubscription>&&);
+    WEBCORE_EXPORT void addCookieChangeSubscriptions(CookieChangeSubscriptionVector);
+    WEBCORE_EXPORT void removeCookieChangeSubscriptions(CookieChangeSubscriptionVector);
     WEBCORE_EXPORT Vector<CookieChangeSubscription> cookieChangeSubscriptions() const;
 
+    WeakPtrSWServerRegistration weakSelf() const { return WeakPtr { *this }; }
+    Ref<SWServerWorker> createWorkerFromContextData(SWServer& server, const ServiceWorkerRegistrationKey& key, ServiceWorkerRegistrationIdentifier registrationID, const ServiceWorkerContextData& data, LastNavigationWasAppInitiated lastNavigationWasAppInitiated) { return SWServerWorker::createFromContextData(server, *this, key, registrationID, data, lastNavigationWasAppInitiated); }
+
 private:
-    SWServerRegistration(SWServer&, const ServiceWorkerRegistrationKey&, ServiceWorkerUpdateViaCache, const URL& scopeURL, const URL& scriptURL, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, NavigationPreloadState&&);
+    SWServerRegistration(SWServer& server, const ServiceWorkerRegistrationKey& key, ServiceWorkerUpdateViaCache updateViaCache, const URL& scopeURL, const URL& scriptURL, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, NavigationPreloadState&& navigationPreloadState)
+        : m_registrationKey(key)
+        , m_server(server)
+        , m_preloadState(WTF::move(navigationPreloadState))
+    {
+        swiftInit(updateViaCache, scopeURL, scriptURL, serviceWorkerPageIdentifier);
+    }
+
+    WEBCORE_EXPORT void swiftInit(ServiceWorkerUpdateViaCache, URL scopeURL, URL scriptURL, std::optional<ScriptExecutionContextIdentifier>);
+    WEBCORE_EXPORT void swiftDestroy();
 
     void activate();
     void handleClientUnload();
     void softUpdate();
 
-    SWServer* server() const { return m_server.get(); }
-
     ServiceWorkerRegistrationKey m_registrationKey;
-    ServiceWorkerUpdateViaCache m_updateViaCache;
-    URL m_scopeURL;
-    URL m_scriptURL;
-    std::optional<ScriptExecutionContextIdentifier> m_serviceWorkerPageIdentifier;
-
-    RefPtr<SWServerWorker> m_preInstallationWorker; // Implementation detail, not part of the specification.
-    RefPtr<SWServerWorker> m_installingWorker;
-    RefPtr<SWServerWorker> m_waitingWorker;
-    RefPtr<SWServerWorker> m_activeWorker;
-
-    ListHashSet<CookieChangeSubscription> m_cookieChangeSubscriptions;
-
-    WallTime m_lastUpdateTime;
-    
-    HashCountedSet<SWServerConnectionIdentifier> m_connectionsWithClientRegistrations;
     WeakPtr<SWServer> m_server;
-
-    MonotonicTime m_creationTime;
-    HashMap<SWServerConnectionIdentifier, HashSet<ScriptExecutionContextIdentifier>> m_clientsUsingRegistration;
-
-    WebCore::Timer m_softUpdateTimer;
-    
-    bool m_isAppInitiated { true };
     NavigationPreloadState m_preloadState;
+    const AtomicObjectIdentifier<SWServerRegistration> m_swiftKey { AtomicObjectIdentifier<SWServerRegistration>::generate() };
 };
+
+inline SWServerRegistration* SWServer::getRegistration(ServiceWorkerRegistrationIdentifier identifier)
+{
+    return getRegistrationWeak(identifier).get();
+}
+
+inline SWServerRegistration* SWServer::getRegistration(ServiceWorkerRegistrationKey key)
+{
+    return getRegistrationWeak(WTF::move(key)).get();
+}
 
 } // namespace WebCore

@@ -32,6 +32,7 @@
 #import "WebPushDaemonConstants.h"
 #import <Foundation/Foundation.h>
 #import <WebCore/PushMessageCrypto.h>
+#import <WebCore/SQLiteDatabase.h>
 #import <WebCore/SecurityOrigin.h>
 #import <notify.h>
 #import <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>

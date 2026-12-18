@@ -108,7 +108,7 @@ namespace CacheStorage {
 class Engine;
 }
 
-class NetworkSession : public WebCore::SWServerDelegate, public CanMakeCheckedPtr<NetworkSession> {
+class SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT NetworkSession : public WebCore::SWServerDelegate, public CanMakeCheckedPtr<NetworkSession> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSession);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSession);
 public:
@@ -279,7 +279,7 @@ public:
     WebSharedWorkerServer* sharedWorkerServer() LIFETIME_BOUND { return const_cast<WebSharedWorkerServer*>(m_sharedWorkerServer.getIfExists()); }
     WebSharedWorkerServer& ensureSharedWorkerServer() LIFETIME_BOUND { return const_cast<WebSharedWorkerServer&>(m_sharedWorkerServer.get(*this)); }
 
-    NetworkStorageManager& storageManager() LIFETIME_BOUND { return m_storageManager.get(); }
+    NetworkStorageManager& storageManager() LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_storageManager.get(); }
     void clearCacheEngine();
 
     NetworkLoadScheduler& networkLoadScheduler() LIFETIME_BOUND;
@@ -298,6 +298,7 @@ public:
 
 #if PLATFORM(COCOA)
     AppPrivacyReportTestingData& appPrivacyReportTestingData() LIFETIME_BOUND { return m_appPrivacyReportTestingData; }
+    void setAppPrivacyReportDidPerformSoftUpdate() { m_appPrivacyReportTestingData.setDidPerformSoftUpdate(); }
 #endif
 
     virtual void removeNetworkWebsiteData(std::optional<WallTime>, std::optional<HashSet<WebCore::RegistrableDomain>>&&, CompletionHandler<void()>&& completionHandler) { completionHandler(); }
@@ -315,7 +316,7 @@ public:
 #endif
 
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
-    NetworkNotificationManager& notificationManager() LIFETIME_BOUND { return m_notificationManager.get(); }
+    NetworkNotificationManager& notificationManager() LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_notificationManager.get(); }
 #endif
 
     const Vector<WebCore::SecurityOriginData>& mockPushSubscriptionOriginsForTesting() const LIFETIME_BOUND { return m_mockPushSubscriptionOriginsForTesting; }

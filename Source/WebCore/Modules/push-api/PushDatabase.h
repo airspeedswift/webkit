@@ -27,19 +27,18 @@
 
 #include <WebCore/EpochTimeStamp.h>
 #include <WebCore/PushSubscriptionIdentifier.h>
-#include <WebCore/SQLiteDatabase.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <span>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/UUID.h>
-#include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
-#include <wtf/WorkQueue.h>
 
 namespace WebCore {
 
@@ -56,8 +55,12 @@ struct PushRecord {
     Vector<uint8_t> sharedAuthSecret;
     std::optional<EpochTimeStamp> expirationTime { };
 
-    WEBCORE_EXPORT PushRecord isolatedCopy() const &;
-    WEBCORE_EXPORT PushRecord isolatedCopy() &&;
+    std::optional<PushSubscriptionIdentifier> optionalIdentifier() const { return identifier; }
+
+    // FIXME: Implement isolatedCopy directly on PushRecord when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static PushRecord isolatedCopyValue(PushRecord);
+    PushRecord isolatedCopy() const & { return isolatedCopyValue(*this); }
+    PushRecord isolatedCopy() && { return isolatedCopyValue(WTF::move(*this)); }
 };
 
 struct RemovedPushRecord {
@@ -65,8 +68,10 @@ struct RemovedPushRecord {
     String topic;
     Vector<uint8_t> serverVAPIDPublicKey;
 
-    WEBCORE_EXPORT RemovedPushRecord isolatedCopy() const &;
-    WEBCORE_EXPORT RemovedPushRecord isolatedCopy() &&;
+    // FIXME: Implement isolatedCopy directly on RemovedPushRecord when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static RemovedPushRecord isolatedCopyValue(RemovedPushRecord);
+    RemovedPushRecord isolatedCopy() const & { return isolatedCopyValue(*this); }
+    RemovedPushRecord isolatedCopy() && { return isolatedCopyValue(WTF::move(*this)); }
 };
 
 struct PushSubscriptionSetRecord {
@@ -74,16 +79,20 @@ struct PushSubscriptionSetRecord {
     String securityOrigin;
     bool enabled;
 
-    WEBCORE_EXPORT PushSubscriptionSetRecord isolatedCopy() const &;
-    WEBCORE_EXPORT PushSubscriptionSetRecord isolatedCopy() &&;
+    // FIXME: Implement isolatedCopy directly on PushSubscriptionSetRecord when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static PushSubscriptionSetRecord isolatedCopyValue(PushSubscriptionSetRecord);
+    PushSubscriptionSetRecord isolatedCopy() const & { return isolatedCopyValue(*this); }
+    PushSubscriptionSetRecord isolatedCopy() && { return isolatedCopyValue(WTF::move(*this)); }
 };
 
 struct PushTopics {
     Vector<String> enabledTopics;
     Vector<String> ignoredTopics;
 
-    WEBCORE_EXPORT PushTopics isolatedCopy() const &;
-    WEBCORE_EXPORT PushTopics isolatedCopy() &&;
+    // FIXME: Implement isolatedCopy directly on PushTopics when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static PushTopics isolatedCopyValue(PushTopics);
+    PushTopics isolatedCopy() const & { return isolatedCopyValue(*this); }
+    PushTopics isolatedCopy() && { return isolatedCopyValue(WTF::move(*this)); }
 };
 
 using OptionalPushRecord = std::optional<PushRecord>;
@@ -93,7 +102,7 @@ using RemovedPushRecordVector = Vector<RemovedPushRecord>;
 using OptionalPushDataStoreUUID = std::optional<WTF::UUID>;
 
 class PushDatabase : public RefCountedAndCanMakeWeakPtr<PushDatabase> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(PushDatabase, WEBCORE_EXPORT);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(PushDatabase);
 public:
     enum class PublicTokenChanged : bool { No, Yes };
 
@@ -108,43 +117,44 @@ public:
     using SilentPushCountHandler = MoveOnlyArgument<CompletionHandler<void(unsigned)>>;
     using RemovedRecordsHandler = MoveOnlyArgument<CompletionHandler<void(Vector<RemovedPushRecord>&&)>>;
 
-    WEBCORE_EXPORT static void create(String path, CreationHandler);
-    WEBCORE_EXPORT ~PushDatabase();
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR static void create(String path, CreationHandler);
+    ~PushDatabase() { destroyState(); }
 
-    WEBCORE_EXPORT void updatePublicToken(std::span<const uint8_t>, PublicTokenChangedHandler);
-    WEBCORE_EXPORT void getPublicToken(PublicTokenHandler);
+    // FIXME: (rdar://186723514) Accept std::span directly in Swift once @cxx @implementation supports Span parameters.
+    void updatePublicToken(std::span<const uint8_t> token, PublicTokenChangedHandler completionHandler)
+    {
+        updatePublicTokenVector(ServiceWorkerByteVector { token }, WTF::move(completionHandler));
+    }
 
-    WEBCORE_EXPORT void insertRecord(PushRecord, OptionalPushRecordHandler);
-    WEBCORE_EXPORT void removeRecordByIdentifier(PushSubscriptionIdentifier, BoolCompletionHandlerArgument);
-    WEBCORE_EXPORT void getRecordByTopic(String topic, OptionalPushRecordHandler);
-    WEBCORE_EXPORT void getRecordBySubscriptionSetAndScope(PushSubscriptionSetIdentifier, String scope, OptionalPushRecordHandler);
-    WEBCORE_EXPORT void getIdentifiers(IdentifiersHandler);
-    WEBCORE_EXPORT void getPushSubscriptionSetRecords(SubscriptionSetRecordsHandler);
-    WEBCORE_EXPORT void getAllPushSubscriptionOrigins(StringVectorCompletionHandlerArgument);
-    WEBCORE_EXPORT void getTopics(TopicsHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void updatePublicTokenVector(ServiceWorkerByteVector, PublicTokenChangedHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getPublicToken(PublicTokenHandler);
 
-    WEBCORE_EXPORT void incrementSilentPushCount(PushSubscriptionSetIdentifier, String securityOrigin, SilentPushCountHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void insertRecord(PushRecord, OptionalPushRecordHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void removeRecordByIdentifier(PushSubscriptionIdentifier, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getRecordByTopic(String topic, OptionalPushRecordHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getRecordBySubscriptionSetAndScope(PushSubscriptionSetIdentifier, String scope, OptionalPushRecordHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getIdentifiers(IdentifiersHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getPushSubscriptionSetRecords(SubscriptionSetRecordsHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getAllPushSubscriptionOrigins(StringVectorCompletionHandlerArgument);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void getTopics(TopicsHandler);
 
-    WEBCORE_EXPORT void removeRecordsBySubscriptionSet(PushSubscriptionSetIdentifier, RemovedRecordsHandler);
-    WEBCORE_EXPORT void removeRecordsBySubscriptionSetAndSecurityOrigin(PushSubscriptionSetIdentifier, String securityOrigin, RemovedRecordsHandler);
-    WEBCORE_EXPORT void removeRecordsByBundleIdentifierAndDataStore(String bundleIdentifier, OptionalPushDataStoreUUID dataStoreIdentifier, RemovedRecordsHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void incrementSilentPushCount(PushSubscriptionSetIdentifier, String securityOrigin, SilentPushCountHandler);
 
-    WEBCORE_EXPORT void setPushesEnabled(PushSubscriptionSetIdentifier, bool, BoolCompletionHandlerArgument);
-    WEBCORE_EXPORT void setPushesEnabledForOrigin(PushSubscriptionSetIdentifier, String securityOrigin, bool, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void removeRecordsBySubscriptionSet(PushSubscriptionSetIdentifier, RemovedRecordsHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void removeRecordsBySubscriptionSetAndSecurityOrigin(PushSubscriptionSetIdentifier, String securityOrigin, RemovedRecordsHandler);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void removeRecordsByBundleIdentifierAndDataStore(String bundleIdentifier, OptionalPushDataStoreUUID dataStoreIdentifier, RemovedRecordsHandler);
+
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void setPushesEnabled(PushSubscriptionSetIdentifier, bool, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT SWIFT_MAIN_ACTOR void setPushesEnabledForOrigin(PushSubscriptionSetIdentifier, String securityOrigin, bool, BoolCompletionHandlerArgument);
+
+    static PushDatabaseRefPtr createShell() { return adoptRef(*new PushDatabase); }
+    static void appendIdentifier(PushSubscriptionIdentifierSet& set, PushSubscriptionIdentifier identifier) { set.add(identifier); }
 
 private:
-    // Owns the SQLite connection and the prepared statement cache. Only touched on the work queue,
-    // and kept alive by every block dispatched there, so that PushDatabase itself never needs to be
-    // captured by those blocks. This lets ~PushDatabase run as soon as the last client reference is
-    // gone, which is what guarantees the database file is closed synchronously at that point.
-    class Storage;
+    PushDatabase() = default;
+    WEBCORE_EXPORT void destroyState();
 
-    PushDatabase(Ref<WorkQueue>&&, UniqueRef<WebCore::SQLiteDatabase>&&);
-
-    void dispatchOnWorkQueue(Function<void()>&&);
-
-    const Ref<WorkQueue> m_queue;
-    const Ref<Storage> m_storage;
-};
+    AtomicObjectIdentifier<PushDatabase> m_swiftKey { AtomicObjectIdentifier<PushDatabase>::generate() };
+} SWIFT_PRIVATE_FILEID("WebCore/PushDatabase.swift");
 
 } // namespace WebCore

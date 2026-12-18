@@ -30,22 +30,25 @@
 #include <JavaScriptCore/RemoteInspectionTarget.h>
 #include <WebCore/ServiceWorkerContextData.h>
 #include <wtf/Noncopyable.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/ObjectIdentifier.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 
 namespace WebCore {
 
 class ServiceWorkerThreadProxy;
 
-class ServiceWorkerDebuggable final : public Inspector::RemoteInspectionTarget {
-    WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerDebuggable);
+class SWIFT_PRIVATE_FILEID("WebCore/SWContextManager.swift") ServiceWorkerDebuggable final : public Inspector::RemoteInspectionTarget {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ServiceWorkerDebuggable);
     WTF_MAKE_NONCOPYABLE(ServiceWorkerDebuggable);
 public:
     NODELETE static Ref<ServiceWorkerDebuggable> create(ServiceWorkerThreadProxy&, const ServiceWorkerContextData&);
+    ~ServiceWorkerDebuggable() final;
 
     Inspector::RemoteControllableTarget::Type type() const final { return Inspector::RemoteControllableTarget::Type::ServiceWorker; }
 
     String name() const final { return "ServiceWorker"_s; }
-    String url() const final { return m_scopeURL; }
+    String url() const final;
     bool hasLocalDebugger() const final { return false; }
 
     void connect(Inspector::FrontendChannel&, bool isAutomaticConnection = false, bool immediatelyPause = false) final;
@@ -59,8 +62,11 @@ public:
 private:
     ServiceWorkerDebuggable(ServiceWorkerThreadProxy&, const ServiceWorkerContextData&);
 
+    void initState(String scopeURL);
+    void destroyState();
+
+    const AtomicObjectIdentifier<ServiceWorkerDebuggable> m_swiftKey { AtomicObjectIdentifier<ServiceWorkerDebuggable>::generate() };
     ThreadSafeWeakPtr<ServiceWorkerThreadProxy> m_serviceWorkerThreadProxy;
-    String m_scopeURL;
 };
 
 } // namespace WebCore

@@ -417,13 +417,13 @@ private:
     {
     }
 
-    void installServiceWorkerContext(const WebCore::ServiceWorkerContextData&, const WebCore::ServiceWorkerData&, const String& userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>) final;
+    void installServiceWorkerContext(WebCore::ServiceWorkerContextDataArgument, WebCore::ServiceWorkerData, String userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>) final;
     void updateAppInitiatedValue(WebCore::ServiceWorkerIdentifier, WebCore::LastNavigationWasAppInitiated) final;
     void fireInstallEvent(WebCore::ServiceWorkerIdentifier) final;
     void fireActivateEvent(WebCore::ServiceWorkerIdentifier) final;
     void terminateWorker(WebCore::ServiceWorkerIdentifier) final;
     void didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier, const WebCore::ScriptBuffer&, const MemoryCompactRobinHoodHashMap<URL, WebCore::ScriptBuffer>&) final;
-    void firePushEvent(WebCore::ServiceWorkerIdentifier, const std::optional<Vector<uint8_t>>&, std::optional<WebCore::NotificationPayload>&&, CompletionHandler<void(bool, std::optional<WebCore::NotificationPayload>&&)>&&) final;
+    void firePushEvent(WebCore::ServiceWorkerIdentifier, std::optional<Vector<uint8_t>>, std::optional<WebCore::NotificationPayload>, FirePushEventCallbackArgument) final;
     void fireNotificationEvent(WebCore::ServiceWorkerIdentifier, WebCore::NotificationData, WebCore::NotificationEventType, WebCore::BoolCompletionHandlerArgument) final;
     void fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
     void fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
@@ -482,9 +482,9 @@ private:
     void closeFiles(WebCore::VoidCompletionHandlerArgument) final;
     void importRegistrationsForOrigin(WebCore::SecurityOriginData, ImportRegistrationsCallbackArgument) final;
     void importOriginList(ImportOriginListCallbackArgument) final;
-    void updateRegistration(const WebCore::ServiceWorkerContextData&) final;
+    void updateRegistration(WebCore::ServiceWorkerContextDataArgument) final;
     void removeRegistration(WebCore::ServiceWorkerRegistrationKey) final;
-    void retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerRegistrationKey, URL scriptURL, WebCore::URLVector importedScriptURLs, RetrieveWorkerScriptsCallbackArgument) final;
+    void retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerRegistrationKey, URL scriptURL, Vector<URL> importedScriptURLs, RetrieveWorkerScriptsCallbackArgument) final;
 
     Harness& m_harness;
     HashSet<WebCore::ClientOrigin> m_origins;
@@ -994,11 +994,10 @@ void TestConnection::postMessageToServiceWorkerClient(WebCore::ScriptExecutionCo
     m_harness.record(Event::PostMessageToClient, { m_index, m_harness.clientName(client), m_harness.workerName(source) }, sourceOrigin.toString());
 }
 
-void TestConnection::focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, WebCore::FindClientCallbackArgument callbackArg)
+void TestConnection::focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, WebCore::FindClientCallbackArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::FocusClient, { m_index, m_harness.clientName(client) });
-    m_harness.enqueue([callback = WTF::move(callback)] mutable {
+    m_harness.enqueue([callback = callback.take()] mutable {
         callback(std::nullopt);
     });
 }
@@ -1052,8 +1051,9 @@ void TestConnection::startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifie
 
 static Vector<WebCore::ServiceWorkerRoute> makeRoutes(unsigned count, unsigned variant);
 
-void TestContextConnection::installServiceWorkerContext(const WebCore::ServiceWorkerContextData& data, const WebCore::ServiceWorkerData& workerData, const String& userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>)
+void TestContextConnection::installServiceWorkerContext(WebCore::ServiceWorkerContextDataArgument contextData, WebCore::ServiceWorkerData workerData, String userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>)
 {
+    auto data = contextData.take();
     m_harness.learnWorker(data, workerData);
     auto scope = data.registration.scopeURL.string();
     m_harness.record(Event::InstallContext, { m_harness.workerName(workerData.identifier), !!data.jobDataIdentifier, data.loadedFromDisk, data.scriptResourceMap.size(), data.routes.size(), static_cast<uint64_t>(workerData.state) }, userAgent);
@@ -1120,39 +1120,36 @@ void TestContextConnection::didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifie
     m_harness.record(Event::ScriptsSaved, { m_harness.workerName(identifier), importedScripts.size() });
 }
 
-void TestContextConnection::firePushEvent(WebCore::ServiceWorkerIdentifier identifier, const std::optional<Vector<uint8_t>>& data, std::optional<WebCore::NotificationPayload>&&, CompletionHandler<void(bool, std::optional<WebCore::NotificationPayload>&&)>&& callback)
+void TestContextConnection::firePushEvent(WebCore::ServiceWorkerIdentifier identifier, std::optional<Vector<uint8_t>> data, std::optional<WebCore::NotificationPayload>, FirePushEventCallbackArgument callback)
 {
     m_harness.record(Event::PushEvent, { m_harness.workerName(identifier), data ? data->size() : 0 });
     // The worker handles a push whose first byte is even.
     bool handled = data && !data->isEmpty() && !((*data)[0] & 1);
-    m_harness.enqueue([callback = WTF::move(callback), handled] mutable {
-        callback(handled, std::nullopt);
+    m_harness.enqueue([callback = callback.take(), handled] mutable {
+        callback(FirePushEventReply { handled, std::nullopt });
     });
 }
 
-void TestContextConnection::fireNotificationEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::NotificationData, WebCore::NotificationEventType type, WebCore::BoolCompletionHandlerArgument callbackArg)
+void TestContextConnection::fireNotificationEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::NotificationData, WebCore::NotificationEventType type, WebCore::BoolCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::NotificationEvent, { m_harness.workerName(identifier), static_cast<uint64_t>(type) });
-    m_harness.enqueue([callback = WTF::move(callback)] mutable {
+    m_harness.enqueue([callback = callback.take()] mutable {
         callback(true);
     });
 }
 
-void TestContextConnection::fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callbackArg)
+void TestContextConnection::fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::BackgroundFetchEvent, { m_harness.workerName(identifier), 0 });
-    m_harness.enqueue([callback = WTF::move(callback)] mutable {
+    m_harness.enqueue([callback = callback.take()] mutable {
         callback(true);
     });
 }
 
-void TestContextConnection::fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callbackArg)
+void TestContextConnection::fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::BackgroundFetchEvent, { m_harness.workerName(identifier), 1 });
-    m_harness.enqueue([callback = WTF::move(callback)] mutable {
+    m_harness.enqueue([callback = callback.take()] mutable {
         callback(true);
     });
 }
@@ -1182,50 +1179,46 @@ void TestContextConnection::setInspectable(WebCore::ServiceWorkerIsInspectable i
 
 // TestRegistrationStore.
 
-void TestRegistrationStore::clearAll(WebCore::VoidCompletionHandlerArgument callbackArg)
+void TestRegistrationStore::clearAll(WebCore::VoidCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 0 });
     m_registrations.clear();
     m_origins.clear();
-    m_harness.enqueue(WTF::move(callback));
+    m_harness.enqueue(callback.take());
 }
 
-void TestRegistrationStore::flushChanges(WebCore::VoidCompletionHandlerArgument callbackArg)
+void TestRegistrationStore::flushChanges(WebCore::VoidCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 1 });
-    m_harness.enqueue(WTF::move(callback));
+    m_harness.enqueue(callback.take());
 }
 
-void TestRegistrationStore::closeFiles(WebCore::VoidCompletionHandlerArgument callbackArg)
+void TestRegistrationStore::closeFiles(WebCore::VoidCompletionHandlerArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 2 });
-    m_harness.enqueue(WTF::move(callback));
+    m_harness.enqueue(callback.take());
 }
 
-void TestRegistrationStore::importRegistrationsForOrigin(WebCore::SecurityOriginData topOrigin, ImportRegistrationsCallbackArgument callbackArg)
+void TestRegistrationStore::importRegistrationsForOrigin(WebCore::SecurityOriginData topOrigin, ImportRegistrationsCallbackArgument callback)
 {
-    auto callback = callbackArg.take();
     auto registrations = m_registrations.take(topOrigin);
     m_harness.record(Event::StoreImportOrigin, { registrations.size() }, topOrigin.toString());
-    m_harness.enqueue([callback = WTF::move(callback), registrations = WTF::move(registrations)] mutable {
+    m_harness.enqueue([callback = callback.take(), registrations = WTF::move(registrations)] mutable {
         callback(WTF::move(registrations));
     });
 }
 
-void TestRegistrationStore::importOriginList(ImportOriginListCallbackArgument callbackArg)
+void TestRegistrationStore::importOriginList(ImportOriginListCallbackArgument callback)
 {
-    auto callback = callbackArg.take();
     m_harness.record(Event::StoreImportOriginList, { m_origins.size() });
-    m_harness.enqueue([callback = WTF::move(callback), origins = m_origins] mutable {
+    m_harness.enqueue([callback = callback.take(), origins = m_origins] mutable {
         callback(WTF::move(origins));
     });
 }
 
-void TestRegistrationStore::updateRegistration(const WebCore::ServiceWorkerContextData& data)
+void TestRegistrationStore::updateRegistration(WebCore::ServiceWorkerContextDataArgument contextData)
 {
+    auto data = contextData.take();
     m_harness.record(Event::StoreUpdate, { data.script.buffer() ? data.script.buffer()->size() : 0, data.scriptResourceMap.size() }, data.registration.scopeURL.string());
 }
 
@@ -1234,15 +1227,14 @@ void TestRegistrationStore::removeRegistration(WebCore::ServiceWorkerRegistratio
     m_harness.record(Event::StoreRemove, { }, key.scope().string());
 }
 
-void TestRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, WebCore::ServiceWorkerRegistrationKey key, URL scriptURL, WebCore::URLVector importedScriptURLs, RetrieveWorkerScriptsCallbackArgument callbackArg)
+void TestRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, WebCore::ServiceWorkerRegistrationKey key, URL scriptURL, Vector<URL> importedScriptURLs, RetrieveWorkerScriptsCallbackArgument callback)
 {
-    auto callback = callbackArg.take();
     bool fails = m_failingScripts.contains(scriptURL.string());
     m_harness.record(Event::StoreRetrieveScripts, { m_harness.workerName(identifier), importedScriptURLs.size(), fails }, scriptURL.string());
     std::optional<WebCore::ServiceWorkerScripts> scripts;
     if (!fails)
         scripts = WebCore::ServiceWorkerScripts { identifier, WebCore::ScriptBuffer { scriptBody(key.scope().string(), 0) }, { } };
-    m_harness.enqueue([callback = WTF::move(callback), scripts = WTF::move(scripts)] mutable {
+    m_harness.enqueue([callback = callback.take(), scripts = WTF::move(scripts)] mutable {
         callback(WTF::move(scripts));
     });
 }

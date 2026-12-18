@@ -27,10 +27,13 @@
 
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
 
+#include "MessageSenderInlines.h" // NOLINT
 #include "NetworkProcess.h"
 #include "NotificationManagerMessageHandler.h"
+#include "PushClientConnectionMessages.h"
 #include "SharedPreferencesForWebProcess.h"
 #include "SwiftStateKey.h"
+#include "WebPushDaemonConnection.h"
 #include "WebPushDaemonConnectionConfiguration.h"
 #include "WebPushMessage.h"
 #include <WebCore/ExceptionData.h>
@@ -41,26 +44,15 @@
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
 #include <WebCore/ServiceWorkerTypes.h>
-#include <wtf/HashSet.h>
 #include <wtf/RefCountable.h>
-#include <wtf/TZoneMalloc.h>
-#include <wtf/UniqueRef.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/text/WTFString.h>
-
-namespace WebCore {
-class NotificationResources;
-class SecurityOriginData;
-}
 
 namespace WebKit {
 
-namespace WebPushD {
-class Connection;
-enum class MessageType : uint8_t;
-}
-
-class NetworkNotificationManager : public NotificationManagerMessageHandler, public RefCounted<NetworkNotificationManager> {
-    WTF_MAKE_TZONE_ALLOCATED(NetworkNotificationManager);
+class SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerNotifications.swift") NetworkNotificationManager : public NotificationManagerMessageHandler, public RefCounted<NetworkNotificationManager> {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(NetworkNotificationManager);
 public:
     using UnsignedHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void(unsigned)>>;
     using OptionalUInt64HandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void(std::optional<uint64_t>)>>;
@@ -75,8 +67,11 @@ public:
     using OptionalUInt64 = std::optional<uint64_t>;
     using RefPtrNotificationResources = RefPtr<WebCore::NotificationResources>;
 
-    static Ref<NetworkNotificationManager> create(const String& webPushMachServiceName, WebPushD::WebPushDaemonConnectionConfiguration&&);
-    ~NetworkNotificationManager();
+    static Ref<NetworkNotificationManager> create(const String& webPushMachServiceName, WebPushD::WebPushDaemonConnectionConfiguration&& configuration)
+    {
+        return adoptRef(*new NetworkNotificationManager(webPushMachServiceName, WTF::move(configuration)));
+    }
+    ~NetworkNotificationManager() override;
 
     SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
     SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
@@ -89,8 +84,10 @@ public:
     void unsubscribeFromPushService(URL scopeURL, OptionalPushSubscriptionIdentifier, UnsubscribeHandlerArgument);
     void getPushSubscription(URL scopeURL, GetPushSubscriptionHandlerArgument);
 
-    void requestPermission(WebCore::SecurityOriginData&&, CompletionHandler<void(bool)>&&) final;
-    void getPermissionState(WebCore::SecurityOriginData&&, CompletionHandler<void(WebCore::PushPermissionState)>&&) final;
+    void requestPermission(WebCore::SecurityOriginData&& origin, CompletionHandler<void(bool)>&& completionHandler) final { requestPermissionImpl(WTF::move(origin), WTF::move(completionHandler)); }
+    void requestPermissionImpl(WebCore::SecurityOriginData, BoolCallbackArgument);
+    void getPermissionState(WebCore::SecurityOriginData&& origin, CompletionHandler<void(WebCore::PushPermissionState)>&& completionHandler) final { getPermissionStateImpl(WTF::move(origin), WTF::move(completionHandler)); }
+    void getPermissionStateImpl(WebCore::SecurityOriginData, PushPermissionStateHandlerArgument);
 
     void incrementSilentPushCount(WebCore::SecurityOriginData, UnsignedHandlerArgument);
     void removeAllPushSubscriptions(UnsignedHandlerArgument);
@@ -107,14 +104,23 @@ public:
     void setServiceWorkerIsBeingInspected(URL, bool isInspected);
 
 private:
-    NetworkNotificationManager(const String& webPushMachServiceName, WebPushD::WebPushDaemonConnectionConfiguration&&);
+    NetworkNotificationManager(const String& webPushMachServiceName, WebPushD::WebPushDaemonConnectionConfiguration&& configuration)
+        : m_connection(!webPushMachServiceName.isEmpty() ? WebPushD::Connection::create(makeUTF8CString(webPushMachServiceName), WTF::move(configuration)).ptr() : nullptr)
+    {
+    }
 
-    void showNotification(IPC::Connection&, const WebCore::NotificationData&, RefPtr<WebCore::NotificationResources>&&, CompletionHandler<void()>&&) final;
+    void showNotification(IPC::Connection&, const WebCore::NotificationData& notification, RefPtr<WebCore::NotificationResources>&& resources, CompletionHandler<void()>&& completionHandler) final
+    {
+        showNotification(notification, WTF::move(resources), WTF::move(completionHandler));
+    }
     void cancelNotification(WebCore::SecurityOriginData, WTF::UUID) final;
     void didDestroyNotification(WTF::UUID) final;
     void pageWasNotifiedOfNotificationPermission() final { }
-    void getPermissionStateSync(WebCore::SecurityOriginData&&, CompletionHandler<void(WebCore::PushPermissionState)>&&) final;
-    std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(const IPC::Connection&) const final;
+    void getPermissionStateSync(WebCore::SecurityOriginData&& origin, CompletionHandler<void(WebCore::PushPermissionState)>&& completionHandler) final { getPermissionStateImpl(WTF::move(origin), WTF::move(completionHandler)); }
+    OptionalSharedPreferencesForWebProcess sharedPreferencesForWebProcess(const IPC::Connection&) const final;
+
+    bool hasPushSender() const { return !!m_connection; }
+    Ref<IPC::RefCountedMessageSender> protectedPushSender() const { return *m_connection; }
 
     const RefPtr<WebPushD::Connection> m_connection;
 };

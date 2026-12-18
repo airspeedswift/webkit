@@ -48,7 +48,6 @@ ModelProcess/ModelProcess.cpp
 ModelProcess/ModelConnectionToWebProcess.cpp
 ModelProcess/ModelProcessModelPlayerManagerProxy.cpp
 
-NetworkProcess/BackgroundFetchLoad.cpp @cost:4
 NetworkProcess/DatabaseUtilities.cpp @cost:3
 NetworkProcess/NetworkActivityTracker.cpp
 NetworkProcess/NetworkBroadcastChannelRegistry.cpp @cost:4
@@ -85,7 +84,6 @@ NetworkProcess/Downloads/DownloadManager.cpp @cost:5
 NetworkProcess/Downloads/DownloadMonitor.cpp @cost:4
 NetworkProcess/Downloads/PendingDownload.cpp @cost:5
 
-NetworkProcess/Notifications/NetworkNotificationManager.cpp
 NetworkProcess/Notifications/WebPushDaemonConnection.cpp @cost:3
 
 NetworkProcess/PrivateClickMeasurement/PrivateClickMeasurementClientImpl.cpp @cost:3
@@ -100,22 +98,12 @@ NetworkProcess/PrivateClickMeasurement/PrivateClickMeasurementConnection.cpp @co
 NetworkProcess/PrivateClickMeasurement/PrivateClickMeasurementDaemonClient.cpp
 NetworkProcess/PrivateClickMeasurement/PrivateClickMeasurementManagerProxy.cpp
 
-NetworkProcess/ServiceWorker/ServiceWorkerDownloadTask.cpp @cost:4
-NetworkProcess/ServiceWorker/ServiceWorkerFetchTask.cpp @cost:5
-NetworkProcess/ServiceWorker/ServiceWorkerNavigationPreloader.cpp @cost:3
-NetworkProcess/ServiceWorker/ServiceWorkerSoftUpdateLoader.cpp @cost:3
-NetworkProcess/ServiceWorker/WebSWOriginStore.cpp @no-unify-when(bundle<=8)
-NetworkProcess/ServiceWorker/WebSWRegistrationStore.cpp
-NetworkProcess/ServiceWorker/WebSWServerConnection.cpp @no-unify-when(bundle<=8) @cost:11
-NetworkProcess/ServiceWorker/WebSWServerToContextConnection.cpp @no-unify-when(bundle<=8) @cost:6
-
 NetworkProcess/SharedWorker/WebSharedWorker.cpp
 NetworkProcess/SharedWorker/WebSharedWorkerServer.cpp @cost:3
 NetworkProcess/SharedWorker/WebSharedWorkerServerConnection.cpp @cost:4
 NetworkProcess/SharedWorker/WebSharedWorkerServerToContextConnection.cpp @cost:4
 
 NetworkProcess/storage/BackgroundFetchStoreManager.cpp
-NetworkProcess/storage/BackgroundFetchStoreImpl.cpp @cost:3
 NetworkProcess/storage/CacheStorageCache.cpp
 NetworkProcess/storage/CacheStorageMemoryStore.cpp
 NetworkProcess/storage/CacheStorageManager.cpp
@@ -132,7 +120,6 @@ NetworkProcess/storage/NetworkStorageManager.cpp @cost:7
 NetworkProcess/storage/OriginQuotaManager.cpp
 NetworkProcess/storage/OriginStorageManager.cpp
 NetworkProcess/storage/SQLiteStorageArea.cpp
-NetworkProcess/storage/ServiceWorkerStorageManager.cpp
 NetworkProcess/storage/SessionStorageManager.cpp
 NetworkProcess/storage/StorageAreaBase.cpp
 NetworkProcess/storage/StorageAreaRegistry.cpp
@@ -775,9 +762,6 @@ WebProcess/Network/webrtc/WebRTCMonitor.cpp
 WebProcess/Network/webrtc/WebRTCNetworkBase.cpp
 WebProcess/Network/webrtc/WebRTCResolver.cpp
 
-WebProcess/Notifications/NotificationPermissionRequestManager.cpp
-WebProcess/Notifications/WebNotificationManager.cpp
-
 WebProcess/PhoneNumberPossession/WebPhoneNumberPossessionCoordinator.cpp
 
 WebProcess/Plugins/PluginView.cpp @cost:6
@@ -786,11 +770,7 @@ WebProcess/Plugins/WebPluginInfoProvider.cpp
 WebProcess/Speech/SpeechRecognitionRealtimeMediaSourceManager.cpp
 
 WebProcess/Storage/RemoteWorkerFrameLoaderClient.cpp
-WebProcess/Storage/WebSWClientConnection.cpp @cost:4
 WebProcess/Storage/WebSWContextManagerConnection.cpp @cost:5
-WebProcess/Storage/WebSWOriginTable.cpp
-WebProcess/Storage/WebServiceWorkerFetchTaskClient.cpp
-WebProcess/Storage/WebServiceWorkerProvider.cpp
 WebProcess/Storage/WebSharedWorkerContextManagerConnection.cpp @cost:4
 WebProcess/Storage/WebSharedWorkerObjectConnection.cpp
 WebProcess/Storage/WebSharedWorkerProvider.cpp

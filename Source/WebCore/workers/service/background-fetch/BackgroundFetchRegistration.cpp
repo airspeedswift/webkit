@@ -256,4 +256,9 @@ bool BackgroundFetchRegistration::virtualHasPendingActivity() const
     return m_information.recordsAvailable;
 }
 
+void SWClientConnection::updateBackgroundFetchRegistrationInContext(ScriptExecutionContext& context, const BackgroundFetchInformation& information)
+{
+    BackgroundFetchRegistration::updateIfExisting(context, information);
+}
+
 } // namespace WebCore

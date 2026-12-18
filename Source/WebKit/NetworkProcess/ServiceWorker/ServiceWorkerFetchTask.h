@@ -26,26 +26,37 @@
 #pragma once
 
 #include "DownloadID.h"
+#include "DownloadManager.h"
+#include "FormDataReference.h"
+#include "NetworkLoad.h"
+#include "NetworkSession.h"
+#include "ServiceWorkerDownloadTask.h"
+#include "ServiceWorkerNavigationPreloader.h"
+#include "SharedBufferReference.h"
 #include "SharedPreferencesForWebProcess.h"
+#include "SwiftStateKey.h"
+#include "WebResourceLoaderMessages.h"
+#include "WebSWContextManagerConnectionMessages.h"
 #include <WebCore/DOMCacheEngine.h>
 #include <WebCore/FetchIdentifier.h>
 #include <WebCore/ResourceRequest.h>
+#include <WebCore/RetrieveRecordsOptions.h>
+#include <WebCore/SWServerRegistration.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/Timer.h>
 #include <pal/SessionID.h>
 #include <wtf/RawPointer.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/RunLoop.h>
 #include <wtf/StringPrintStream.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 
 namespace WebCore {
 class ResourceError;
 class ResourceRequest;
 class ResourceResponse;
 class SWServerRegistration;
-
-struct RetrieveRecordsOptions;
 }
 
 namespace IPC {
@@ -66,22 +77,35 @@ class DownloadManager;
 class NetworkResourceLoader;
 class NetworkSession;
 class NetworkStorageManager;
-class ServiceWorkerNavigationPreloader;
 class WebSWServerConnection;
 class WebSWServerToContextConnection;
 
-// The type sharedPreferencesForWebProcess() returns, as ServiceWorkerFetchTask.swift names it. The generated messages
-// headers declare it only for receivers with EnabledBy, and without the GPU process (GTK) none of those is visible here.
-using OptionalSharedPreferencesForWebProcess = std::optional<SharedPreferencesForWebProcess>;
-
-class SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerFetchTask.swift") ServiceWorkerFetchTask : public RefCountedAndCanMakeWeakPtr<ServiceWorkerFetchTask> {
-    WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerFetchTask);
+class SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerFetchTask.swift") ServiceWorkerFetchTask : public RefCountedAndCanMakeWeakPtr<ServiceWorkerFetchTask>, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ServiceWorkerFetchTask);
 public:
-    static RefPtr<ServiceWorkerFetchTask> fromNavigationPreloader(WebSWServerConnection&, NetworkResourceLoader&, const WebCore::ResourceRequest&, NetworkSession*);
-    static Ref<ServiceWorkerFetchTask> fromCache(NetworkResourceLoader&, NetworkStorageManager&, WebCore::ResourceRequest&&, String&&);
-    static Ref<ServiceWorkerFetchTask> create(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest&&, WebCore::SWServerConnectionIdentifier, WebCore::ServiceWorkerIdentifier, WebCore::SWServerRegistration&, NetworkSession*, bool isWorkerReady, bool shouldRaceNetworkAndFetchHandler);
+    using ServiceWorkerFetchTaskRef = Ref<ServiceWorkerFetchTask>;
+    using ServiceWorkerFetchTaskRefPtr = RefPtr<ServiceWorkerFetchTask>;
+    using IPCConnectionRefPtr = RefPtr<IPC::Connection>;
+    using NetworkSessionCheckedPtr = CheckedPtr<NetworkSession>;
+    using WeakPtrNetworkResourceLoader = WeakPtr<NetworkResourceLoader>;
+    using OptionalResourceError = std::optional<WebCore::ResourceError>;
+    using OptionalCacheRecord = std::optional<WebCore::DOMCacheEngine::Record>;
 
-    ~ServiceWorkerFetchTask();
+    String currentRequestHTTPMethod() const { return m_currentRequest.httpMethod(); }
+    static String errorDomainValue(const WebCore::ResourceError& e) { return e.domain(); }
+
+    IPC::FormDataReference currentRequestBody() const { return IPC::FormDataReference { m_currentRequest.httpBody() }; }
+
+    static RefPtr<ServiceWorkerFetchTask> fromNavigationPreloader(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest, NetworkSession*);
+    static Ref<ServiceWorkerFetchTask> fromCache(NetworkResourceLoader&, NetworkStorageManager&, WebCore::ResourceRequest, String);
+    static Ref<ServiceWorkerFetchTask> create(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest, WebCore::SWServerConnectionIdentifier, WebCore::ServiceWorkerIdentifier, WebCore::SWServerRegistration&, NetworkSession*, bool isWorkerReady, bool shouldRaceNetworkAndFetchHandler);
+
+    static WebCore::RetrieveRecordsOptions makeRetrieveRecordsOptions(WebCore::ResourceRequest req, WebCore::CrossOriginEmbedderPolicy coep, WebCore::DocumentIsolationPolicy dip, RefPtr<WebCore::SecurityOrigin> sourceOrigin)
+    {
+        return WebCore::RetrieveRecordsOptions { WTF::move(req), coep, dip, sourceOrigin.releaseNonNull() };
+    }
+
+    ~ServiceWorkerFetchTask() { cleanup(); }
 
     void start(WebSWServerToContextConnection&);
     void cancelFromClient();
@@ -101,7 +125,7 @@ public:
     void cannotHandle();
     void contextClosed();
 
-    bool convertToDownload(DownloadManager&, DownloadID, const WebCore::ResourceRequest&, const WebCore::ResourceResponse&);
+    bool convertToDownload(DownloadID, WebCore::ResourceRequest, WebCore::ResourceResponse);
 
     NODELETE MonotonicTime startTime() const;
 
@@ -111,15 +135,24 @@ public:
     enum class ShouldSetSource : bool { No, Yes };
 
 private:
-    ServiceWorkerFetchTask(WebSWServerConnection&, NetworkResourceLoader&, WebCore::ResourceRequest&&, WebCore::SWServerConnectionIdentifier, WebCore::ServiceWorkerIdentifier, WebCore::SWServerRegistration&, NetworkSession*, bool isWorkerReady, bool shouldRaceNetworkAndFetchHandler);
-    ServiceWorkerFetchTask(WebSWServerConnection&, NetworkResourceLoader&, RefPtr<ServiceWorkerNavigationPreloader>&&);
-    ServiceWorkerFetchTask(NetworkResourceLoader&, WebCore::ResourceRequest&&);
+    ServiceWorkerFetchTask(WebCore::ResourceRequest&& request, bool shouldRaceNetworkAndFetchHandler)
+        : m_fetchIdentifier(WebCore::FetchIdentifier::generate())
+        , m_currentRequest(WTF::move(request))
+        , m_shouldRaceNetworkAndFetchHandler(shouldRaceNetworkAndFetchHandler)
+    {
+    }
 
+    static Ref<ServiceWorkerFetchTask> allocate(WebCore::ResourceRequest request, bool shouldRaceNetworkAndFetchHandler)
+    {
+        return adoptRef(*new ServiceWorkerFetchTask(WTF::move(request), shouldRaceNetworkAndFetchHandler));
+    }
+
+    void cleanup();
     void didReceiveRedirectResponse(WebCore::ResourceResponse);
     void didReceiveResponse(WebCore::ResourceResponse, URL firstResponseURL, bool needsContinueDidReceiveResponseMessage);
     void didReceiveData(IPC::SharedBufferReference);
     void didReceiveDataFromPreloader(const WebCore::FragmentedSharedBuffer&);
-    NODELETE void didReceiveFormData(const IPC::FormDataReference&);
+    NODELETE void didReceiveFormData(IPC::FormDataReference);
     void didFinish(WebCore::NetworkLoadMetrics);
     void didFail(WebCore::ResourceError);
     void didNotHandle();
@@ -135,52 +168,42 @@ private:
     void loadResponseFromPreloader();
     void loadBodyFromPreloader();
     void cancelPreloadIfNecessary();
-    NetworkSession* session();
+    CheckedPtr<NetworkSession> checkedSession(); // NOLINT
     void preloadResponseIsReady();
 
     void workerClosed();
 
-    void loadFromCache(NetworkStorageManager&, WebCore::ClientOrigin&&, WebCore::RetrieveRecordsOptions&&, String&&);
-    void respondWithCacheResponse(std::optional<WebCore::DOMCacheEngine::Record>&&);
-    void finishLoadingWithCacheResponse(WebCore::DOMCacheEngine::Record&&);
     void sendData(WebCore::SharedBuffer&);
 
     NODELETE RefPtr<IPC::Connection> serviceWorkerConnection();
-    template<typename Message> bool sendToClient(Message&&);
 
     void sendNavigationPreloadUpdate();
     void processPreloadResponse();
 
-    // Swift cannot start, stop or read a WebCore::Timer.
-    void startTimeoutTimer();
+    void ensureAndStartTimeoutTimer(Seconds timeout)
+    {
+        if (!m_timeoutTimer)
+            lazyInitialize(m_timeoutTimer, makeUnique<WebCore::Timer>(*this, &ServiceWorkerFetchTask::timeoutTimerFired));
+        m_timeoutTimer->startOneShot(timeout);
+    }
     void stopTimeoutTimer()
     {
         if (m_timeoutTimer)
             m_timeoutTimer->stop();
     }
     bool isTimeoutTimerActive() const { return m_timeoutTimer && m_timeoutTimer->isActive(); }
-    // Swift cannot build the WTF::Function that waitForPreloadResponse() passes.
-    void waitForPreloadResponse();
-    // Points m_serviceWorkerConnection, a WeakPtr, at the connection, or clears it.
-    void setServiceWorkerConnection(WebSWServerToContextConnection*);
-    // Swift cannot move a value out of an std::optional.
-    bool finishLoadingWithPendingCacheResponse();
-    // Swift imports NetworkResourceLoader::parameters() as an unsafe pointer, and cannot pass OriginAccessPatterns or a
-    // CORPViolationReportContext pointer.
-    std::optional<WebCore::ResourceError> crossOriginResourcePolicyError(const WebCore::ResourceResponse&, const URL& firstResponseURL);
-    WebCore::ResourceRequest redirectedCurrentRequest(const WebCore::ResourceResponse&);
-    // Swift cannot name these messages, whose arguments have no Swift form.
-    void sendDidReceiveData(WebCore::SharedBuffer&);
-    void sendDidFinishResourceLoad(const WebCore::NetworkLoadMetrics&);
-    // Swift cannot make an ASCIILiteral.
-    static WebCore::ResourceError contextClosedError();
-    // Swift reads these const references as pointers.
-    bool preloadResponseIsSuccessful() const;
-    static String mimeType(const WebCore::ResourceResponse&);
-    static String errorDomain(const WebCore::ResourceError&);
-    // FIXME: (rdar://130765784) Swift takes a foreign reference's address only through unsafeBitCast, which is not
-    // memory safe, so it logs it as "%p" through this.
-    String logAddress() const { return WTF::toString(RawPointer(this)); } // RELEASE_LOG's "%p" of this.
+    WeakPtr<ServiceWorkerFetchTask> weakPtrForSwift() { return *this; }
+    static RefPtr<WebCore::SharedBuffer> extractCacheResponseBody(WebCore::DOMCacheEngine::Record record)
+    {
+        RefPtr<WebCore::SharedBuffer> result;
+        WTF::switchOn(WTF::move(record.responseBody), [&](std::nullptr_t) { }, [&](Ref<WebCore::FormData>&&) {
+            ASSERT_NOT_REACHED();
+            return;
+        }, [&](Ref<WebCore::SharedBuffer>&& data) {
+            result = WTF::move(data);
+        });
+        return result;
+    }
 
     WeakPtr<WebSWServerConnection> m_swServerConnection;
     WeakPtr<NetworkResourceLoader> m_loader;

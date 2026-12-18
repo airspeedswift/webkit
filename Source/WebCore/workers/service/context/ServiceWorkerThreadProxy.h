@@ -30,6 +30,7 @@
 #include <WebCore/FetchIdentifier.h>
 #include <WebCore/Page.h>
 #include <WebCore/PushSubscriptionData.h>
+#include <WebCore/SWClientConnection.h>
 #include <WebCore/ServiceWorkerDebuggable.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
 #include <WebCore/ServiceWorkerInspectorProxy.h>
@@ -51,6 +52,7 @@ class FetchLoader;
 class FetchLoaderClient;
 class PageConfiguration;
 class NotificationClient;
+class ServiceWorkerGlobalScope;
 class ServiceWorkerInspectorProxy;
 struct NotificationPayload;
 struct ServiceWorkerContextData;
@@ -101,6 +103,16 @@ public:
     NODELETE WEBCORE_EXPORT bool lastNavigationWasAppInitiated();
 
     WEBCORE_EXPORT void setInspectable(bool);
+
+    // FIXME: Move worker-thread task posting to Swift when ServiceWorkerContainer, ServiceWorkerGlobalScope, and WorkerInspectorController are in WebCore_Private.
+    void startThread();
+    void stopThread(WTF::VoidCompletionHandler&&);
+    void postDebuggerVoidTask(Function<void()>&&);
+    void postTaskToGlobalScope(Function<void(ServiceWorkerGlobalScope&)>&&);
+    void postStopRunningDebuggerTasks();
+    void postContainerBroadcast(const SWClientConnection::ContainerBroadcast&);
+
+    NO_RETURN_DUE_TO_CRASH static void terminateProcessForFailedWorkerTermination();
 
 #if ENABLE(REMOTE_INSPECTOR)
     ServiceWorkerDebuggable& remoteDebuggable() { return m_remoteDebuggable; }

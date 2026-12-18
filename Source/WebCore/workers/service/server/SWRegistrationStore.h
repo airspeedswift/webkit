@@ -57,7 +57,7 @@ public:
     virtual void closeFiles(VoidCompletionHandlerArgument) = 0;
     virtual void importRegistrationsForOrigin(SecurityOriginData, ImportRegistrationsCallbackArgument) = 0;
     virtual void importOriginList(ImportOriginListCallbackArgument) = 0;
-    virtual void updateRegistration(const ServiceWorkerContextData&) = 0;
+    virtual void updateRegistration(ServiceWorkerContextDataArgument) = 0;
     virtual void removeRegistration(ServiceWorkerRegistrationKey) = 0;
     virtual void retrieveWorkerScripts(ServiceWorkerIdentifier, ServiceWorkerRegistrationKey, URL scriptURL, Vector<URL> importedScriptURLs, RetrieveWorkerScriptsCallbackArgument) = 0;
 

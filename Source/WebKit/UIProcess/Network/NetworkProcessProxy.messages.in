@@ -25,7 +25,8 @@
     DispatchedTo=UI,
     ExceptionForEnabledBy,
     SwiftImplementation,
-    CxxDecodedTakers
+    CxxDecodedTakers,
+    CxxSenders
 ]
 messages -> NetworkProcessProxy WantsDispatchMessage {
     DidReceiveAuthenticationChallenge(PAL::SessionID sessionID, [CxxDecoded] WebKit::WebPageProxyIdentifier pageID, [CxxDecoded] std::optional<WebCore::SecurityOriginData> topOrigin, [CxxDecoded] WebCore::AuthenticationChallenge challenge, bool negotiatedLegacyTLS, [CxxDecoded] WebKit::AuthenticationChallengeIdentifier challengeID) SentFromCxx SwiftTypes

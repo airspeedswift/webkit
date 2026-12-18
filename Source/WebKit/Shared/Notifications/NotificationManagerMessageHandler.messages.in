@@ -23,19 +23,20 @@
 [
     ExceptionForDispatchedFrom,
     ExceptionForDispatchedTo,
-    SharedPreferencesNeedsConnection
+    SharedPreferencesNeedsConnection,
+    CxxSenders
 ]
 messages -> NotificationManagerMessageHandler {
 #if ENABLE(NOTIFICATIONS)
     [EnabledBy=NotificationsEnabled] ShowNotification(struct WebCore::NotificationData notificationData, RefPtr<WebCore::NotificationResources> notificationResources) -> ()
-    [EnabledBy=NotificationsEnabled] CancelNotification(WebCore::SecurityOriginData origin, WTF::UUID notificationID)
+    [EnabledBy=NotificationsEnabled] CancelNotification(WebCore::SecurityOriginData origin, WTF::UUID notificationID) SentFromCxx
     [EnabledBy=NotificationsEnabled] ClearNotifications(Vector<WTF::UUID> notificationIDs)
     [EnabledBy=NotificationsEnabled] DidDestroyNotification(WTF::UUID notificationID)
     [EnabledBy=NotificationsEnabled] PageWasNotifiedOfNotificationPermission()
     [EnabledBy=NotificationsEnabled] RequestPermission(WebCore::SecurityOriginData origin) -> (bool granted)
 #endif
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
-    [EnabledBy=BuiltInNotificationsEnabled] SetAppBadge(WebCore::SecurityOriginData origin, std::optional<uint64_t> badge)
+    [EnabledBy=BuiltInNotificationsEnabled] SetAppBadge(WebCore::SecurityOriginData origin, std::optional<uint64_t> badge) SentFromCxx
     [EnabledBy=BuiltInNotificationsEnabled] GetPermissionState(WebCore::SecurityOriginData origin) -> (enum:uint8_t WebCore::PushPermissionState permission)
     [EnabledBy=BuiltInNotificationsEnabled] GetPermissionStateSync(WebCore::SecurityOriginData origin) -> (enum:uint8_t WebCore::PushPermissionState permission) Synchronous
 #endif

@@ -29,6 +29,7 @@
 #include <WebCore/BackgroundFetchOptions.h>
 #include <WebCore/BackgroundFetchRecordIdentifier.h>
 #include <WebCore/ExceptionData.h>
+#include <WebCore/MIMETypeRegistry.h>
 #include <WebCore/NavigationPreloadState.h>
 #include <WebCore/NotificationData.h>
 #include <WebCore/PushPermissionState.h>
@@ -46,6 +47,8 @@
 #include <wtf/NativePromise.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCounted.h>
+#include <wtf/RefPtr.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -56,6 +59,7 @@ class ScriptExecutionContext;
 class SerializedScriptValue;
 class ServiceWorkerContainer;
 class ServiceWorkerRegistration;
+class SharedBuffer;
 enum class ServiceWorkerRegistrationState : uint8_t;
 enum class ServiceWorkerState : uint8_t;
 enum class ShouldNotifyWhenResolved : bool;
@@ -69,6 +73,7 @@ struct ClientOrigin;
 struct ExceptionData;
 struct MessageWithMessagePorts;
 struct NotificationData;
+struct ResourceResponseData;
 struct RetrieveRecordsOptions;
 struct ServiceWorkerClientData;
 struct ServiceWorkerClientPendingMessage;
@@ -78,7 +83,7 @@ struct ServiceWorkerRoute;
 struct WorkerFetchResult;
 template<typename> class ExceptionOr;
 
-class SWClientConnection : public RefCounted<SWClientConnection> {
+class SWIFT_PRIVATE_FILEID("WebCore/SWClientConnection.swift") SWClientConnection : public RefCounted<SWClientConnection> {
 public:
     WEBCORE_EXPORT virtual ~SWClientConnection();
 
@@ -184,6 +189,65 @@ public:
     using AddRoutePromise = NativePromise<void, ExceptionData>;
     virtual Ref<AddRoutePromise> addRoutes(ServiceWorkerRegistrationIdentifier, Vector<ServiceWorkerRoute>&&) = 0;
 
+    using OptionalServiceWorkerRegistrationData = std::optional<ServiceWorkerRegistrationData>;
+    using CookieChangeSubscriptionVector = Vector<CookieChangeSubscription>;
+    using BackgroundFetchRequestVector = Vector<BackgroundFetchRequest>;
+    using BackgroundFetchRecordInformationVector = Vector<BackgroundFetchRecordInformation>;
+    using ExceptionOrBool = ExceptionOr<bool>;
+    using ExceptionOrVoid = ExceptionOr<void>;
+    using ExceptionOrPushSubscriptionData = ExceptionOr<PushSubscriptionData>;
+    using ExceptionOrOptionalPushSubscriptionData = ExceptionOr<std::optional<PushSubscriptionData>>;
+    using ExceptionOrPushPermissionState = ExceptionOr<PushPermissionState>;
+#if ENABLE(NOTIFICATION_EVENT)
+    using ExceptionOrNotificationDataVector = ExceptionOr<Vector<NotificationData>>;
+#endif
+    using ExceptionOrNavigationPreloadState = ExceptionOr<NavigationPreloadState>;
+    using ExceptionOrOptionalBackgroundFetchInformation = ExceptionOr<std::optional<BackgroundFetchInformation>>;
+    using ExceptionOrResourceResponseData = ExceptionOr<ResourceResponseData>;
+    using ExceptionOrCookieChangeSubscriptionVector = ExceptionOr<Vector<CookieChangeSubscription>>;
+
+    static std::expected<RefPtr<SharedBuffer>, ResourceError> makeExpectedResponseBody(SharedBuffer* buffer) { return RefPtr { buffer }; }
+    static SharedBuffer* expectedResponseBodyBuffer(const std::expected<RefPtr<SharedBuffer>, ResourceError>& result) { return result.has_value() ? result.value().get() : nullptr; }
+    static ResourceError expectedResponseBodyError(const std::expected<RefPtr<SharedBuffer>, ResourceError>& result) { return result.has_value() ? ResourceError { } : result.error().isolatedCopy(); }
+    static bool isSupportedJavaScriptMIMEType(const String& mimeType) { return MIMETypeRegistry::isSupportedJavaScriptMIMEType(mimeType); }
+    static ExceptionOr<ResourceResponse> fromCrossThreadResponse(ExceptionOrResourceResponseData&& data) { return data.hasException() ? ExceptionOr<ResourceResponse> { data.releaseException() } : ExceptionOr<ResourceResponse> { ResourceResponse::fromCrossThreadData(data.releaseReturnValue()) }; }
+    static ExceptionOrResourceResponseData toCrossThreadResponse(ExceptionOr<ResourceResponse>&& result) { return result.hasException() ? ExceptionOrResourceResponseData { result.releaseException().isolatedCopy() } : ExceptionOrResourceResponseData { result.releaseReturnValue().crossThreadData() }; }
+
+    struct ContainerBroadcast {
+        enum class Kind : uint8_t {
+            UpdateRegistrationState,
+            UpdateWorkerState,
+            FireUpdateFoundEvent,
+            SetRegistrationLastUpdateTime,
+            SetRegistrationUpdateViaCache,
+            UpdateBackgroundFetchRegistration,
+            RegisterServiceWorkerClients,
+        };
+        ContainerBroadcast() = default;
+        Kind kind { Kind::RegisterServiceWorkerClients };
+        ServiceWorkerRegistrationIdentifier registrationIdentifier { MarkableTraits<ServiceWorkerRegistrationIdentifier>::emptyValue() };
+        ServiceWorkerRegistrationState registrationState { ServiceWorkerRegistrationState::Installing };
+        OptionalServiceWorkerData serviceWorkerData;
+        ServiceWorkerIdentifier workerIdentifier { MarkableTraits<ServiceWorkerIdentifier>::emptyValue() };
+        ServiceWorkerState workerState { ServiceWorkerState::Parsed };
+        WallTime lastUpdateTime;
+        ServiceWorkerUpdateViaCache updateViaCache { ServiceWorkerUpdateViaCache::Imports };
+        std::optional<BackgroundFetchInformation> backgroundFetchInformation;
+    };
+
+    static void applyContainerBroadcast(ScriptExecutionContext&, const ContainerBroadcast&);
+    static void updateBackgroundFetchRegistrationInContext(ScriptExecutionContext&, const BackgroundFetchInformation&);
+    static void forEachDedicatedWorker(NOESCAPE const Function<Function<void(ScriptExecutionContext&)>()>&);
+
+    static bool dispatchToJob(ServiceWorkerOrClientIdentifier, ServiceWorkerJobIdentifier, Function<void(Ref<ServiceWorkerJob>)>&&);
+    static void postMessageToClient(ScriptExecutionContextIdentifier, MessageWithMessagePorts, ServiceWorkerData, SecurityOriginData, CompletionHandlerCallingScopeArgument);
+    static void broadcastContainerUpdate(bool includeServiceWorkers, ContainerBroadcast);
+    static void updateControllerForClient(ScriptExecutionContextIdentifier, const OptionalServiceWorkerData&);
+    static String localizedDescription(const ResourceError& error) { return error.localizedDescription(); }
+#if ENABLE(CONTENT_EXTENSIONS)
+    static void reportNetworkUsageToDocument(ScriptExecutionContextIdentifier, uint64_t);
+#endif
+
 protected:
     WEBCORE_EXPORT SWClientConnection();
 
@@ -203,17 +267,17 @@ protected:
     WEBCORE_EXPORT void reportNetworkUsageToWorkerClient(ScriptExecutionContextIdentifier, uint64_t bytesTransferredOverNetwork);
 #endif
 
+public:
     WEBCORE_EXPORT void clearPendingJobs();
     void setIsClosed() { m_isClosed = true; }
 
 private:
     virtual void scheduleJobInServer(ServiceWorkerJobData) = 0;
 
-    enum class IsJobComplete : bool { No, Yes };
-    bool postTaskForJob(ServiceWorkerJobIdentifier, IsJobComplete, Function<void(ServiceWorkerJob&)>&&);
+    void destroySwiftState();
 
     bool m_isClosed { false };
-    HashMap<ServiceWorkerJobIdentifier, ServiceWorkerOrClientIdentifier> m_scheduledJobSources;
+    const AtomicObjectIdentifier<SWClientConnection> m_swiftKey { AtomicObjectIdentifier<SWClientConnection>::generate() };
 };
 
 } // namespace WebCore

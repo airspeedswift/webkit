@@ -126,6 +126,7 @@ public:
     void pendingStreamError();
 
     WebCore::PendingStreamState* pendingStreamState() const LIFETIME_BOUND { return m_pendingStreamState.get(); }
+    RefPtr<WebCore::PendingStreamState> protectedPendingStreamState() const { return m_pendingStreamState; }
 
     void setResponse(WebCore::ResourceResponse&& response) { m_response = WTF::move(response); }
     const WebCore::ResourceResponse& response() const LIFETIME_BOUND { return m_response; }
@@ -137,6 +138,21 @@ public:
     WebCore::PageIdentifier pageID() const { return m_parameters.webPageID; }
     WebPageProxyIdentifier webPageProxyID() const { return m_parameters.webPageProxyID; }
     const NetworkResourceLoadParameters& parameters() const LIFETIME_BOUND { return m_parameters; }
+    WebCore::ServiceWorkersMode serviceWorkersMode() const { return m_parameters.serviceWorkersMode; }
+    WebCore::FetchOptions fetchOptions() const { return m_parameters.options; }
+    WebCore::SecurityOriginData topOriginForServiceWorkers(const WebCore::ResourceRequest& request) const { return m_parameters.topOriginForServiceWorkers(request); }
+    std::optional<WebCore::ServiceWorkerRegistrationIdentifier> serviceWorkerRegistrationIdentifier() const { return m_parameters.serviceWorkerRegistrationIdentifier; }
+    Vector<String> frameAncestorOriginStrings() const
+    {
+        return m_parameters.frameAncestorOrigins.map([](auto& origin) { return origin->toString(); });
+    }
+    bool globalPrivacyControlEnabled() const { return m_parameters.globalPrivacyControlEnabled; }
+    OptionSet<WebCore::HTTPHeadersToKeepFromCleaning> httpHeadersToKeep() const { return m_parameters.httpHeadersToKeep; }
+    std::optional<WebCore::FetchIdentifier> navigationPreloadIdentifier() const { return m_parameters.navigationPreloadIdentifier; }
+    WebCore::CrossOriginEmbedderPolicy crossOriginEmbedderPolicy() const { return m_parameters.crossOriginEmbedderPolicy; }
+    WebCore::DocumentIsolationPolicy documentIsolationPolicy() const { return m_parameters.documentIsolationPolicy; }
+    NetworkLoadParameters networkLoadParametersCopy() const { return m_parameters.networkLoadParameters(); }
+    std::optional<WebCore::ResourceError> checkCrossOriginResourcePolicyForFetchTask(const URL& requestURL, const WebCore::ResourceResponse&, const URL& firstResponseURL);
     NetworkResourceLoadIdentifier identifier() const { return m_resourceLoadID; }
     const URL& firstResponseURL() const LIFETIME_BOUND { return m_firstResponseURL; }
     const URL& contextURLForReport() const LIFETIME_BOUND;

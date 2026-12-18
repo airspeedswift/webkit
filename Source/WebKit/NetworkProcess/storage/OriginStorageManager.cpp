@@ -35,7 +35,7 @@
 #include "LocalStorageManager.h"
 #include "Logging.h"
 #include "MemoryStorageArea.h"
-#include "ServiceWorkerStorageManager.h"
+#include <WebCore/SWRegistrationDatabase.h>
 #include "SessionStorageManager.h"
 #include "StorageAreaRegistry.h"
 #include "UnifiedOriginStorageLevel.h"
@@ -86,7 +86,8 @@ public:
     CacheStorageManager& cacheStorageManager(CacheStorageRegistry&, const WebCore::ClientOrigin&, CacheStorageManager::QuotaCheckFunction&&, Ref<WorkQueue>&&);
     NODELETE CacheStorageManager* existingCacheStorageManager() { return m_cacheStorageManager.get(); }
     BackgroundFetchStoreManager& backgroundFetchManager(Ref<WorkQueue>&&, BackgroundFetchStoreManager::QuotaCheckFunction&&);
-    ServiceWorkerStorageManager& serviceWorkerStorageManager();
+    WebCore::SWRegistrationDatabase* serviceWorkerDatabase();
+    void closeServiceWorkerFiles() { m_serviceWorkerDatabase = nullptr; }
     uint64_t cacheStorageSize();
     void closeCacheStorageManager();
     bool isActive() const;
@@ -128,7 +129,7 @@ private:
     UnifiedOriginStorageLevel m_level;
     const RefPtr<BackgroundFetchStoreManager> m_backgroundFetchManager;
     String m_resolvedBackgroundFetchStoragePath;
-    const std::unique_ptr<ServiceWorkerStorageManager> m_serviceWorkerStorageManager;
+    std::unique_ptr<WebCore::SWRegistrationDatabase> m_serviceWorkerDatabase;
     NO_UNIQUE_ADDRESS ThreadLikeAssertion m_ownerQueue;
 };
 
@@ -270,14 +271,16 @@ BackgroundFetchStoreManager& OriginStorageManager::StorageBucket::backgroundFetc
     return *m_backgroundFetchManager;
 }
 
-ServiceWorkerStorageManager& OriginStorageManager::StorageBucket::serviceWorkerStorageManager()
+WebCore::SWRegistrationDatabase* OriginStorageManager::StorageBucket::serviceWorkerDatabase()
 {
     RELEASE_ASSERT(m_level >= UnifiedOriginStorageLevel::Standard);
 
-    if (!m_serviceWorkerStorageManager)
-        lazyInitialize(m_serviceWorkerStorageManager, makeUnique<ServiceWorkerStorageManager>(resolvedPath(WebsiteDataType::ServiceWorkerRegistrations)));
+    if (!m_serviceWorkerDatabase) {
+        if (auto path = resolvedPath(WebsiteDataType::ServiceWorkerRegistrations); !path.isEmpty())
+            m_serviceWorkerDatabase = makeUnique<WebCore::SWRegistrationDatabase>(path);
+    }
 
-    return *m_serviceWorkerStorageManager;
+    return m_serviceWorkerDatabase.get();
 }
 
 bool OriginStorageManager::StorageBucket::isActive() const
@@ -417,8 +420,10 @@ void OriginStorageManager::StorageBucket::deleteData(OptionSet<WebsiteDataType> 
     if (types.contains(WebsiteDataType::DOMCache))
         deleteCacheStorageData(modifiedSinceTime);
 
-    if (types.contains(WebsiteDataType::ServiceWorkerRegistrations) && m_level >= UnifiedOriginStorageLevel::Standard)
-        serviceWorkerStorageManager().clearAllRegistrations();
+    if (types.contains(WebsiteDataType::ServiceWorkerRegistrations) && m_level >= UnifiedOriginStorageLevel::Standard) {
+        if (auto* database = serviceWorkerDatabase())
+            database->deleteAllFiles();
+    }
 }
 
 void OriginStorageManager::StorageBucket::deleteFileSystemStorageData(WallTime modifiedSinceTime)
@@ -786,9 +791,14 @@ BackgroundFetchStoreManager& OriginStorageManager::backgroundFetchManager(Ref<Wo
     });
 }
 
-ServiceWorkerStorageManager& OriginStorageManager::serviceWorkerStorageManager()
+WebCore::SWRegistrationDatabase* OriginStorageManager::serviceWorkerDatabase()
 {
-    return defaultBucket().serviceWorkerStorageManager();
+    return defaultBucket().serviceWorkerDatabase();
+}
+
+void OriginStorageManager::closeServiceWorkerFiles()
+{
+    defaultBucket().closeServiceWorkerFiles();
 }
 
 String OriginStorageManager::resolvedPath(WebsiteDataType type)

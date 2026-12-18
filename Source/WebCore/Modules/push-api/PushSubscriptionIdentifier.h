@@ -50,10 +50,14 @@ struct PushSubscriptionSetIdentifier {
     PushSubscriptionSetIdentifier isolatedCopy() const &;
     PushSubscriptionSetIdentifier isolatedCopy() &&;
 
-    WEBCORE_EXPORT String debugDescription() const;
+    std::optional<WTF::UUID> optionalDataStoreIdentifier() const { return dataStoreIdentifier; }
+
+    // FIXME: Implement debugDescription directly on PushSubscriptionSetIdentifier when Swift supports value-type @cxx @implementation safely.
+    WEBCORE_EXPORT static String debugDescriptionFor(PushSubscriptionSetIdentifier);
+    String debugDescription() const { return debugDescriptionFor(*this); }
 };
 
-WEBCORE_EXPORT String makePushTopic(const PushSubscriptionSetIdentifier&, const String& scope);
+WEBCORE_EXPORT String makePushTopic(PushSubscriptionSetIdentifier, String scope);
 
 inline bool PushSubscriptionSetIdentifier::operator==(const PushSubscriptionSetIdentifier& other) const
 {

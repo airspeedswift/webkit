@@ -44,7 +44,7 @@
 #include <wtf/Identified.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/URLHash.h>
 #include <wtf/WeakPtr.h>
 
@@ -61,24 +61,31 @@ struct ServiceWorkerJobDataIdentifier;
 enum class WorkerThreadMode : bool;
 
 class SWIFT_PRIVATE_FILEID("WebCore/SWServerToContextConnection.swift") SWServerToContextConnection : public RefCountedAndCanMakeWeakPtr<SWServerToContextConnection>, public Identified<SWServerToContextConnectionIdentifier> {
-    WTF_MAKE_TZONE_ALLOCATED(SWServerToContextConnection);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(SWServerToContextConnection);
 public:
-    WEBCORE_EXPORT virtual ~SWServerToContextConnection();
+    virtual ~SWServerToContextConnection() = default;
 
-    NODELETE WEBCORE_EXPORT SWServer* server() const;
+    NODELETE inline SWServer* server() const;
+    RegistrableDomain registrableDomainCopy() const { return m_site.domain(); }
+    Site siteCopy() const { return m_site; }
 
     // This flag gets set when the service worker process is no longer clean (because it has loaded several eTLD+1s).
     bool shouldTerminateWhenPossible() const { return m_shouldTerminateWhenPossible; }
     bool terminateWhenPossible();
 
     // Messages to the SW host process
-    virtual void installServiceWorkerContext(const ServiceWorkerContextData&, const ServiceWorkerData&, const String& userAgent, WorkerThreadMode, OptionSet<AdvancedPrivacyProtections>) = 0;
+    struct FirePushEventReply {
+        bool wasProcessed;
+        std::optional<NotificationPayload> payload;
+    };
+    using FirePushEventCallbackArgument = MoveOnlyArgument<CompletionHandler<void(FirePushEventReply)>>;
+    virtual void installServiceWorkerContext(ServiceWorkerContextDataArgument, ServiceWorkerData, String userAgent, WorkerThreadMode, OptionSet<AdvancedPrivacyProtections>) = 0;
     virtual void updateAppInitiatedValue(ServiceWorkerIdentifier, LastNavigationWasAppInitiated) = 0;
     virtual void fireInstallEvent(ServiceWorkerIdentifier) = 0;
     virtual void fireActivateEvent(ServiceWorkerIdentifier) = 0;
     virtual void terminateWorker(ServiceWorkerIdentifier) = 0;
     virtual void didSaveScriptsToDisk(ServiceWorkerIdentifier, const ScriptBuffer&, const MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>& importedScripts) = 0;
-    virtual void firePushEvent(ServiceWorkerIdentifier, const std::optional<Vector<uint8_t>>&, std::optional<NotificationPayload>&&, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&&) = 0;
+    virtual void firePushEvent(ServiceWorkerIdentifier, std::optional<Vector<uint8_t>>, std::optional<NotificationPayload>, FirePushEventCallbackArgument) = 0;
     virtual void fireNotificationEvent(ServiceWorkerIdentifier, NotificationData, NotificationEventType, BoolCompletionHandlerArgument) = 0;
     virtual void fireBackgroundFetchEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument) = 0;
     virtual void fireBackgroundFetchClickEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument) = 0;
@@ -125,7 +132,13 @@ public:
 #endif
 
 protected:
-    WEBCORE_EXPORT SWServerToContextConnection(SWServer&, Site&&, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier);
+    template<typename Server = SWServer>
+    SWServerToContextConnection(Server& server, Site&& site, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier)
+        : m_server(server)
+        , m_site(WTF::move(site))
+        , m_serviceWorkerPageIdentifier(serviceWorkerPageIdentifier)
+    {
+    }
 
 private:
     WeakPtr<WebCore::SWServer> m_server;

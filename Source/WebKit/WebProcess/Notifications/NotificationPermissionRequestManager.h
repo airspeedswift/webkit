@@ -26,13 +26,17 @@
 #ifndef NotificationPermissionRequestManager_h
 #define NotificationPermissionRequestManager_h
 
+#include "SwiftStateKey.h"
+#include "WebPageProxyMessages.h"
+#include "WebProcess.h"
 #include <WebCore/NotificationClient.h>
 #include <WebCore/NotificationPermissionCallback.h>
+#include <WebCore/PageIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
-#include <wtf/HashMap.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -44,43 +48,41 @@ namespace WebKit {
 class WebPage;
 
 /// FIXME: Need to keep a queue of pending notifications which permission is still being requested.
-class NotificationPermissionRequestManager : public RefCounted<NotificationPermissionRequestManager> {
+class SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerNotifications.swift") NotificationPermissionRequestManager : public RefCounted<NotificationPermissionRequestManager>, public SwiftStateKey {
 public:
-    static Ref<NotificationPermissionRequestManager> create(WebPage*);
-    ~NotificationPermissionRequestManager();
-
     using Permission = WebCore::NotificationClient::Permission;
     using PermissionHandler = WebCore::NotificationClient::PermissionHandler;
     using PermissionHandlerArgument = WTF::MoveOnlyArgument<PermissionHandler>;
 
+    template<typename Page = WebPage>
+    static Ref<NotificationPermissionRequestManager> create(Page* page)
+    {
+        return adoptRef(*new NotificationPermissionRequestManager(page ? std::optional { page->identifier() } : std::nullopt));
+    }
+
+    ~NotificationPermissionRequestManager() { destroyState(); }
+
 #if ENABLE(NOTIFICATIONS)
     void startRequest(WebCore::SecurityOriginData, PermissionHandlerArgument);
 #endif
-    
-    Permission permissionLevel(const WebCore::SecurityOriginData&);
 
     // For testing purposes only.
     void setPermissionLevelForTesting(String originString, bool allowed);
     void removeAllPermissionsForTesting();
-    
+
 private:
-    NotificationPermissionRequestManager(WebPage*);
+    explicit NotificationPermissionRequestManager(std::optional<WebCore::PageIdentifier> pageIdentifier)
+        : m_pageIdentifier(pageIdentifier)
+    { }
 
-#if ENABLE(NOTIFICATIONS)
-    using PermissionHandlers = Vector<PermissionHandler>;
-    static void callPermissionHandlersWith(PermissionHandlers&, Permission);
+    void destroyState();
+    static void sendRequestNotificationPermission(IPC::Connection& connection, uint64_t pageID, const String& originString, CompletionHandler<void(bool)>&& cb)
+    {
+        connection.sendWithAsyncReply(Messages::WebPageProxy::RequestNotificationPermission(originString), WTF::move(cb), pageID);
+    }
 
-    HashMap<WebCore::SecurityOriginData, PermissionHandlers> m_requestsPerOrigin;
-    WeakPtr<WebPage> m_page;
-#endif
+    std::optional<WebCore::PageIdentifier> m_pageIdentifier;
 };
-
-inline bool isRequestIDValid(uint64_t id)
-{
-    // This check makes sure that the ID is not equal to values needed by
-    // HashMap for bucketing.
-    return id && id != static_cast<uint64_t>(-1);
-}
 
 } // namespace WebKit
 

@@ -25,44 +25,75 @@
 
 #pragma once
 
+#include <WebCore/ClientOrigin.h>
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/Hasher.h>
 #include <wtf/URL.h>
 
 namespace WebCore {
 
-struct ClientOrigin;
-class RegistrableDomain;
-
-class ServiceWorkerRegistrationKey {
+class SWIFT_PRIVATE_FILEID("WebCore/ServiceWorkerData.swift") ServiceWorkerRegistrationKey {
 public:
     ServiceWorkerRegistrationKey() = default;
-    WEBCORE_EXPORT ServiceWorkerRegistrationKey(SecurityOriginData&& topOrigin, URL&& scope);
+    ServiceWorkerRegistrationKey(SecurityOriginData topOrigin, URL scope)
+        : m_topOrigin(WTF::move(topOrigin))
+        , m_scope(WTF::move(scope))
+    {
+        ASSERT(!m_scope.hasFragmentIdentifier());
+    }
 
     NODELETE WEBCORE_EXPORT static ServiceWorkerRegistrationKey emptyKey();
 
     friend bool operator==(const ServiceWorkerRegistrationKey&, const ServiceWorkerRegistrationKey&) = default;
     bool isEmpty() const { return *this == emptyKey(); }
-    WEBCORE_EXPORT bool isMatching(const SecurityOriginData& topOrigin, const URL& clientURL) const;
-    bool originIsMatching(const SecurityOriginData& topOrigin, const URL& clientURL) const;
+    bool isMatching(const SecurityOriginData& topOrigin, const URL& clientURL) const
+    {
+        return originIsMatching(topOrigin, clientURL) && clientURL.string().startsWith(m_scope.string());
+    }
+    bool originIsMatching(const SecurityOriginData& topOrigin, const URL& clientURL) const
+    {
+        if (topOrigin != m_topOrigin)
+            return false;
+
+        return protocolHostAndPortAreEqual(clientURL, m_scope);
+    }
     size_t scopeLength() const { return m_scope.string().length(); }
 
-    WEBCORE_EXPORT ClientOrigin clientOrigin() const;
+    ClientOrigin clientOrigin() const
+    {
+        return ClientOrigin { m_topOrigin, SecurityOriginData::fromURL(m_scope) };
+    }
     const SecurityOriginData& topOrigin() const LIFETIME_BOUND { return m_topOrigin; }
-    WEBCORE_EXPORT RegistrableDomain firstPartyForCookies() const;
+    SecurityOriginData topOriginCopy() const { return m_topOrigin; }
+    RegistrableDomain firstPartyForCookies() const
+    {
+        return RegistrableDomain::uncheckedCreateFromHost(m_topOrigin.host());
+    }
     const URL& scope() const LIFETIME_BOUND { return m_scope; }
+    URL scopeCopy() const { return m_scope; }
     void setScope(URL&& scope) { m_scope = WTF::move(scope); }
 
-    bool relatesToOrigin(const SecurityOriginData&) const;
+    bool relatesToOrigin(const SecurityOriginData& securityOrigin) const
+    {
+        if (m_topOrigin == securityOrigin)
+            return true;
 
-    WEBCORE_EXPORT ServiceWorkerRegistrationKey isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerRegistrationKey isolatedCopy() &&;
+        return SecurityOriginData::fromURL(m_scope) == securityOrigin;
+    }
 
-    String toDatabaseKey() const;
-    WEBCORE_EXPORT static std::optional<ServiceWorkerRegistrationKey> fromDatabaseKey(const String&);
+    WEBCORE_EXPORT static ServiceWorkerRegistrationKey isolatedCopyOf(ServiceWorkerRegistrationKey);
+    ServiceWorkerRegistrationKey isolatedCopy() const & { return isolatedCopyOf(*this); }
+    ServiceWorkerRegistrationKey isolatedCopy() && { return isolatedCopyOf(WTF::move(*this)); }
+
+    static String toDatabaseKey(ServiceWorkerRegistrationKey);
+    String toDatabaseKey() const { return toDatabaseKey(*this); }
+    WEBCORE_EXPORT static std::optional<ServiceWorkerRegistrationKey> fromDatabaseKey(String);
 
 #if !LOG_DISABLED
-    String loggingString() const;
+    String loggingString() const
+    {
+        return makeString(m_topOrigin.debugString(), '-', m_scope.string());
+    }
 #endif
 
 private:
@@ -71,6 +102,8 @@ private:
     SecurityOriginData m_topOrigin;
     URL m_scope;
 };
+
+using OptionalServiceWorkerRegistrationKey = std::optional<ServiceWorkerRegistrationKey>;
 
 inline void add(Hasher& hasher, const ServiceWorkerRegistrationKey& key)
 {

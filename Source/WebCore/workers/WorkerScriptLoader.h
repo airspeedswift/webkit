@@ -84,6 +84,7 @@ public:
     const String& referrerPolicy() const LIFETIME_BOUND { return m_referrerPolicy; }
     const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const LIFETIME_BOUND { return m_crossOriginEmbedderPolicy; }
     const URL& url() const LIFETIME_BOUND { return m_url; }
+    URL urlCopy() const { return m_url; }
     NODELETE const URL& responseURL() const;
     ResourceResponse::Source responseSource() const { return m_responseSource; }
     bool isRedirected() const { return m_isRedirected; }
@@ -93,6 +94,7 @@ public:
     bool failed() const { return m_failed; }
     ResourceLoaderIdentifier identifier() const { return *m_identifier; }
     const ResourceError& error() const LIFETIME_BOUND { return m_error; }
+    ResourceError errorCopy() const { return m_error; }
 
     WorkerFetchResult fetchResult() const;
 

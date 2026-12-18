@@ -39,8 +39,9 @@ struct ServiceWorkerData {
     ServiceWorkerState state;
     WorkerType type;
 
-    WEBCORE_EXPORT ServiceWorkerData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerData isolatedCopy() &&;
+    WEBCORE_EXPORT static ServiceWorkerData isolatedCopyOf(ServiceWorkerData);
+    ServiceWorkerData isolatedCopy() const & { return isolatedCopyOf(*this); }
+    ServiceWorkerData isolatedCopy() && { return isolatedCopyOf(WTF::move(*this)); }
 };
 
 using OptionalServiceWorkerData = std::optional<ServiceWorkerData>;

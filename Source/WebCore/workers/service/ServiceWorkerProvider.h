@@ -27,6 +27,7 @@
 
 #include <WebCore/ServiceWorkerIdentifier.h>
 #include <wtf/Forward.h>
+#include <wtf/MainThread.h>
 
 namespace WebCore {
 
@@ -36,10 +37,19 @@ class ServiceWorkerJob;
 
 class WEBCORE_EXPORT ServiceWorkerProvider {
 public:
-    virtual ~ServiceWorkerProvider();
+    virtual ~ServiceWorkerProvider() = default;
 
-    NODELETE static ServiceWorkerProvider& singleton();
-    NODELETE static void setSharedProvider(ServiceWorkerProvider&);
+    NODELETE static ServiceWorkerProvider& singleton()
+    { // NOLINT
+        ASSERT(isMainThread());
+        RELEASE_ASSERT(sharedProvider);
+        return *sharedProvider;
+    }
+
+    NODELETE static void setSharedProvider(ServiceWorkerProvider& newProvider)
+    { // NOLINT
+        sharedProvider = &newProvider;
+    }
 
     virtual Ref<SWClientConnection> serviceWorkerConnection() = 0;
     virtual RefPtr<SWClientConnection> existingServiceWorkerConnection() = 0;
@@ -48,7 +58,11 @@ public:
     void setMayHaveRegisteredServiceWorkers() { m_mayHaveRegisteredServiceWorkers = true; }
 
 private:
+    inline static ServiceWorkerProvider* sharedProvider { nullptr };
     bool m_mayHaveRegisteredServiceWorkers { false };
 };
+
+inline Ref<SWClientConnection> sharedServiceWorkerConnection() { return ServiceWorkerProvider::singleton().serviceWorkerConnection(); }
+inline RefPtr<SWClientConnection> existingSharedServiceWorkerConnection() { return ServiceWorkerProvider::singleton().existingServiceWorkerConnection(); }
 
 } // namespace WebCore

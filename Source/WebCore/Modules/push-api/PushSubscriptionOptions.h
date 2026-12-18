@@ -26,28 +26,41 @@
 #pragma once
 
 #include "EpochTimeStamp.h"
+#include "ExceptionOr.h"
 
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <optional>
+#include <wtf/Borrow.h>
 #include <wtf/RefCounted.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 
 namespace WebCore {
 
-template<typename> class ExceptionOr;
-
 class PushSubscriptionOptions : public RefCounted<PushSubscriptionOptions> {
-    WTF_MAKE_TZONE_ALLOCATED(PushSubscriptionOptions);
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(PushSubscriptionOptions);
 public:
     template<typename... Args> static Ref<PushSubscriptionOptions> create(Args&&... args) { return adoptRef(*new PushSubscriptionOptions(std::forward<Args>(args)...)); }
-    ~PushSubscriptionOptions();
+    ~PushSubscriptionOptions() = default;
 
-    NODELETE bool userVisibleOnly() const;
-    NODELETE const Vector<uint8_t>& serverVAPIDPublicKey() const;
-    ExceptionOr<RefPtr<JSC::ArrayBuffer>> applicationServerKey() const;
+    NODELETE bool userVisibleOnly() const { return true; }
+    NODELETE const Vector<uint8_t>& serverVAPIDPublicKey() const { return m_serverVAPIDPublicKey; }
+
+    ExceptionOr<RefPtr<JSC::ArrayBuffer>> applicationServerKey() const
+    {
+        if (!m_applicationServerKey) {
+            m_applicationServerKey = JSC::ArrayBuffer::tryCreate(borrow(m_serverVAPIDPublicKey)->span());
+            if (!m_applicationServerKey)
+                return Exception { ExceptionCode::OutOfMemoryError };
+        }
+
+        return m_applicationServerKey.copyRef();
+    }
 
 private:
-    explicit PushSubscriptionOptions(Vector<uint8_t>&&applicationServerKey);
+    explicit PushSubscriptionOptions(Vector<uint8_t>&& serverVAPIDPublicKey)
+        : m_serverVAPIDPublicKey(WTF::move(serverVAPIDPublicKey))
+    {
+    }
 
     Vector<uint8_t> m_serverVAPIDPublicKey;
     mutable RefPtr<JSC::ArrayBuffer> m_applicationServerKey;

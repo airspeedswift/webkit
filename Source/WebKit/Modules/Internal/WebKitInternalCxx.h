@@ -362,6 +362,7 @@
 #endif
 
 // The storage classes Swift implements or calls.
+#include "BackgroundFetchStoreImpl.h"
 #include "BackgroundFetchStoreManager.h"
 #include "CacheStorageCache.h"
 #include "CacheStorageDiskStore.h"
@@ -384,26 +385,44 @@
 #include "FormDataReference.h"
 #include "OriginQuotaManager.h"
 // The network process's service worker classes and their messages, which the Swift service worker server calls.
+#include "AuthenticationManager.h" // NOLINT
+#include "BackgroundFetchLoad.h"
+#include "Download.h"
+#include "DownloadManager.h"
+#include "NetworkLoad.h"
 #include "NetworkProcess.h"
 #include "NetworkProcessSupplement.h"
 #include "NetworkResourceLoadParameters.h"
 #include "NetworkResourceLoader.h"
+#include "ServiceWorkerDownloadTask.h"
+#include "ServiceWorkerDownloadTaskMessages.h"
 #include "ServiceWorkerFetchTask.h"
 #include "ServiceWorkerFetchTaskMessages.h"
 #include "ServiceWorkerNavigationPreloader.h"
 #include "ServiceWorkerSoftUpdateLoader.h"
 // ServiceWorkerFetchTask.swift names IPC.SharedBufferReference, which the Cocoa media headers include.
 #include "SharedBufferReference.h"
+#include "WebFrameProxyFromNetworkProcessMessages.h"
+#include "WebMessagePortChannelProvider.h"
+#include "WebPage.h"
+#include "WebResourceLoaderMessages.h"
+#include "WebSWClientConnectionMessages.h"
+#include "WebSWContextManagerConnection.h"
 #include "WebSWContextManagerConnectionMessages.h"
 #include "WebSWOriginStore.h"
-#include "WebSWRegistrationStore.h"
+#include "WebSWOriginTable.h"
 #include "WebSWServerConnection.h"
 #include "WebSWServerConnectionMessages.h"
 #include "WebSWServerToContextConnection.h"
 #include "WebSWServerToContextConnectionMessages.h"
+#include "WebServiceWorkerFetchTaskClient.h"
+#include "WebServiceWorkerProvider.h"
+#include <WebCore/DocumentLoader.h>
+#include <WebCore/SWContextManager.h>
+#include <WebCore/ServiceWorkerThreadProxy.h>
+#include <WebCore/WorkerScriptLoader.h>
 
-// The receivers hold std::unique_ptr maps of SWServerJobQueue and of NetworkProcessSupplement (above), whose destructors Swift instantiates on import; C++ includes them only where used.
-#include <WebCore/SWServerJobQueue.h>
+// NetworkProcess holds a std::unique_ptr map of NetworkProcessSupplement (above), whose destructor Swift instantiates on import; C++ includes it only where used.
 #include "NetworkConnectionToWebProcess.h"
 #include "NetworkConnectionToWebProcessMessages.h"
 #include "NetworkProcessMessages.h"
@@ -424,7 +443,13 @@
 #include "WebExtensionRegisteredScriptsSQLiteStore.h"
 #include "WebExtensionSQLiteStore.h"
 #include "WebExtensionStorageSQLiteStore.h"
+#include "NotificationPermissionRequestManager.h" // NOLINT
+#include "WebNotificationManager.h"
+#include "WebNotificationManagerMessages.h"
 #include "WebNotificationManagerProxy.h"
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+#include "NetworkNotificationManager.h"
+#endif
 #include "WebPageProxyTesting.h"
 
 #if ENABLE(CONTENT_EXTENSIONS)

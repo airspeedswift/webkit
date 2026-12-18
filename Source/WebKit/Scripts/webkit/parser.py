@@ -302,9 +302,10 @@ def parse(file):
     if cxx_senders:
         if receiver.has_attribute(model.STREAM_ATTRIBUTE):
             raise Exception("ERROR: Receiver %s has '%s', which is for receivers whose messages are sent on an IPC::Connection" % (destination, model.CXX_SENDERS_ATTRIBUTE))
+        reserved = ('sender', 'completionHandler') if receiver.has_attribute(model.NOT_USING_IPC_CONNECTION_ATTRIBUTE) else ('connection', 'destinationID', 'completionHandler')
         for message in messages:
             for parameter in message.parameters:
-                if parameter.name in ('connection', 'destinationID'):
+                if parameter.name in reserved:
                     raise Exception("ERROR: Message %s.%s has a parameter named '%s', which its C++ sender ('%s') takes itself" % (destination, message.name, parameter.name, model.CXX_SENDERS_ATTRIBUTE))
         receiver.cxx_senders_enabled_by = cxx_senders_enabled_by
     if cxx_stream_senders_destination:

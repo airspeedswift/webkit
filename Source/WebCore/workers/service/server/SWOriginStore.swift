@@ -54,9 +54,7 @@ extension WebCore.SWOriginStore {
     func remove(_ origin: WebCore.SecurityOriginData) {
         let count = originCount(origin)
         assert(count != 0)
-        guard count != 0 else {
-            return
-        }
+        guard count != 0 else { return }
 
         guard count == 1 else {
             _ = m_originCounts.setValue(origin, .init(truncatingIfNeeded: count &- 1)) // count is at least 2 here.

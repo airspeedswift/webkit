@@ -43,7 +43,6 @@
 #include "NetworkStorageSwiftTypes.h"
 #include "OriginQuotaManager.h"
 #include "OriginStorageManager.h"
-#include "ServiceWorkerStorageManager.h"
 #include "SessionStorageManager.h"
 #include "StorageAreaBase.h"
 #include "StorageAreaMapMessages.h"
@@ -260,8 +259,6 @@ NetworkStorageManager::NetworkStorageManager(NetworkProcess& process, PAL::Sessi
         }
         if (protectedThis->shouldManageServiceWorkerRegistrationsByOrigin())
             protectedThis->migrateServiceWorkerRegistrationsToOrigins();
-        else
-            protectedThis->m_sharedServiceWorkerStorageManager = makeUnique<ServiceWorkerStorageManager>(protectedThis->m_customServiceWorkerStoragePath);
 #if PLATFORM(IOS_FAMILY)
         // Exclude LocalStorage directory to reduce backup traffic. See https://webkit.org/b/168388.
         if (protectedThis->m_unifiedOriginStorageLevel == UnifiedOriginStorageLevel::None  && !protectedThis->m_customLocalStoragePath.isEmpty()) {
@@ -320,7 +317,7 @@ void NetworkStorageManager::close(CompletionHandler<void()>&& completionHandler)
         m_fileSystemStorageHandleRegistry = nullptr;
         for (auto&& completionHandler : std::exchange(m_persistCompletionHandlers, { }))
             completionHandler.second(false);
-        m_sharedServiceWorkerStorageManager = nullptr;
+        m_sharedServiceWorkerDatabase = nullptr;
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler)]() mutable {
             completionHandler();
@@ -2289,11 +2286,11 @@ void NetworkStorageManager::closeServiceWorkerRegistrationFiles(CompletionHandle
     workQueue().dispatch([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)]() mutable {
         assertIsCurrent(workQueue());
 
-        if (m_sharedServiceWorkerStorageManager)
-            m_sharedServiceWorkerStorageManager->closeFiles();
+        if (!shouldManageServiceWorkerRegistrationsByOrigin())
+            m_sharedServiceWorkerDatabase = nullptr;
         else {
             for (auto& manager : m_originStorageManagers.values())
-                manager->serviceWorkerStorageManager().closeFiles();
+                manager->closeServiceWorkerFiles();
         }
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler)]() mutable {
@@ -2312,11 +2309,16 @@ void NetworkStorageManager::clearServiceWorkerRegistrations(CompletionHandler<vo
     workQueue().dispatch([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)]() mutable {
         assertIsCurrent(workQueue());
 
-        if (m_sharedServiceWorkerStorageManager)
-            m_sharedServiceWorkerStorageManager->clearAllRegistrations();
-        else {
+        if (!shouldManageServiceWorkerRegistrationsByOrigin()) {
+            if (auto* database = ensureSharedServiceWorkerDatabase())
+                database->deleteAllFiles();
+        } else {
             for (auto& origin : getAllOrigins()) {
-                originStorageManager(origin)->serviceWorkerStorageManager().clearAllRegistrations();
+                {
+                    CheckedRef manager = originStorageManager(origin);
+                    if (auto* database = manager->serviceWorkerDatabase())
+                        database->deleteAllFiles();
+                }
                 removeOriginStorageManagerIfPossible(origin);
             }
         }
@@ -2340,16 +2342,22 @@ void NetworkStorageManager::importServiceWorkerRegistrationsForOrigin(const WebC
         assertIsCurrent(workQueue());
 
         std::optional<Vector<WebCore::ServiceWorkerContextData>> result;
-        if (m_sharedServiceWorkerStorageManager)
-            result = m_sharedServiceWorkerStorageManager->importRegistrations(topOrigin);
-        else {
+        if (!shouldManageServiceWorkerRegistrationsByOrigin()) {
+            if (auto* database = ensureSharedServiceWorkerDatabase())
+                result = database->importRegistrations(topOrigin);
+        } else {
             Vector<WebCore::ServiceWorkerContextData> registrations;
             forEachClientOriginDirectoryUnderTopOrigin(encode(topOrigin.toString(), m_salt), [&](auto& directory) {
                 auto origin = WebCore::StorageUtilities::readOriginFromFile(originFilePath(directory));
                 if (!origin)
                     return;
-                if (auto originRegistrations = originStorageManager(*origin)->serviceWorkerStorageManager().importRegistrations(topOrigin))
-                    registrations.appendVector(WTF::move(*originRegistrations));
+                {
+                    CheckedRef manager = originStorageManager(*origin);
+                    if (auto* database = manager->serviceWorkerDatabase()) {
+                        if (auto originRegistrations = database->importRegistrations(topOrigin))
+                            registrations.appendVector(WTF::move(*originRegistrations));
+                    }
+                }
                 removeOriginStorageManagerIfPossible(*origin);
             });
             if (!registrations.isEmpty())
@@ -2380,9 +2388,10 @@ void NetworkStorageManager::importServiceWorkerOriginList(CompletionHandler<void
         assertIsCurrent(workQueue());
 
         std::optional<HashSet<WebCore::ClientOrigin>> result;
-        if (m_sharedServiceWorkerStorageManager)
-            result = m_sharedServiceWorkerStorageManager->importOrigins();
-        else {
+        if (!shouldManageServiceWorkerRegistrationsByOrigin()) {
+            if (auto* database = ensureSharedServiceWorkerDatabase())
+                result = database->importOrigins();
+        } else {
             HashSet<WebCore::ClientOrigin> origins;
             forEachOriginDirectory([&](auto& directory) {
                 auto origin = WebCore::StorageUtilities::readOriginFromFile(originFilePath(directory));
@@ -2419,9 +2428,10 @@ void NetworkStorageManager::updateServiceWorkerRegistrations(Vector<WebCore::Ser
         assertIsCurrent(workQueue());
 
         std::optional<Vector<WebCore::ServiceWorkerScripts>> result;
-        if (m_sharedServiceWorkerStorageManager)
-            result = m_sharedServiceWorkerStorageManager->updateRegistrations(WTF::move(registrationsToUpdate), WTF::move(registrationsToDelete));
-        else
+        if (!shouldManageServiceWorkerRegistrationsByOrigin()) {
+            if (auto* database = ensureSharedServiceWorkerDatabase())
+                result = database->updateRegistrations(WTF::move(registrationsToUpdate), WTF::move(registrationsToDelete));
+        } else
             result = updateServiceWorkerRegistrationsByOrigin(WTF::move(registrationsToUpdate), WTF::move(registrationsToDelete));
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
@@ -2441,10 +2451,14 @@ void NetworkStorageManager::retrieveServiceWorkerScripts(WebCore::ServiceWorkerI
         assertIsCurrent(workQueue());
 
         std::optional<WebCore::ServiceWorkerScripts> result;
-        if (m_sharedServiceWorkerStorageManager)
-            result = m_sharedServiceWorkerStorageManager->retrieveWorkerScripts(identifier, registrationKey, mainScriptURL, importedScriptURLs);
-        else
-            result = originStorageManager(registrationKey.clientOrigin())->serviceWorkerStorageManager().retrieveWorkerScripts(identifier, registrationKey, mainScriptURL, importedScriptURLs);
+        if (!shouldManageServiceWorkerRegistrationsByOrigin()) {
+            if (auto* database = ensureSharedServiceWorkerDatabase())
+                result = database->retrieveWorkerScripts(identifier, registrationKey, mainScriptURL, importedScriptURLs);
+        } else {
+            CheckedRef manager = originStorageManager(registrationKey.clientOrigin());
+            if (auto* database = manager->serviceWorkerDatabase())
+                result = database->retrieveWorkerScripts(identifier, registrationKey, mainScriptURL, importedScriptURLs);
+        }
 
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
             completionHandler(WTF::move(result));
@@ -2456,13 +2470,16 @@ void NetworkStorageManager::migrateServiceWorkerRegistrationsToOrigins()
 {
     assertIsCurrent(workQueue());
 
-    auto sharedServiceWorkerStorageManager = makeUnique<ServiceWorkerStorageManager>(m_customServiceWorkerStoragePath);
-    auto result = sharedServiceWorkerStorageManager->importRegistrations();
+    if (m_customServiceWorkerStoragePath.isEmpty())
+        return;
+
+    WebCore::SWRegistrationDatabase sharedDatabase(m_customServiceWorkerStoragePath);
+    auto result = sharedDatabase.importRegistrations();
     if (!result)
         return;
 
     updateServiceWorkerRegistrationsByOrigin(WTF::move(*result), { });
-    sharedServiceWorkerStorageManager->clearAllRegistrations();
+    sharedDatabase.deleteAllFiles();
 }
 
 Vector<WebCore::ServiceWorkerScripts> NetworkStorageManager::updateServiceWorkerRegistrationsByOrigin(Vector<WebCore::ServiceWorkerContextData>&& registrationsToUpdate, Vector<WebCore::ServiceWorkerRegistrationKey>&& registrationsToDelete)
@@ -2489,12 +2506,22 @@ Vector<WebCore::ServiceWorkerScripts> NetworkStorageManager::updateServiceWorker
 
     Vector<WebCore::ServiceWorkerScripts> savedScripts;
     for (auto& [origin, registrations] : originRegistrations) {
-        auto result = originStorageManager(origin)->serviceWorkerStorageManager().updateRegistrations(WTF::move(registrations.first), WTF::move(registrations.second));
-        if (result)
+        CheckedRef manager = originStorageManager(origin);
+        auto* database = manager->serviceWorkerDatabase();
+        if (auto result = database ? database->updateRegistrations(WTF::move(registrations.first), WTF::move(registrations.second)) : std::nullopt)
             savedScripts.appendVector(WTF::move(*result));
     }
 
     return savedScripts;
+}
+
+WebCore::SWRegistrationDatabase* NetworkStorageManager::ensureSharedServiceWorkerDatabase()
+{
+    assertIsCurrent(workQueue());
+
+    if (!m_sharedServiceWorkerDatabase && !m_customServiceWorkerStoragePath.isEmpty())
+        m_sharedServiceWorkerDatabase = makeUnique<WebCore::SWRegistrationDatabase>(m_customServiceWorkerStoragePath);
+    return m_sharedServiceWorkerDatabase.get();
 }
 
 bool NetworkStorageManager::shouldManageServiceWorkerRegistrationsByOrigin()

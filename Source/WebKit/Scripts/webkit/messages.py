@@ -29,7 +29,7 @@ from webkit.opaque_ipc_types import opaque_ipc_types
 from webkit.untrusted_origins import unwrap_if_untrusted, unwrap_untrusted
 from webkit import parser
 from webkit import swift_types
-from webkit.model import CXX_SENDERS_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, CXX_DECODED_TAKERS_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, SWIFT_SENDS_WITH_REPLY_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender
+from webkit.model import CXX_SENDERS_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, CXX_DECODED_TAKERS_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, SWIFT_SENDS_WITH_REPLY_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender, has_non_owning_type
 
 # The coder generated Swift uses for a [Lent] argument, whose bytes are lent to its handler.
 LENT_BYTES_CODER = 'IPC.LentBytes'
@@ -486,25 +486,119 @@ def cxx_sender_argument(parameter):
     return parameter.name
 
 
-# For a receiver with 'CxxSenders': a function for each message without a reply whose arguments C++ needn't move, which
-# sends it on the connection, for Swift, which can't name the message classes or call Connection::send().
+# For a receiver with 'CxxSenders': a function for each one-way or async-reply message which sends it on the
+# connection (or MessageSender for NotUsingIPCConnection), for Swift, which can't name the message classes.
+def cxx_sender_is_one_way(message):
+    return message.reply_parameters is None and not message.is_async_reply and not any(type_must_be_moved(unwrap_if_untrusted(parameter.type)) for parameter in message.parameters)
+
+
+def cxx_sender_is_async_reply(message):
+    if message.reply_parameters is None or message.has_attribute(SYNCHRONOUS_ATTRIBUTE) or message.is_async_reply:
+        return False
+    if len(message.reply_parameters) >= 2 and any(has_non_owning_type(p) for p in message.reply_parameters):
+        return False
+    return True
+
+
+def cxx_sender_exception_or_reply_value_type(message):
+    if not cxx_sender_is_async_reply(message) or len(message.reply_parameters) != 1:
+        return None
+    rtype = unwrap_if_untrusted(message.reply_parameters[0].type)
+    if rtype == 'std::optional<WebCore::ExceptionData>':
+        return 'void'
+    match = re.match(r'^std::expected<(.+),\s*WebCore::ExceptionData>$', rtype)
+    if match and match.group(1).strip() != 'void':
+        return match.group(1).strip()
+    return None
+
+
 def generate_cxx_senders(receiver):
     result = []
+    not_using_ipc = receiver.has_attribute(NOT_USING_IPC_CONNECTION_ATTRIBUTE)
     if receiver.cxx_senders_enabled_by:
         result.append('#if ENABLE(%s)\n' % receiver.cxx_senders_enabled_by)
     for message in receiver.messages:
-        if message.reply_parameters is not None or message.is_async_reply:
+        if message.is_async_reply:
             continue
-        if any(type_must_be_moved(unwrap_if_untrusted(parameter.type)) for parameter in message.parameters):
-            continue
-        parameters = ['IPC::Connection& connection', 'uint64_t destinationID'] + [cxx_sender_parameter(x) for x in message.parameters]
-        sender = []
-        sender.append('inline void send%s(%s)\n' % (message.name, ', '.join(parameters)))
-        sender.append('{\n')
-        sender.append('    connection.send(%s(%s), destinationID);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
-        sender.append('}\n')
-        result.append(surround_in_condition(''.join(sender), message.condition))
-        result.append('\n')
+        if cxx_sender_is_one_way(message):
+            prefix = ['const IPC::RefCountedMessageSender& sender'] if not_using_ipc else ['IPC::Connection& connection', 'uint64_t destinationID']
+            parameters = prefix + [cxx_sender_parameter(x) for x in message.parameters]
+            constructed = '%s(%s)' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters]))
+            sender = []
+            sender.append('inline void send%s(%s)\n' % (message.name, ', '.join(parameters)))
+            sender.append('{\n')
+            if not_using_ipc:
+                sender.append('    sender.sendWithoutUsingIPCConnection(%s);\n' % constructed)
+            else:
+                sender.append('    connection.send(%s, destinationID);\n' % constructed)
+            sender.append('}\n')
+            result.append(surround_in_condition(''.join(sender), message.condition))
+            result.append('\n')
+        elif cxx_sender_is_async_reply(message):
+            prefix = ['const IPC::RefCountedMessageSender& sender'] if not_using_ipc else ['IPC::Connection& connection', 'uint64_t destinationID']
+            msg_params = [cxx_stream_sender_parameter(x) for x in message.parameters]
+            constructed = '%s(%s)' % (message.name, ', '.join([cxx_stream_sender_argument(x) for x in message.parameters]))
+            sender = []
+            if len(message.reply_parameters) == 0:
+                parameters = prefix + msg_params + ['%s::Reply completionHandler' % message.name]
+                sender.append('inline bool sendWithAsyncReply%s(%s)\n' % (message.name, ', '.join(parameters)))
+                sender.append('{\n')
+                if not_using_ipc:
+                    sender.append('    return sender.sendWithAsyncReplyWithoutUsingIPCConnection(%s, WTF::move(completionHandler));\n' % constructed)
+                else:
+                    sender.append('    return !!connection.sendWithAsyncReply(%s, WTF::move(completionHandler), destinationID);\n' % constructed)
+                sender.append('}\n')
+            elif len(message.reply_parameters) == 1:
+                rp = message.reply_parameters[0]
+                if function_parameter_type(rp.type, rp.kind, True).endswith('&&'):
+                    rtype = unwrap_if_untrusted(rp.type)
+                    reply_type = 'CompletionHandler<void(std::conditional_t<std::is_trivially_destructible_v<%s>, %s, %s&&>)>' % (rtype, rtype, rtype)
+                else:
+                    reply_type = '%s::Reply' % message.name
+                parameters = prefix + msg_params + ['%s completionHandler' % reply_type]
+                sender.append('inline bool sendWithAsyncReply%s(%s)\n' % (message.name, ', '.join(parameters)))
+                sender.append('{\n')
+                if not_using_ipc:
+                    sender.append('    return sender.sendWithAsyncReplyWithoutUsingIPCConnection(%s, WTF::move(completionHandler));\n' % constructed)
+                else:
+                    sender.append('    return !!connection.sendWithAsyncReply(%s, WTF::move(completionHandler), destinationID);\n' % constructed)
+                sender.append('}\n')
+                exception_or_value_type = cxx_sender_exception_or_reply_value_type(message)
+                if exception_or_value_type is not None:
+                    ex_params = prefix + msg_params + ['CompletionHandler<void(WebCore::ExceptionOr<%s>&&)> completionHandler' % exception_or_value_type]
+                    sender.append('\ninline bool sendWithExceptionOrReply%s(%s)\n' % (message.name, ', '.join(ex_params)))
+                    sender.append('{\n')
+                    if exception_or_value_type == 'void':
+                        convert = '[handler = WTF::move(completionHandler)](std::optional<WebCore::ExceptionData>&& result) mutable { handler(result ? result->toException() : WebCore::ExceptionOr<void> { }); }'
+                    else:
+                        convert = '[handler = WTF::move(completionHandler)](std::expected<%s, WebCore::ExceptionData>&& result) mutable { if (result.has_value()) handler(WTF::move(*result)); else handler(result.error().toException()); }' % exception_or_value_type
+                    if not_using_ipc:
+                        sender.append('    return sender.sendWithAsyncReplyWithoutUsingIPCConnection(%s, %s);\n' % (constructed, convert))
+                    else:
+                        sender.append('    return !!connection.sendWithAsyncReply(%s, %s, destinationID);\n' % (constructed, convert))
+                    sender.append('}\n')
+            else:
+                reply_struct = '%sResult' % message.name
+                sender.append('struct __attribute__((swift_attr("~Sendable"))) %s {\n' % reply_struct)
+                for rp in message.reply_parameters:
+                    sender.append('    %s %s;\n' % (unwrap_if_untrusted(rp.type), rp.name))
+                sender.append('};\n\n')
+                parameters = prefix + msg_params + ['CompletionHandler<void(%s)> completionHandler' % reply_struct]
+                lambda_params = ', '.join(['%s %s' % (function_parameter_type(rp.type, rp.kind, True), rp.name) for rp in message.reply_parameters])
+                init_args = ', '.join(['WTF::move(%s)' % rp.name if function_parameter_type(rp.type, rp.kind, True).endswith('&&') else rp.name for rp in message.reply_parameters])
+                sender.append('inline bool sendWithAsyncReply%s(%s)\n' % (message.name, ', '.join(parameters)))
+                sender.append('{\n')
+                if not_using_ipc:
+                    sender.append('    return sender.sendWithAsyncReplyWithoutUsingIPCConnection(%s, [handler = WTF::move(completionHandler)](%s) mutable {\n' % (constructed, lambda_params))
+                    sender.append('        handler(%s { %s });\n' % (reply_struct, init_args))
+                    sender.append('    });\n')
+                else:
+                    sender.append('    return !!connection.sendWithAsyncReply(%s, [handler = WTF::move(completionHandler)](%s) mutable {\n' % (constructed, lambda_params))
+                    sender.append('        handler(%s { %s });\n' % (reply_struct, init_args))
+                    sender.append('    }, destinationID);\n')
+                sender.append('}\n')
+            result.append(surround_in_condition(''.join(sender), message.condition))
+            result.append('\n')
     if receiver.cxx_senders_enabled_by:
         result.append('#endif\n')
     return result
@@ -1113,12 +1207,20 @@ def forward_declarations_and_headers(receiver):
         headers.add('"SwiftCoding.h"')
         headers.add('<wtf/RefPtr.h>')
 
-    # The CxxSenders functions make the Refs and RefPtrs of their arguments' objects.
-    if receiver.cxx_senders_enabled_by:
-        for parameter in receiver.iterparameters():
-            match = re.match(r'^(Ref|RefPtr)<(.+)>$', parameter.type)
-            if match:
-                headers.update(headers_for_type(match.group(2), for_implementation_file=True))
+    # The CxxSenders functions instantiate send/sendWithAsyncReply and multi-arg reply structs, needing complete types.
+    if receiver.has_attribute(CXX_SENDERS_ATTRIBUTE):
+        if receiver.has_attribute(NOT_USING_IPC_CONNECTION_ATTRIBUTE):
+            headers.add('"MessageSenderInlines.h"')
+        for message in receiver.messages:
+            if cxx_sender_is_one_way(message):
+                for parameter in message.parameters:
+                    headers.update(headers_for_type(unwrap_if_untrusted(parameter.type), for_implementation_file=True))
+            elif cxx_sender_is_async_reply(message):
+                headers.add('<wtf/CompletionHandler.h>')
+                if cxx_sender_exception_or_reply_value_type(message) is not None:
+                    headers.add('<WebCore/ExceptionOr.h>')
+                for parameter in message.parameters + (message.reply_parameters or []):
+                    headers.update(headers_for_type(unwrap_if_untrusted(parameter.type), for_implementation_file=True))
 
     if receiver.cxx_stream_senders_destination:
         headers.add('"StreamClientConnection.h"')
@@ -3443,7 +3545,8 @@ def generate_message_handler(receiver):
         if cxx_decoded_taker_types(receiver):
             result.append('\nnamespace IPC {\n\n')
             for type, conditions in cxx_decoded_taker_types(receiver):
-                definition = '%s takeDecoded(CxxDecodedArgument<%s>& argument)\n{\n    auto value = argument.take();\n    RELEASE_ASSERT(value);\n    return WTF::move(*value);\n}\n' % (type, type)
+                guard = 'IPC_TAKEDECODED_' + re.sub(r'[^A-Za-z0-9_]', '_', type)
+                definition = '#ifndef %s\n#define %s\n__attribute__((weak)) %s takeDecoded(CxxDecodedArgument<%s>& argument)\n{\n    auto value = argument.take();\n    RELEASE_ASSERT(value);\n    return WTF::move(*value);\n}\n#endif\n' % (guard, guard, type, type)
                 result.append(surround_in_conditions(definition, conditions))
             result.append('\n} // namespace IPC\n')
         if cxx_encoded_reply_messages(receiver):

@@ -71,10 +71,13 @@ struct ConnectionTraits {
     static constexpr auto protocolEncodedMessageKey { WebPushD::protocolEncodedMessageKey };
 };
 
-class Connection final : public Daemon::ConnectionToMachService<ConnectionTraits>, public IPC::MessageSender {
+class Connection final : public Daemon::ConnectionToMachService<ConnectionTraits>, public IPC::RefCountedMessageSender {
     WTF_MAKE_TZONE_ALLOCATED(Connection);
 public:
     static Ref<Connection> create(UTF8CString&& machServiceName, WebPushDaemonConnectionConfiguration&&);
+
+    void ref() const final { Daemon::Connection::ref(); }
+    void deref() const final { Daemon::Connection::deref(); }
 
 private:
     Connection(UTF8CString&& machServiceName, WebPushDaemonConnectionConfiguration&&);

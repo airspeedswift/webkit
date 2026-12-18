@@ -25,33 +25,36 @@
 
 #pragma once
 
+#include "AuthenticationChallengeDisposition.h"
+#include "AuthenticationManager.h"
 #include "NetworkDataTask.h"
+#include "NetworkLoadChecker.h"
+#include "NetworkProcess.h"
 #include "NetworkResourceLoadParameters.h"
+#include "SwiftStateKey.h"
+#include <WebCore/AuthenticationChallenge.h>
 #include <WebCore/BackgroundFetchRecordLoader.h>
+#include <WebCore/BackgroundFetchRequest.h>
+#include <WebCore/ClientOrigin.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <wtf/CompletionHandler.h>
-#include <wtf/TZoneMalloc.h>
-#include <wtf/UniqueRef.h>
+#include <wtf/RawPointer.h>
+#include <wtf/RefCountable.h>
+#include <wtf/StringPrintStream.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/WeakPtr.h>
-
-namespace WebCore {
-class ResourceRequest;
-struct BackgroundFetchRequest;
-struct ClientOrigin;
-struct FetchOptions;
-}
 
 namespace WebKit {
 
-class NetworkLoadChecker;
-class NetworkProcess;
-
-class BackgroundFetchLoad final : public RefCounted<BackgroundFetchLoad>, public WebCore::BackgroundFetchRecordLoader, public NetworkDataTaskClient {
-    WTF_MAKE_TZONE_ALLOCATED(BackgroundFetchLoad);
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerFetchTask.swift") BackgroundFetchLoad final : public RefCounted<BackgroundFetchLoad>, public WebCore::BackgroundFetchRecordLoader, public NetworkDataTaskClient, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(BackgroundFetchLoad);
 public:
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    using ChallengeHandlerArgument = WTF::MoveOnlyArgument<ChallengeCompletionHandler>;
+    using ResponseHandlerArgument = WTF::MoveOnlyArgument<ResponseCompletionHandler>;
+
+    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     static Ref<BackgroundFetchLoad> create(NetworkProcess& networkProcess, PAL::SessionID sessionID,
         WebCore::BackgroundFetchRecordLoaderClient& backgroundFetchRecordLoaderClient,
@@ -61,19 +64,38 @@ public:
         return adoptRef(*new BackgroundFetchLoad(networkProcess, sessionID, backgroundFetchRecordLoaderClient, backgroundFetchRequest, responseDataSize, clientOrigin));
     }
 
-    ~BackgroundFetchLoad();
+    ~BackgroundFetchLoad() { abort(); }
 
 private:
-    BackgroundFetchLoad(NetworkProcess&, PAL::SessionID, WebCore::BackgroundFetchRecordLoaderClient&, const WebCore::BackgroundFetchRequest&, size_t responseDataSize, const WebCore::ClientOrigin&);
+    BackgroundFetchLoad(NetworkProcess& networkProcess, PAL::SessionID sessionID, WebCore::BackgroundFetchRecordLoaderClient& client, const WebCore::BackgroundFetchRequest& request, size_t responseDataSize, const WebCore::ClientOrigin& clientOrigin)
+        : m_sessionID(WTF::move(sessionID))
+        , m_client(client)
+        , m_request(request.internalRequest)
+        , m_networkLoadChecker(NetworkLoadChecker::create(nullptr, nullptr, WebCore::FetchOptions { request.options }, m_sessionID, std::nullopt, WebCore::HTTPHeaderMap { request.httpHeaders }, URL { m_request.url() }, URL { }, clientOrigin.clientOrigin.securityOrigin(), clientOrigin.topOrigin.securityOrigin(), RefPtr<WebCore::SecurityOrigin> { }, WebCore::PreflightPolicy::Consider, String { request.referrer }, true, OptionSet<WebCore::AdvancedPrivacyProtections> { }))
+    {
+        swiftStart(networkProcess, request, responseDataSize);
+    }
 
-    NODELETE const URL& currentURL() const LIFETIME_BOUND;
+    NODELETE const URL& currentURL() const LIFETIME_BOUND { return m_networkLoadChecker->url(); }
 
     // NetworkDataTaskClient
-    void willPerformHTTPRedirection(WebCore::ResourceResponse&&, WebCore::ResourceRequest&&, RedirectCompletionHandler&&) final;
-    void didReceiveChallenge(WebCore::AuthenticationChallenge&&, NegotiatedLegacyTLS, ChallengeCompletionHandler&&) final;
-    void didReceiveResponse(WebCore::ResourceResponse&&, NegotiatedLegacyTLS, PrivateRelayed, ResponseCompletionHandler&&) final;
+    void willPerformHTTPRedirection(WebCore::ResourceResponse&& redirectResponse, WebCore::ResourceRequest&& request, RedirectCompletionHandler&& completionHandler) final
+    {
+        m_networkLoadChecker->checkRedirection(WebCore::ResourceRequest { }, WTF::move(request), WTF::move(redirectResponse), nullptr, [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](auto&& result) mutable {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis)
+                return completionHandler({ });
+            if (!result.has_value()) {
+                protectedThis->didFinish(result.error());
+                return completionHandler({ });
+            }
+            completionHandler(protectedThis->swiftValidateRedirectionRequest(WTF::move(result->redirectRequest)));
+        });
+    }
+    void didReceiveChallenge(WebCore::AuthenticationChallenge&& challenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler) final { swiftDidReceiveChallenge(WTF::move(challenge), negotiatedLegacyTLS, WTF::move(completionHandler)); }
+    void didReceiveResponse(WebCore::ResourceResponse&& response, NegotiatedLegacyTLS, PrivateRelayed, ResponseCompletionHandler&& completionHandler) final { swiftDidReceiveResponse(WTF::move(response), WTF::move(completionHandler)); }
     void didReceiveData(const WebCore::SharedBuffer&) final;
-    void didCompleteWithError(const WebCore::ResourceError&, const WebCore::NetworkLoadMetrics&) final;
+    void didCompleteWithError(const WebCore::ResourceError& error, const WebCore::NetworkLoadMetrics&) final { swiftDidCompleteWithError(error); }
     void didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend) final;
     void wasBlocked() final;
     void cannotShowURL() final;
@@ -83,9 +105,40 @@ private:
     // WebCore::BackgroundFetchRecordLoader
     void abort() final;
 
-    void loadRequest(NetworkProcess&, WebCore::ResourceRequest&&);
+    void swiftStart(NetworkProcess&, WebCore::BackgroundFetchRequest, size_t responseDataSize);
+    void loadRequest(NetworkProcess&, WebCore::ResourceRequest);
+    void didFinish(WebCore::ResourceError);
+    WebCore::ResourceRequest swiftValidateRedirectionRequest(WebCore::ResourceRequest);
+    void swiftDidReceiveChallenge(WebCore::AuthenticationChallenge, NegotiatedLegacyTLS, ChallengeHandlerArgument);
+    void swiftDidReceiveResponse(WebCore::ResourceResponse, ResponseHandlerArgument);
+    void swiftDidCompleteWithError(WebCore::ResourceError);
 
-    void didFinish(const WebCore::ResourceError& = { }, const WebCore::ResourceResponse& response = { });
+    void startNetworkLoadCheck(NetworkProcess& networkProcess)
+    {
+        m_networkLoadChecker->check(WebCore::ResourceRequest { m_request }, nullptr, [weakThis = WeakPtr { *this }, networkProcess = Ref { networkProcess }](auto&& result) {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis)
+                return;
+            WTF::switchOn(result, [&](WebCore::ResourceError& error) {
+                protectedThis->didFinish(error);
+            }, [](NetworkLoadChecker::RedirectionTriplet&) {
+                ASSERT_NOT_REACHED();
+                return;
+            }, [&](WebCore::ResourceRequest& request) {
+                protectedThis->loadRequest(networkProcess, WTF::move(request));
+            });
+        });
+    }
+    WeakPtr<BackgroundFetchLoad> weakPtrForSwift() { return *this; }
+    Ref<NetworkDataTask> createDataTask(NetworkSession& session, const NetworkLoadParameters& parameters) { return NetworkDataTask::create(session, *this, parameters); }
+    URL currentURLValue() const { return currentURL(); }
+    Ref<WebCore::SecurityOrigin> checkerTopOrigin() const { return *m_networkLoadChecker->topOrigin(); }
+    Ref<WebCore::SecurityOrigin> checkerOrigin() const { return *m_networkLoadChecker->origin(); }
+    WebCore::FetchOptions checkerOptions() const { return m_networkLoadChecker->options(); }
+    bool hasClient() const { return !!m_client; }
+    Ref<WebCore::BackgroundFetchRecordLoaderClient> protectedClient() const { return *m_client; }
+    static bool isServerTrustEvaluation(const WebCore::AuthenticationChallenge& challenge) { return challenge.protectionSpace().authenticationScheme() == WebCore::ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested; }
+    void forwardServerTrustChallenge(WebCore::AuthenticationChallenge challenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeHandlerArgument completionHandler) { NetworkProcess::singleton().authenticationManager().didReceiveAuthenticationChallenge(m_sessionID, { }, nullptr, WTF::move(challenge), negotiatedLegacyTLS, completionHandler.take()); }
 
     PAL::SessionID m_sessionID;
     WeakPtr<WebCore::BackgroundFetchRecordLoaderClient> m_client;

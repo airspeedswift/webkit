@@ -78,6 +78,7 @@ class IDBOpenRequestData;
 class IDBRequestData;
 class IDBTransactionInfo;
 class IDBValue;
+class SWRegistrationDatabase;
 class ServiceWorkerRegistrationKey;
 struct ClientOrigin;
 struct FileSystemHandleRecord;
@@ -104,7 +105,6 @@ class FileSystemStorageHandleRegistry;
 class FileSystemStorageManager;
 class IDBStorageRegistry;
 class NetworkProcess;
-class ServiceWorkerStorageManager;
 class StorageAreaBase;
 class StorageAreaRegistry;
 
@@ -339,7 +339,8 @@ private:
 #if PLATFORM(IOS_FAMILY)
     Seconds m_backupExclusionPeriod;
 #endif
-    std::unique_ptr<ServiceWorkerStorageManager> m_sharedServiceWorkerStorageManager WTF_GUARDED_BY_CAPABILITY(workQueue());
+    WebCore::SWRegistrationDatabase* ensureSharedServiceWorkerDatabase() WTF_REQUIRES_CAPABILITY(workQueue());
+    std::unique_ptr<WebCore::SWRegistrationDatabase> m_sharedServiceWorkerDatabase WTF_GUARDED_BY_CAPABILITY(workQueue());
     HashMap<WebCore::ClientOrigin, WallTime> m_lastModificationTimes WTF_GUARDED_BY_CAPABILITY(workQueue());
     struct AllSites { };
     using AllowedSites = Variant<AllSites, HashSet<WebCore::RegistrableDomain>>;

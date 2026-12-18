@@ -23,7 +23,10 @@
 [
     ExceptionForDispatchedFrom,
     ExceptionForDispatchedTo,
-    ExceptionForEnabledBy
+    ExceptionForEnabledBy,
+    SwiftImplementation,
+    SwiftTypes,
+    SwiftSends=NotificationManagerMessageHandler
 ]
 messages -> WebNotificationManager {
     DidShowNotification(WTF::UUID notificationID);

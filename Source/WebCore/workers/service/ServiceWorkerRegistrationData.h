@@ -49,8 +49,11 @@ struct ServiceWorkerRegistrationData {
     std::optional<ServiceWorkerData> waitingWorker;
     std::optional<ServiceWorkerData> activeWorker;
 
-    ServiceWorkerRegistrationData isolatedCopy() const &;
-    ServiceWorkerRegistrationData isolatedCopy() &&;
+    WEBCORE_EXPORT static ServiceWorkerRegistrationData isolatedCopyOf(ServiceWorkerRegistrationData);
+    ServiceWorkerRegistrationData isolatedCopy() const & { return isolatedCopyOf(*this); }
+    ServiceWorkerRegistrationData isolatedCopy() && { return isolatedCopyOf(WTF::move(*this)); }
 };
+
+using ServiceWorkerRegistrationDataVector = Vector<ServiceWorkerRegistrationData>;
 
 } // namespace WTF

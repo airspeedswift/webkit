@@ -110,7 +110,7 @@ void WebNotificationClient::requestPermission(ScriptExecutionContext& context, P
         auto handler = [permissionHandler = WTF::move(permissionHandler)](bool granted) mutable {
             permissionHandler(granted ? NotificationPermission::Granted : NotificationPermission::Denied);
         };
-        protect(WebProcess::singleton().notificationManager())->requestPermission(WebCore::SecurityOriginData { securityOrigin->data() }, RefPtr { m_page.get() }.get(), WTF::move(handler));
+        protect(WebProcess::singleton().notificationManager())->requestPermission(WebCore::SecurityOriginData { securityOrigin->data() }, RefPtr { m_page }.get(), WTF::move(handler));
         return;
     }
 #endif

@@ -741,7 +741,7 @@ void NetworkResourceLoader::convertToDownload(DownloadID downloadID, const Resou
     LOADER_RELEASE_LOG("convertToDownload: (downloadID=%" PRIu64 ", hasNetworkLoad=%d, pendingResponseCompletionHandlers=%zu)", downloadID.toUInt64(), !!m_networkLoad, m_responseCompletionHandlers.size());
 
     if (RefPtr task = std::exchange(m_serviceWorkerFetchTask, { })) {
-        if (task->convertToDownload(protect(protect(NetworkProcess::singleton())->downloadManager()), downloadID, request, response))
+        if (task->convertToDownload(downloadID, request, response))
             return;
         task->cancelFromClient();
     }
@@ -3326,6 +3326,72 @@ void NetworkResourceLoader::removeQuickLookTemporaryFilesIfNeeded(const String& 
     });
 }
 #endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
+
+std::optional<WebCore::ResourceError> NetworkResourceLoader::checkCrossOriginResourcePolicyForFetchTask(const URL& requestURL, const WebCore::ResourceResponse& response, const URL& firstResponseURL)
+{
+    if (m_parameters.options.mode == WebCore::FetchOptions::Mode::Navigate) {
+        if (RefPtr parentOrigin = m_parameters.parentOrigin()) {
+            if (auto error = WebCore::validateCrossOriginResourcePolicy(m_parameters.parentCrossOriginEmbedderPolicy.value, WebCore::DocumentIsolationPolicyValue::None, *parentOrigin, requestURL, response, WebCore::ForNavigation::Yes, connectionToWebProcess().originAccessPatterns()))
+                return error;
+        }
+    }
+    if (m_parameters.options.mode == WebCore::FetchOptions::Mode::NoCors) {
+        if (RefPtr sourceOrigin = m_parameters.sourceOrigin) {
+            WebCore::CORPViolationReportContext reportContext { *this, contextURLForReport(), m_parameters.options.destination, firstResponseURL };
+            return WebCore::performCrossOriginResourcePolicyCheck(m_parameters.crossOriginEmbedderPolicy, m_parameters.documentIsolationPolicy, *sourceOrigin, requestURL, response, WebCore::ForNavigation::No, connectionToWebProcess().originAccessPatterns(), &reportContext);
+        }
+    }
+    return std::nullopt;
+}
+
+NetworkResourceLoader* ServiceWorkerFetchTask::loader() const
+{
+    return m_loader.get();
+}
+
+void WebSWServerToContextConnection::convertFetchTaskToDownload(NetworkResourceLoader& loader, DownloadID downloadID, NetworkSession& session, WebCore::ServiceWorkerIdentifier workerID, WebCore::SWServerConnectionIdentifier serverConnID, WebCore::FetchIdentifier fetchID, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response)
+{
+    RefPtr<ServiceWorkerDownloadTask> downloadTask;
+    Ref networkLoad = NetworkLoad::create(loader, session, [&](auto& client) {
+        Ref task = ServiceWorkerDownloadTask::create(session, client, *this, workerID, serverConnID, fetchID, request, response, downloadID);
+        downloadTask = task.ptr();
+        return task;
+    });
+    protect(protect(NetworkProcess::singleton())->downloadManager())->convertNetworkLoadToDownload(downloadID, WTF::move(networkLoad), [downloadTask = WTF::move(downloadTask)](auto policy) {
+        if (!downloadTask)
+            return;
+        if (policy != WebCore::PolicyAction::Download) {
+            downloadTask->stop();
+            return;
+        }
+        downloadTask->start();
+    }, { }, request, response);
+}
+
+void ServiceWorkerNavigationPreloader::convertNetworkLoadToDownloadForSwift(DownloadID downloadID, NetworkLoad& load, ResponseCompletionHandler&& handler, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response)
+{
+    protect(protect(NetworkProcess::singleton())->downloadManager())->convertNetworkLoadToDownload(downloadID, Ref { load }, WTF::move(handler), { }, request, response);
+}
+
+bool ServiceWorkerNavigationPreloader::retrieveFromCache(NetworkSession& session, const WebCore::ResourceRequest& request, const NetworkCache::OptionalFrameID& frameID, const NetworkCache::OptionalAppBoundDomain& isNavigatingToAppBoundDomain, bool allowPrivacyProxy, NetworkCache::NetworkCacheAdvancedPrivacyProtections advancedPrivacyProtections, CacheRetrieveCallbackArgument callback)
+{
+    auto* cache = session.cache();
+    if (!cache)
+        return false;
+    NetworkCache::retrieveFromNetworkCache(*cache, request, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, [completion = callback.take()](std::unique_ptr<NetworkCache::Entry> entry, const NetworkCache::RetrieveInfo&) mutable {
+        if (!entry) {
+            completion(std::nullopt);
+            return;
+        }
+        completion(SwiftCachedEntry { entry->needsValidation(), entry->response(), entry->buffer() });
+    });
+    return true;
+}
+
+Ref<NetworkLoad> ServiceWorkerSoftUpdateLoader::createNetworkLoad(NetworkLoadParameters parameters, NetworkSession& session)
+{
+    return NetworkLoad::create(*this, WTF::move(parameters), session);
+}
 
 } // namespace WebKit
 

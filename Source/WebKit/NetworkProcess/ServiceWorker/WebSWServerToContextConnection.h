@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2022 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -25,13 +25,23 @@
 
 #pragma once
 
+#include "Connection.h"
 #include "MessageReceiver.h"
 #include "MessageSender.h"
-#include "ServiceWorkerDownloadTask.h"
+#include "MessageSenderInlines.h" // NOLINT
+#include "NetworkProcessProxyMessages.h"
 #include "ServiceWorkerFetchTask.h"
+#include "SharedPreferencesForWebProcess.h"
+#include "SwiftStateKey.h"
 #include "Untrusted.h"
 #include "WebPageProxyIdentifier.h"
+#include "WebSWContextManagerConnectionMessages.h"
+#include <WebCore/PendingStreamState.h>
+#include <WebCore/SWServer.h>
 #include <WebCore/SWServerToContextConnection.h>
+#include <WebCore/SWServerWorker.h>
+#include <WebCore/ServiceWorkerClientData.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/URLHash.h>
@@ -57,35 +67,48 @@ namespace WebKit {
 
 class NetworkConnectionToWebProcess;
 class NetworkProcess;
+class NetworkResourceLoader;
 class ServiceWorkerDownloadTask;
 class WebSWServerConnection;
 
-class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerToContextConnection.swift") WebSWServerToContextConnection final: public WebCore::SWServerToContextConnection, public IPC::MessageSender, public IPC::MessageReceiver {
-    WTF_MAKE_TZONE_ALLOCATED(WebSWServerToContextConnection);
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerToContextConnection.swift") WebSWServerToContextConnection final : public WebCore::SWServerToContextConnection, public IPC::MessageSender, public IPC::MessageReceiver, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(WebSWServerToContextConnection);
 public:
     USING_CAN_MAKE_WEAKPTR(WebCore::SWServerToContextConnection);
 
-    static Ref<WebSWServerToContextConnection> create(NetworkConnectionToWebProcess&, WebPageProxyIdentifier, WebCore::Site&&, std::optional<WebCore::ScriptExecutionContextIdentifier>, WebCore::SWServer&, WebCore::CrossOriginEmbedderPolicyValue);
-    ~WebSWServerToContextConnection();
+    template<typename Connection = NetworkConnectionToWebProcess>
+    static Ref<WebSWServerToContextConnection> create(Connection& connection, WebPageProxyIdentifier webPageProxyID, WebCore::Site&& registrableDomain, std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, WebCore::SWServer& server, WebCore::CrossOriginEmbedderPolicyValue crossOriginEmbedderPolicy)
+    {
+        Ref contextConnection = adoptRef(*new WebSWServerToContextConnection(connection, webPageProxyID, WTF::move(registrableDomain), serviceWorkerPageIdentifier, server));
+        contextConnection->didInitialize(crossOriginEmbedderPolicy);
+        return contextConnection;
+    }
+    ~WebSWServerToContextConnection()
+    {
+        willDestroy();
+    }
 
     SWIFT_UNSAFE void ref() const final { WebCore::SWServerToContextConnection::ref(); }
     SWIFT_UNSAFE void deref() const final { WebCore::SWServerToContextConnection::deref(); }
 
     void stop();
 
-    NODELETE IPC::Connection* ipcConnection() const;
-    // Swift reads the connection through these (WebSWServerToContextConnection.swift).
-    RefPtr<IPC::Connection> protectedIPCConnection() const { return ipcConnection(); }
+    NODELETE IPC::Connection* ipcConnection() const
+    {
+        IGNORE_CLANG_WARNINGS_BEGIN("return-stack-address")
+        return protectedIPCConnection().get();
+        IGNORE_CLANG_WARNINGS_END
+    }
+    RefPtr<IPC::Connection> protectedIPCConnection() const; // NOLINT
     bool isServerContextConnection() const;
-    // Calls SWServerToContextConnection::didFinishActivation, not this class's override.
-    void didFinishActivationInBase(WebCore::ServiceWorkerIdentifier identifier) { SWServerToContextConnection::didFinishActivation(identifier); }
 
-    // IPC::MessageReceiver
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
-
     void startFetch(ServiceWorkerFetchTask&);
-
-    void didReceiveFetchTaskMessage(IPC::Connection&, IPC::Decoder&);
+    void didReceiveFetchTaskMessage(IPC::Connection& connection, IPC::Decoder& decoder)
+    {
+        if (RefPtr fetch = fetchTaskForMessage(decoder.destinationID()))
+            fetch->didReceiveMessage(connection, decoder);
+    }
 
     void setThrottleState(bool isThrottleable);
     bool isThrottleable() const { return m_isThrottleable; }
@@ -96,11 +119,9 @@ public:
     void unregisterDownload(ServiceWorkerDownloadTask&);
 
     WebCore::ProcessIdentifier webProcessIdentifier() const final { return m_webProcessIdentifier; }
-    NODELETE NetworkProcess* networkProcess();
+    RefPtr<NetworkProcess> protectedNetworkProcess(); // NOLINT
 
-    void didFinishInstall(const std::optional<WebCore::ServiceWorkerJobDataIdentifier>&, WebCore::ServiceWorkerIdentifier, bool wasSuccessful);
     void didFinishActivation(WebCore::ServiceWorkerIdentifier);
-
     void terminateIdleServiceWorkers();
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -108,62 +129,112 @@ public:
 #endif
 
     NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const;
+
+    using WeakDownloadTask = ThreadSafeWeakPtr<ServiceWorkerDownloadTask>;
+    using WeakSelf = WeakPtr<WebSWServerToContextConnection>;
+    using FirePushEventReplyCallback = CompletionHandler<void(FirePushEventReply)>;
+
+    static WebCore::ClientOrigin workerOrigin(const WebCore::SWServerWorker& worker) { return worker.origin(); }
+    static URL registrationScopeURL(const WebCore::SWServerWorker& worker) { return worker.registrationKey().scope(); }
+    static void setMostRecentWebPushInteractionTime(NetworkSession& session, WebCore::RegistrableDomain domain, CompletionHandler<void()> cb)
+    {
+        if (RefPtr stats = session.resourceLoadStatistics())
+            stats->setMostRecentWebPushInteractionTime(WTF::move(domain), WTF::move(cb));
+        else
+            cb();
+    }
+    void setPendingStreamDataAvailableHandler(WebCore::PendingStreamState& state, WebCore::FetchIdentifier fetchID)
+    {
+        state.setDataAvailableHandler([weakThis = WeakPtr { *this }, fetchID] mutable {
+            if (RefPtr protectedThis = weakThis)
+                protectedThis->pendingStreamDataAvailable(fetchID);
+        });
+    }
+    void pendingStreamDataAvailable(WebCore::FetchIdentifier);
+    void convertFetchTaskToDownload(NetworkResourceLoader&, DownloadID, NetworkSession&, WebCore::ServiceWorkerIdentifier, WebCore::SWServerConnectionIdentifier, WebCore::FetchIdentifier, const WebCore::ResourceRequest&, const WebCore::ResourceResponse&);
+    static bool takeAvailablePendingChunks(WebCore::PendingStreamState& state, Vector<Ref<WebCore::SharedBuffer>>& outChunks, bool& outIsFinished)
+    {
+        auto pair = state.takeAvailableChunks();
+        if (!pair)
+            return false;
+        while (!pair->first.isEmpty())
+            outChunks.append(pair->first.takeFirst());
+        outIsFinished = pair->second;
+        return true;
+    }
+    using SharedBufferRefVector = Vector<Ref<WebCore::SharedBuffer>>;
+
 private:
-    WebSWServerToContextConnection(NetworkConnectionToWebProcess&, WebPageProxyIdentifier, WebCore::Site&&, std::optional<WebCore::ScriptExecutionContextIdentifier>, WebCore::SWServer&);
+    template<typename Connection>
+    WebSWServerToContextConnection(Connection& connection, WebPageProxyIdentifier webPageProxyID, WebCore::Site&& site, std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, WebCore::SWServer& server)
+        : WebCore::SWServerToContextConnection(server, WTF::move(site), serviceWorkerPageIdentifier)
+        , m_webProcessIdentifier(connection.webProcessIdentifier())
+        , m_connection(connection)
+        , m_webPageProxyID(webPageProxyID)
+    {
+    }
 
-    template<typename T> void sendToParentProcess(T&&);
-    template<typename T, typename C> void sendWithAsyncReplyToParentProcess(T&&, C&&);
+    void didInitialize(WebCore::CrossOriginEmbedderPolicyValue);
+    void willDestroy();
+    RefPtr<ServiceWorkerFetchTask> fetchTaskForMessage(uint64_t destinationID);
 
-    // IPC::MessageSender
-    IPC::Connection* messageSenderConnection() const final;
-    uint64_t messageSenderDestinationID() const final;
+    IPC::Connection* messageSenderConnection() const final { return ipcConnection(); }
+    uint64_t messageSenderDestinationID() const final { return 0; }
 
-    void postMessageToServiceWorkerClient(const WebCore::ScriptExecutionContextIdentifier& destinationIdentifier, const WebCore::MessageWithMessagePorts&, WebCore::ServiceWorkerIdentifier sourceIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&& sourceOrigin, Vector<URL>&& blobURLs);
-    void skipWaiting(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&);
+    void findClientByVisibleIdentifier(WebCore::ServiceWorkerIdentifier identifier, String clientIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&& callback) { WebCore::SWServerToContextConnection::findClientByVisibleIdentifier(identifier, WTF::move(clientIdentifier), WTF::move(callback)); }
+    void matchAll(WebCore::ServiceWorkerIdentifier identifier, WebCore::ServiceWorkerClientQueryOptions&& options, CompletionHandler<void(Vector<WebCore::ServiceWorkerClientData>&&)>&& callback) { WebCore::SWServerToContextConnection::matchAll(identifier, WTF::move(options), WTF::move(callback)); }
+    void claim(WebCore::ServiceWorkerIdentifier identifier, CompletionHandler<void(std::optional<WebCore::ExceptionData>&&)>&& callback) { WebCore::SWServerToContextConnection::claim(identifier, WTF::move(callback)); }
 
-    // Messages back from the SW host process
-    void setAsInspected(WebCore::ServiceWorkerIdentifier, bool);
-    void workerTerminated(WebCore::ServiceWorkerIdentifier);
-
-    // Messages to the SW host WebProcess
-    void installServiceWorkerContext(const WebCore::ServiceWorkerContextData&, const WebCore::ServiceWorkerData&, const String& userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>) final;
+    void installServiceWorkerContext(WebCore::ServiceWorkerContextDataArgument, WebCore::ServiceWorkerData, String userAgent, WebCore::WorkerThreadMode, OptionSet<WebCore::AdvancedPrivacyProtections>) final;
     void updateAppInitiatedValue(WebCore::ServiceWorkerIdentifier, WebCore::LastNavigationWasAppInitiated) final;
     void fireInstallEvent(WebCore::ServiceWorkerIdentifier) final;
     void fireActivateEvent(WebCore::ServiceWorkerIdentifier) final;
     void terminateWorker(WebCore::ServiceWorkerIdentifier) final;
-    void didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier, const WebCore::ScriptBuffer&, const MemoryCompactRobinHoodHashMap<URL, WebCore::ScriptBuffer>& importedScripts) final;
-    void firePushEvent(WebCore::ServiceWorkerIdentifier, const std::optional<Vector<uint8_t>>&, std::optional<WebCore::NotificationPayload>&&, CompletionHandler<void(bool, std::optional<WebCore::NotificationPayload>&&)>&&) final;
+    void didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, const WebCore::ScriptBuffer& script, const MemoryCompactRobinHoodHashMap<URL, WebCore::ScriptBuffer>& importedScripts) final
+    {
+#if ENABLE(SHAREABLE_RESOURCE) && PLATFORM(COCOA)
+        auto scriptToSend = script.containsSingleFileMappedSegment() ? script : WebCore::ScriptBuffer();
+        HashMap<URL, WebCore::ScriptBuffer> importedScriptsToSend;
+        for (auto& pair : importedScripts) {
+            if (pair.value.containsSingleFileMappedSegment())
+                importedScriptsToSend.add(pair.key, pair.value);
+        }
+        if (scriptToSend || !importedScriptsToSend.isEmpty())
+            send(Messages::WebSWContextManagerConnection::DidSaveScriptsToDisk { serviceWorkerIdentifier, scriptToSend, importedScriptsToSend });
+#else
+        UNUSED_PARAM(serviceWorkerIdentifier);
+        UNUSED_PARAM(script);
+        UNUSED_PARAM(importedScripts);
+#endif
+    }
+    void firePushEvent(WebCore::ServiceWorkerIdentifier, std::optional<Vector<uint8_t>>, std::optional<WebCore::NotificationPayload>, FirePushEventCallbackArgument) final;
     void fireNotificationEvent(WebCore::ServiceWorkerIdentifier, WebCore::NotificationData, WebCore::NotificationEventType, WebCore::BoolCompletionHandlerArgument) final;
     void fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
     void fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
-    void focus(WebCore::ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&&);
-    void navigate(WebCore::ScriptExecutionContextIdentifier, WebCore::ServiceWorkerIdentifier, const URL&, CompletionHandler<void(std::expected<std::optional<WebCore::ServiceWorkerClientData>, WebCore::ExceptionData>&&)>&&);
-
     void connectionIsNoLongerNeeded() final;
     void terminateDueToUnresponsiveness() final;
-    void openWindow(WebCore::ServiceWorkerIdentifier, URL, OpenWindowCallback&&) final;
-    void reportConsoleMessage(WebCore::ServiceWorkerIdentifier, MessageSource, MessageLevel, const String& message, uint64_t requestIdentifier);
-    void startPendingStreamUploadForwarding(WebCore::FetchIdentifier);
-    void pendingStreamDataAvailable(WebCore::FetchIdentifier);
-    void cancelPendingStreamUploadForwarding(WebCore::FetchIdentifier);
-    void pendingStreamUploadNeedData(WebCore::FetchIdentifier);
-
-    void connectionClosed();
-
+    void openWindow(WebCore::ServiceWorkerIdentifier identifier, URL url, OpenWindowCallback&& callback) final { openWindowImpl(identifier, WTF::move(url), WTF::move(callback)); }
+    void openWindowImpl(WebCore::ServiceWorkerIdentifier, URL, OpenWindowCallbackArgument);
     void setInspectable(WebCore::ServiceWorkerIsInspectable) final;
+
+    void sendFirePushEvent(WebCore::ServiceWorkerIdentifier id, const std::optional<Vector<uint8_t>>& data, std::optional<WebCore::NotificationPayload> payload, FirePushEventReplyCallback callback)
+    {
+        std::optional<std::span<const uint8_t>> ipcData;
+        if (data)
+            ipcData = data->span();
+        sendWithAsyncReply(Messages::WebSWContextManagerConnection::FirePushEvent(id, ipcData, WTF::move(payload)), [callback = WTF::move(callback)](bool wasProcessed, std::optional<WebCore::NotificationPayload>&& resultPayload) mutable {
+            callback(FirePushEventReply { wasProcessed, WTF::move(resultPayload) });
+        });
+    }
 
     bool isWebSWServerToContextConnection() const final { return true; }
 
     WebCore::ProcessIdentifier m_webProcessIdentifier;
     WeakPtr<NetworkConnectionToWebProcess> m_connection;
-    HashMap<WebCore::FetchIdentifier, WeakPtr<ServiceWorkerFetchTask>> m_ongoingFetches;
-    HashMap<WebCore::FetchIdentifier, ThreadSafeWeakPtr<ServiceWorkerDownloadTask>> m_ongoingDownloads;
-    HashMap<WebCore::FetchIdentifier, Ref<WebCore::PendingStreamState>> m_requestPendingStreamStates;
-    bool m_isThrottleable { true };
     WebPageProxyIdentifier m_webPageProxyID;
-    size_t m_processingFunctionalEventCount { 0 };
+    bool m_isThrottleable { true };
     WebCore::ServiceWorkerIsInspectable m_isInspectable { WebCore::ServiceWorkerIsInspectable::Yes };
-}; // class WebSWServerToContextConnection
+};
 
 } // namespace WebKit
 

@@ -26,6 +26,7 @@
 #pragma once
 
 #include <wtf/CompletionHandler.h>
+#include <wtf/MainThread.h>
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountable.h>
 
@@ -33,6 +34,8 @@ namespace WebKit {
 
 using VoidCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
 using BoolCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(bool)>>;
+
+inline void callOnMainRunLoopHandler(CompletionHandler<void()>&& fn) { callOnMainRunLoop([impl = std::unique_ptr<CompletionHandler<void()>::Impl>(fn.leak())] { impl ? impl->call() : void(); }); } // NOLINT
 
 enum class SwiftStateKeyType { };
 

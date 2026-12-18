@@ -3518,7 +3518,16 @@ set(WebCore_RENDER_LAYER_SWIFT_SOURCES
 # Members of the service worker server that are implemented only in Swift, on every port, as in WebCore.xcodeproj;
 # the sources are added to WebCore below.
 set(WebCore_SERVICE_WORKER_SWIFT_SOURCES
+    Modules/push-api/PushCrypto.swift
+    Modules/push-api/PushDatabase.swift
+
+    workers/service/SWClientConnection.swift
+    workers/service/ServiceWorkerData.swift
     workers/service/ServiceWorkerRoute.swift
+
+    workers/service/background-fetch/BackgroundFetch.swift
+
+    workers/service/context/SWContextManager.swift
 
     workers/service/server/SWOriginStore.swift
     workers/service/server/SWServer.swift
@@ -5287,7 +5296,7 @@ else ()
         platform/sql/SQLiteConnection.h
         platform/sql/SQLiteFileSystem.h
         workers/service/server/SWRegistrationDatabase.h
-        workers/service/server/SWRegistrationDatabaseRecords.h)
+    )
     # The headers the scrollbar, scrolling coordinator and scroll anchoring Swift imports one by one.
     list(APPEND _webcore_swift_core_submodules
         dom/DocumentClasses.h
@@ -5657,33 +5666,49 @@ else ()
         Modules/indexeddb/shared/IDBRequestData.h
         Modules/indexeddb/shared/IDBResultData.h
 
+        dom/DocumentSettingsValues.h
         dom/ExceptionData.h
 
+        loader/DocumentLoader.h
         loader/FetchOptions.h
 
         page/ClientOrigin.h
+        page/FrameDestructionObserverInlines.h
+        page/LocalDOMWindow.h
         page/SecurityOriginData.h
 
         platform/ProcessIdentifier.h
         platform/ScriptExecutionContextIdentifier.h
 
+        workers/WorkerGlobalScope.h
         workers/WorkerThreadMode.h
 
         workers/service/ServiceWorkerClientData.h
         workers/service/ServiceWorkerContextData.h
+        workers/service/ServiceWorkerData.h
         workers/service/ServiceWorkerJobData.h
         workers/service/ServiceWorkerJobDataIdentifier.h
+        workers/service/ServiceWorkerProvider.h
         workers/service/ServiceWorkerRegistrationData.h
         workers/service/ServiceWorkerRegistrationKey.h
+        workers/service/ServiceWorkerRegistrationOptions.h
         workers/service/ServiceWorkerRoute.h
         workers/service/ServiceWorkerTypes.h
 
         workers/service/background-fetch/BackgroundFetchEngine.h
+        workers/service/background-fetch/BackgroundFetchFailureReason.h
+        workers/service/background-fetch/BackgroundFetchInformation.h
+        workers/service/background-fetch/BackgroundFetchOptions.h
+        workers/service/background-fetch/BackgroundFetchRecordIdentifier.h
+        workers/service/background-fetch/BackgroundFetchRecordInformation.h
+        workers/service/background-fetch/BackgroundFetchRecordLoader.h
+        workers/service/background-fetch/BackgroundFetchRequest.h
+        workers/service/background-fetch/BackgroundFetchResult.h
+        workers/service/background-fetch/BackgroundFetchStore.h
 
         workers/service/server/SWOriginStore.h
         workers/service/server/SWRegistrationStore.h
         workers/service/server/SWServer.h
-        workers/service/server/SWServerJobQueue.h
         workers/service/server/SWServerRegistration.h
         workers/service/server/SWServerToContextConnection.h
         workers/service/server/SWServerWorker.h

@@ -24,11 +24,13 @@
     SharedPreferencesNeedsConnection,
     EnabledBy=ServiceWorkersEnabled,
     DispatchedFrom=WebContent,
-    DispatchedTo=Networking
+    DispatchedTo=Networking,
+    SwiftImplementation,
+    CxxSenders
 ]
 messages -> ServiceWorkerDownloadTask {
-    DidFail(WebCore::ResourceError error)
-    DidReceiveData(IPC::SharedBufferReference data)
-    DidReceiveFormData(IPC::FormDataReference data)
+    DidFail(WebCore::ResourceError error) SentFromCxx
+    DidReceiveData(IPC::SharedBufferReference data) SentFromCxx
+    DidReceiveFormData(IPC::FormDataReference data) SentFromCxx
     DidFinish()
 }

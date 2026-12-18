@@ -24,18 +24,18 @@
  */
 #pragma once
 
+#include "BackgroundFetchState.h"
+#include "BackgroundFetchStoreManager.h"
+#include "NetworkStorageManager.h"
 #include "SwiftStateKey.h"
+#include <WebCore/BackgroundFetchEngine.h>
 #include <WebCore/BackgroundFetchStore.h>
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <wtf/CompletionHandler.h>
-#include <wtf/HashMap.h>
 #include <wtf/RefCountable.h>
+#include <wtf/RunLoop.h>
 #include <wtf/ThreadSafeWeakPtr.h>
-
-namespace WTF {
-class WorkQueue;
-}
 
 namespace WebCore {
 class SWServer;
@@ -43,16 +43,29 @@ class SWServer;
 
 namespace WebKit {
 
-class NetworkStorageManager;
-struct BackgroundFetchState;
-
-class BackgroundFetchStoreImpl :  public WebCore::BackgroundFetchStore {
+class SWIFT_PRIVATE_FILEID("WebKit/BackgroundFetchStoreManager.swift") BackgroundFetchStoreImpl : public WebCore::BackgroundFetchStore, public SwiftStateKey {
 public:
-    static Ref<BackgroundFetchStoreImpl> create(ThreadSafeWeakPtr<NetworkStorageManager>&& manager, WeakPtr<WebCore::SWServer>&& server) { return adoptRef(*new BackgroundFetchStoreImpl(WTF::move(manager), WTF::move(server))); }
-    ~BackgroundFetchStoreImpl();
-
+    using OptionalBackgroundFetchState = std::optional<BackgroundFetchState>;
     using StateCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(std::optional<BackgroundFetchState>&&)>>;
     using StoreResultCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>>;
+    using DispatchManagerCallback = Function<void(BackgroundFetchStoreManager*)>;
+    static URL makeURL(const String& s) { return URL { s }; }
+
+    static Vector<WebCore::ClientOrigin> originsToVector(const HashSet<WebCore::ClientOrigin>& origins) { return copyToVector(origins); }
+    struct AddFetchResult {
+        WebCore::ServiceWorkerRegistrationKey key;
+        String identifier;
+    };
+    using AddFetchCallback = CompletionHandler<void(AddFetchResult)>;
+    static void addFetchFromStore(WebCore::BackgroundFetchEngine& engine, const WebCore::SharedBuffer& buffer, AddFetchCallback callback)
+    {
+        engine.addFetchFromStore(buffer, [callback = WTF::move(callback)](const WebCore::ServiceWorkerRegistrationKey& key, const String& identifier) mutable {
+            callback(AddFetchResult { WebCore::ServiceWorkerRegistrationKey { key }, String { identifier } });
+        });
+    }
+
+    static Ref<BackgroundFetchStoreImpl> create(ThreadSafeWeakPtr<NetworkStorageManager>&& manager, WeakPtr<WebCore::SWServer>&& server) { return adoptRef(*new BackgroundFetchStoreImpl(WTF::move(manager), WTF::move(server))); }
+    ~BackgroundFetchStoreImpl() { swiftDestroy(); }
 
     void getAllBackgroundFetchIdentifiers(WebCore::StringVectorCompletionHandlerArgument);
     void getBackgroundFetchState(String, StateCallbackArgument);
@@ -62,41 +75,20 @@ public:
     void clickBackgroundFetch(String, VoidCallbackArgument);
 
 private:
-    BackgroundFetchStoreImpl(ThreadSafeWeakPtr<NetworkStorageManager>&&, WeakPtr<WebCore::SWServer>&&);
+    BackgroundFetchStoreImpl(ThreadSafeWeakPtr<NetworkStorageManager>&& manager, WeakPtr<WebCore::SWServer>&& server)
+        : m_manager(WTF::move(manager))
+        , m_server(WTF::move(server))
+    { }
 
+    void swiftDestroy();
     void initializeFetches(WebCore::ServiceWorkerRegistrationKey, VoidCallbackArgument) final;
     void clearFetch(WebCore::ServiceWorkerRegistrationKey, String, VoidCallbackArgument) final;
     void clearAllFetches(WebCore::ServiceWorkerRegistrationKey, VoidCallbackArgument) final;
     void storeFetch(WebCore::ServiceWorkerRegistrationKey, String, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, WebCore::ServiceWorkerByteVector, StoreResultCallbackArgument) final;
     void storeFetchResponseBodyChunk(WebCore::ServiceWorkerRegistrationKey, String, size_t, const WebCore::SharedBuffer&, StoreResultCallbackArgument) final;
-    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, WTF::MoveOnlyArgument<RetrieveRecordResponseBodyCallback>) final;
-
-    void initializeFetchesInternal(const WebCore::ClientOrigin&, CompletionHandler<void(Vector<std::pair<RefPtr<WebCore::SharedBuffer>, String>>&&)>&&);
-    void clearFetchInternal(const WebCore::ClientOrigin&, const String&, CompletionHandler<void()>&&);
-    void clearAllFetchesInternal(const WebCore::ClientOrigin&, const Vector<String>&, CompletionHandler<void()>&&);
-    void storeFetchInternal(const WebCore::ClientOrigin&, const String&, uint64_t, uint64_t, std::optional<size_t>, Vector<uint8_t>&&, CompletionHandler<void(StoreResult)>&&);
-    void storeFetchResponseBodyChunkInternal(const WebCore::ClientOrigin&, const String&, size_t index, const WebCore::SharedBuffer&, CompletionHandler<void(StoreResult)>&&);
-
-    String getFilename(const WebCore::ServiceWorkerRegistrationKey&, const String&);
-    void registerFetch(const WebCore::ClientOrigin&, const WebCore::ServiceWorkerRegistrationKey&, const String& backgroundFetchIdentifier, String&& fetchStorageIdentifier);
-    void loadAllFetches(CompletionHandler<void()>&&);
-    void fetchInformationFromFilename(const String&, CompletionHandler<void(const WebCore::ServiceWorkerRegistrationKey&, const String&)>&&);
-    void initializeFetches(const WebCore::ClientOrigin&, CompletionHandler<void()>&&);
+    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, WebCore::SWServer::Connection::RetrieveRecordResponseBodyCallbackArgument) final;
 
     ThreadSafeWeakPtr<NetworkStorageManager> m_manager;
-
-    using FetchIdentifier = std::pair<String, String>; // < service worker registration scope, background fetch identifier >
-    struct PerClientOriginFetches {
-        HashMap<FetchIdentifier, String> fetchToFilenames;
-        Vector<CompletionHandler<void()>> initializationCallbacks;
-    };
-    HashMap<WebCore::ClientOrigin, PerClientOriginFetches> m_perClientOriginFetches;
-
-    struct FetchInformation {
-        WebCore::ClientOrigin origin;
-        FetchIdentifier identifier;
-    };
-    HashMap<String, FetchInformation> m_filenameToFetch;
     WeakPtr<WebCore::SWServer> m_server;
 };
 

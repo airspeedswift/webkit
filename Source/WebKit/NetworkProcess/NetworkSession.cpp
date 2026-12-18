@@ -54,7 +54,7 @@
 #include "WebPageProxyMessages.h"
 #include "WebProcessProxy.h"
 #include "WebSWOriginStore.h"
-#include "WebSWRegistrationStore.h"
+#include "WebSWServerConnection.h"
 #include "WebSharedWorkerServer.h"
 #include "WebSocketTask.h"
 #include <WebCore/CookieJar.h>
@@ -1237,6 +1237,10 @@ void NetworkSession::clearResourceMonitorThrottlerData(CompletionHandler<void()>
     protect(resourceMonitorThrottler())->clearAllData(WTF::move(completionHandler));
 }
 
+#endif
+
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+NetworkNotificationManager::~NetworkNotificationManager() = default;
 #endif
 
 } // namespace WebKit

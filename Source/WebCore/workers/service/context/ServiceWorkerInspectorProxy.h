@@ -29,7 +29,8 @@
 #include <WebCore/ServiceWorkerDebuggable.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 #include <wtf/ThreadSafeWeakPtr.h>
 
 // All of these methods should be called on the Main Thread.
@@ -39,8 +40,8 @@ namespace WebCore {
 
 class ServiceWorkerThreadProxy;
 
-class ServiceWorkerInspectorProxy {
-    WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerInspectorProxy);
+class SWIFT_PRIVATE_FILEID("WebCore/SWContextManager.swift") ServiceWorkerInspectorProxy {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ServiceWorkerInspectorProxy);
     WTF_MAKE_NONCOPYABLE(ServiceWorkerInspectorProxy);
 public:
     explicit ServiceWorkerInspectorProxy(ServiceWorkerThreadProxy&);

@@ -27,6 +27,7 @@
 
 #include <span>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -34,8 +35,10 @@ class ResourceError;
 class ResourceResponse;
 class SharedBuffer;
 
-class BackgroundFetchRecordLoaderClient : public AbstractRefCountedAndCanMakeWeakPtr<BackgroundFetchRecordLoaderClient> {
+class SWIFT_SHARED_REFERENCE(.ref, .deref) BackgroundFetchRecordLoaderClient : public AbstractRefCountedAndCanMakeWeakPtr<BackgroundFetchRecordLoaderClient> {
 public:
+    SWIFT_UNSAFE void ref() const override = 0;
+    SWIFT_UNSAFE void deref() const override = 0;
     virtual ~BackgroundFetchRecordLoaderClient() = default;
 
     virtual void didSendData(uint64_t) = 0;
@@ -44,8 +47,10 @@ public:
     virtual void didFinish(const ResourceError&) = 0;
 };
 
-class BackgroundFetchRecordLoader : public AbstractRefCounted {
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT BackgroundFetchRecordLoader : public AbstractRefCounted {
 public:
+    SWIFT_UNSAFE void ref() const override = 0;
+    SWIFT_UNSAFE void deref() const override = 0;
     virtual ~BackgroundFetchRecordLoader() = default;
 
     virtual void abort() = 0;

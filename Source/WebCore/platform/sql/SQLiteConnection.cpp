@@ -528,6 +528,12 @@ int SQLiteConnection::changes()
     return m_database->lastChanges();
 }
 
+int64_t SQLiteConnection::lastInsertRowID()
+{
+    checkEntry();
+    return m_database->lastInsertRowID();
+}
+
 void SQLiteConnection::releaseMemory()
 {
     checkEntry();

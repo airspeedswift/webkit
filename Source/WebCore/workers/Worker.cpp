@@ -42,6 +42,7 @@
 #include "RTCRtpScriptTransformer.h"
 #endif
 #include "ResourceResponse.h"
+#include "SWClientConnection.h"
 #include "SecurityOrigin.h"
 #include "StructuredSerializeOptions.h"
 #include "TrustedType.h"
@@ -319,6 +320,11 @@ void Worker::forEachWorker(NOESCAPE const Function<Function<void(ScriptExecution
     Locker locker { allWorkersLock };
     for (auto& contextIdentifier : allWorkerContexts())
         ScriptExecutionContext::postTaskTo(contextIdentifier, callback());
+}
+
+void SWClientConnection::forEachDedicatedWorker(NOESCAPE const Function<Function<void(ScriptExecutionContext&)>()>& callback)
+{
+    Worker::forEachWorker(callback);
 }
 
 } // namespace WebCore

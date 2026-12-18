@@ -27,7 +27,8 @@
 
 #include "SharedStringHashTableReadOnly.h"
 #include <WebCore/SharedMemory.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/RefCounted.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 class SecurityOriginData;
@@ -35,17 +36,18 @@ class SecurityOriginData;
 
 namespace WebKit {
 
-class WebSWOriginTable {
-    WTF_MAKE_TZONE_ALLOCATED(WebSWOriginTable);
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWContextManagerConnection.swift") WebSWOriginTable : public RefCounted<WebSWOriginTable> {
 public:
-    WebSWOriginTable() = default;
+    static Ref<WebSWOriginTable> create() { return adoptRef(*new WebSWOriginTable); }
 
     bool isImported() const { return m_isImported; }
     void setIsImported() { m_isImported = true; }
-    bool contains(const WebCore::SecurityOriginData&) const;
-    void setSharedMemory(WebCore::SharedMemory::Handle&&);
+    bool containsHash(WebCore::SharedStringHash hash) const { return m_serviceWorkerOriginTable.contains(hash); }
+    void setMappedSharedMemory(WebCore::SharedMemory& memory) { m_serviceWorkerOriginTable.setSharedMemory(Ref { memory }); }
 
 private:
+    WebSWOriginTable() = default;
+
     SharedStringHashTableReadOnly m_serviceWorkerOriginTable;
     bool m_isImported { false };
 };

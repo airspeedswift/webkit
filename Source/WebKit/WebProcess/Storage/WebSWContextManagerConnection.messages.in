@@ -23,7 +23,10 @@
 // Currently being DispatchedFrom both the UI and Networking Process
 [
     ExceptionForDispatchedFrom,
-    DispatchedTo=WebContent
+    DispatchedTo=WebContent,
+    SwiftImplementation,
+    SwiftSends=WebSWServerToContextConnection WebProcessProxy,
+    CxxSenders
 ]
 messages -> WebSWContextManagerConnection {
     InstallServiceWorker(struct WebCore::ServiceWorkerContextData contextData, struct WebCore::ServiceWorkerData workerData, String userAgent, enum:bool WebCore::WorkerThreadMode workerThreadMode, enum:bool WebCore::ServiceWorkerIsInspectable inspectable, OptionSet<WebCore::AdvancedPrivacyProtections> protections) SentFromCxx

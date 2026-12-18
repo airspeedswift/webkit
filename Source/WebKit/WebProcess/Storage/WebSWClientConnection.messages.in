@@ -22,7 +22,10 @@
 
 [
     DispatchedFrom=Networking,
-    DispatchedTo=WebContent
+    DispatchedTo=WebContent,
+    SwiftImplementation,
+    SwiftSends=WebSWServerConnection ServiceWorkerFetchTask ServiceWorkerDownloadTask,
+    CxxSenders
 ]
 messages -> WebSWClientConnection {
     # When possible, these messages can be implemented directly by WebCore::SWServer::Connection

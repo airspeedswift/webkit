@@ -37,7 +37,7 @@
 #include <WebCore/ServiceWorkerRegistrationData.h>
 #include <WebCore/ServiceWorkerRoute.h>
 #include <WebCore/WorkerType.h>
-#include <wtf/RefCountable.h>
+#include <wtf/CrossThreadCopier.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/URLHash.h>
 
@@ -66,9 +66,56 @@ struct ServiceWorkerContextData {
 
     using ImportedScript = ServiceWorkerImportedScript;
 
-    WEBCORE_EXPORT ServiceWorkerContextData copy() const;
-    WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() &&;
+    ServiceWorkerContextData copy() const
+    {
+        return {
+            jobDataIdentifier,
+            registration,
+            serviceWorkerIdentifier,
+            script,
+            certificateInfo,
+            contentSecurityPolicy,
+            crossOriginEmbedderPolicy,
+            referrerPolicy,
+            scriptURL,
+            workerType,
+            loadedFromDisk,
+            lastNavigationWasAppInitiated,
+            scriptResourceMap,
+            serviceWorkerPageIdentifier,
+            navigationPreloadState,
+            map(routes, [](auto& route) { return route.copy(); }),
+            globalPrivacyControlEnabled
+        };
+    }
+
+    ServiceWorkerContextData isolatedCopy() const &
+    {
+        return {
+            jobDataIdentifier,
+            registration.isolatedCopy(),
+            serviceWorkerIdentifier,
+            script.isolatedCopy(),
+            certificateInfo.isolatedCopy(),
+            contentSecurityPolicy.isolatedCopy(),
+            crossOriginEmbedderPolicy.isolatedCopy(),
+            referrerPolicy.isolatedCopy(),
+            scriptURL.isolatedCopy(),
+            workerType,
+            loadedFromDisk,
+            lastNavigationWasAppInitiated,
+            crossThreadCopy(scriptResourceMap),
+            serviceWorkerPageIdentifier,
+            crossThreadCopy(navigationPreloadState),
+            crossThreadCopy(routes),
+            globalPrivacyControlEnabled
+        };
+    }
+
+    ServiceWorkerContextData isolatedCopy() &&
+    {
+        return std::as_const(*this).isolatedCopy();
+    }
 };
 
 using ServiceWorkerContextDataArgument = MoveOnlyArgument<ServiceWorkerContextData>;

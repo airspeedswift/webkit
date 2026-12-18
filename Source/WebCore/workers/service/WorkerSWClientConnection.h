@@ -28,8 +28,8 @@
 #include <WebCore/SWClientConnection.h>
 #include <WebCore/WorkerFetchResult.h>
 #include <wtf/Forward.h>
-#include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountable.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -38,7 +38,7 @@ class WorkerThread;
 
 struct CookieChangeSubscription;
 
-class WorkerSWClientConnection final : public SWClientConnection {
+class SWIFT_PRIVATE_FILEID("WebCore/SWClientConnection.swift") WorkerSWClientConnection final : public SWClientConnection {
 public:
     static Ref<WorkerSWClientConnection> create(WorkerGlobalScope& scope) { return adoptRef(*new WorkerSWClientConnection { scope }); }
     ~WorkerSWClientConnection();
@@ -46,8 +46,16 @@ public:
     void registerServiceWorkerClient(ClientOrigin, ServiceWorkerClientData, std::optional<ServiceWorkerRegistrationIdentifier>, String userAgent) final;
     void unregisterServiceWorkerClient(ScriptExecutionContextIdentifier) final;
 
+    static bool scheduleReplyDelivery(uint64_t connectionKey, uint64_t replyID);
+    void registerWorkerThread(uint64_t connectionKey);
+    static void unregisterWorkerThread(uint64_t connectionKey);
+    static void runSyncOnMainThread(uint64_t requestID);
+
 private:
     explicit WorkerSWClientConnection(WorkerGlobalScope&);
+
+    void initializeWorkerSwiftState();
+    void destroyWorkerSwiftState();
 
     void matchRegistration(SecurityOriginData, URL, RegistrationCallbackArgument) final;
     void getRegistrations(SecurityOriginData, URL, GetRegistrationsCallbackArgument) final;
@@ -90,31 +98,10 @@ private:
     void cookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallbackArgument) final;
     Ref<AddRoutePromise> addRoutes(ServiceWorkerRegistrationIdentifier, Vector<ServiceWorkerRoute>&&) final;
 
+    void deliverQueuedReply(uint64_t replyID);
+    static void executeSyncRequestOnMainThread(uint64_t requestID);
+
     const Ref<WorkerThread> m_thread;
-
-    struct SWClientRequestIdentifierType;
-    using SWClientRequestIdentifier = AtomicObjectIdentifier<SWClientRequestIdentifierType>;
-
-    HashMap<SWClientRequestIdentifier, RegistrationCallback> m_matchRegistrationRequests;
-    HashMap<SWClientRequestIdentifier, GetRegistrationsCallback> m_getRegistrationsRequests;
-    HashMap<SWClientRequestIdentifier, WhenRegistrationReadyCallback> m_whenRegistrationReadyRequests;
-    HashMap<SWClientRequestIdentifier, CompletionHandler<void(ExceptionOr<bool>&&)>> m_unregisterRequests;
-    HashMap<SWClientRequestIdentifier, SubscribeToPushServiceCallback> m_subscribeToPushServiceRequests;
-    HashMap<SWClientRequestIdentifier, UnsubscribeFromPushServiceCallback> m_unsubscribeFromPushServiceRequests;
-    HashMap<SWClientRequestIdentifier, GetPushSubscriptionCallback> m_getPushSubscriptionRequests;
-    HashMap<SWClientRequestIdentifier, GetPushPermissionStateCallback> m_getPushPermissionStateCallbacks;
-    HashMap<SWClientRequestIdentifier, ExceptionOrVoidCallback> m_voidCallbacks;
-    HashMap<SWClientRequestIdentifier, ExceptionOrNavigationPreloadStateCallback> m_navigationPreloadStateCallbacks;
-#if ENABLE(NOTIFICATION_EVENT)
-    HashMap<SWClientRequestIdentifier, GetNotificationsCallback> m_getNotificationsCallbacks;
-#endif
-    HashMap<SWClientRequestIdentifier, ExceptionOrBackgroundFetchInformationCallback> m_backgroundFetchInformationCallbacks;
-    HashMap<SWClientRequestIdentifier, BackgroundFetchIdentifiersCallback> m_backgroundFetchIdentifiersCallbacks;
-    HashMap<SWClientRequestIdentifier, AbortBackgroundFetchCallback> m_abortBackgroundFetchCallbacks;
-    HashMap<SWClientRequestIdentifier, MatchBackgroundFetchCallback> m_matchBackgroundFetchCallbacks;
-    HashMap<SWClientRequestIdentifier, RetrieveRecordResponseCallback> m_retrieveRecordResponseCallbacks;
-    HashMap<SWClientRequestIdentifier, RetrieveRecordResponseBodyCallback> m_retrieveRecordResponseBodyCallbacks;
-    HashMap<SWClientRequestIdentifier, ExceptionOrCookieChangeSubscriptionsCallback> m_cookieChangeSubscriptionsCallback;
 };
 
 } // namespace WebCore

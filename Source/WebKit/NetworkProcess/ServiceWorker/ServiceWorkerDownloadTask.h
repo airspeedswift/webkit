@@ -27,12 +27,19 @@
 
 #include "Connection.h"
 #include "Download.h"
-#include "NetworkConnectionToWebProcess.h"
+#include "FormDataReference.h"
 #include "NetworkDataTask.h"
+#include "NetworkProcess.h"
+#include "ServiceWorkerDownloadTaskMessages.h"
+#include "WebErrors.h"
 #include <WebCore/FetchIdentifier.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/FileHandle.h>
 #include <wtf/FunctionDispatcher.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/NeverDestroyed.h>
+#include <wtf/RunLoop.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
+#include <wtf/WorkQueue.h>
 
 namespace IPC {
 class FormDataReference;
@@ -46,53 +53,133 @@ class NetworkProcess;
 class SandboxExtension;
 class WebSWServerToContextConnection;
 
-class ServiceWorkerDownloadTask : public NetworkDataTask, private FunctionDispatcher, private IPC::MessageReceiver {
-    WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerDownloadTask);
+class SWIFT_PRIVATE_FILEID("WebKit/ServiceWorkerFetchTask.swift") ServiceWorkerDownloadTask : public NetworkDataTask, private FunctionDispatcher, private IPC::MessageReceiver {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ServiceWorkerDownloadTask);
 public:
-    static Ref<ServiceWorkerDownloadTask> create(NetworkSession& session, NetworkDataTaskClient& client, WebSWServerToContextConnection& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchIdentifier, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response, DownloadID downloadID)
+    template<typename Connection = WebSWServerToContextConnection>
+    static Ref<ServiceWorkerDownloadTask> create(NetworkSession& session, NetworkDataTaskClient& client, Connection& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchIdentifier, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response, DownloadID downloadID)
     {
-        auto task = adoptRef(*new ServiceWorkerDownloadTask(session, client, connection, serviceWorkerIdentifier, serverConnectionIdentifier, fetchIdentifier, request, response, downloadID));
+        Ref task = adoptRef(*new ServiceWorkerDownloadTask(session, client, connection, serviceWorkerIdentifier, serverConnectionIdentifier, fetchIdentifier, request, response, downloadID));
         task->startListeningForIPC();
         return task;
     }
-    ~ServiceWorkerDownloadTask();
+    ~ServiceWorkerDownloadTask() { ASSERT(!m_serviceWorkerConnection); }
 
     SWIFT_UNSAFE void ref() const final { NetworkDataTask::ref(); }
     SWIFT_UNSAFE void deref() const final { NetworkDataTask::deref(); }
 
     WebCore::FetchIdentifier fetchIdentifier() const { return m_fetchIdentifier; }
+    ThreadSafeWeakPtr<ServiceWorkerDownloadTask> weakPtrForSwift() { return *this; }
     void contextClosed() { cancel(); }
     void start();
     void stop() { cancel(); }
 
-    NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(const IPC::Connection&) const;
+    NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(const IPC::Connection&) const { return m_sharedPreferences; }
 
 private:
-    ServiceWorkerDownloadTask(NetworkSession&, NetworkDataTaskClient&, WebSWServerToContextConnection&, WebCore::ServiceWorkerIdentifier, WebCore::SWServerConnectionIdentifier, WebCore::FetchIdentifier, const WebCore::ResourceRequest&, const WebCore::ResourceResponse& response, DownloadID);
+    template<typename Connection>
+    ServiceWorkerDownloadTask(NetworkSession& session, NetworkDataTaskClient& client, Connection& serviceWorkerConnection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchIdentifier, const WebCore::ResourceRequest& request, const WebCore::ResourceResponse& response, DownloadID downloadID)
+        : NetworkDataTask(session, client, request, WebCore::StoredCredentialsPolicy::DoNotUse, false, false, false)
+        , m_serviceWorkerConnection(serviceWorkerConnection)
+        , m_serviceWorkerIdentifier(serviceWorkerIdentifier)
+        , m_serverConnectionIdentifier(serverConnectionIdentifier)
+        , m_fetchIdentifier(fetchIdentifier)
+        , m_downloadID(downloadID)
+        , m_sharedPreferences(serviceWorkerConnection.sharedPreferencesForWebProcess())
+    {
+        if (auto expectedContentLength = response.expectedContentLength(); expectedContentLength != -1)
+            m_expectedContentLength = expectedContentLength;
+        serviceWorkerConnection.registerDownload(*this);
+    }
+
+    static WorkQueue& downloadTaskQueue()
+    {
+        static NeverDestroyed<Ref<WorkQueue>> queue(WorkQueue::create("Shared ServiceWorkerDownloadTask Queue"_s));
+        return queue.get();
+    }
+
     void startListeningForIPC();
 
     // IPC Message
-    void didReceiveData(const IPC::SharedBufferReference&);
-    void didReceiveFormData(const IPC::FormDataReference&);
+    void didReceiveData(IPC::SharedBufferReference);
+    void didReceiveFormData(IPC::FormDataReference);
     void didFinish();
-    void didFail(WebCore::ResourceError&&);
+    void didFail(WebCore::ResourceError);
+
+    // IPC::MessageReceiver (key function for -fno-rtti vtable emission in C++).
+    void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
 
     // NetworkDataTask
     void cancel() final;
     void resume() final;
-    void invalidateAndCancel() final;
+    void invalidateAndCancel() final { cancel(); }
     State state() const final { return m_state; }
-    void setPendingDownloadLocation(const String& filename, SandboxExtension::Handle&&, bool /*allowOverwrite*/) final;
+    void setPendingDownloadLocation(const String& filename, SandboxExtension::Handle&& sandboxExtensionHandle, bool allowOverwrite) final
+    {
+        if (networkSession()) {
+            NetworkDataTask::setPendingDownloadLocation(filename, { }, allowOverwrite);
+            ASSERT(!m_sandboxExtension);
+            m_sandboxExtension = SandboxExtension::create(WTF::move(sandboxExtensionHandle));
+            if (RefPtr sandboxExtension = m_sandboxExtension)
+                sandboxExtension->consume();
+        }
+        swiftSetPendingDownloadLocation(filename, allowOverwrite);
+    }
 
     // FunctionDispatcher
-    void dispatch(Function<void()>&&) final;
+    void dispatch(Function<void()>&& function) final
+    {
+        downloadTaskQueue().dispatch([protectedThis = Ref { *this }, function = WTF::move(function)] { function(); });
+    }
 
-    // IPC::MessageReceiver
-    void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
-
-    template<typename Message> bool sendToServiceWorker(Message&&);
-    void didFailDownload(std::optional<WebCore::ResourceError>&& = { });
+    void swiftSetPendingDownloadLocation(String, bool allowOverwrite);
     void close();
+    void notifyClientDidCompleteWithError(const WebCore::ResourceError& error)
+    {
+        if (auto* client = m_client.get())
+            client->didCompleteWithError(error);
+    }
+    void createAndRegisterDownload(NetworkSession& session)
+    {
+        auto& manager = NetworkProcess::singleton().downloadManager();
+        Ref download = Download::create(manager, m_downloadID, *this, session);
+        manager.dataTaskBecameDownloadTask(m_downloadID, download.copyRef());
+        download->didCreateDestination(m_pendingDownloadLocation);
+    }
+    static Download* downloadForID(DownloadID downloadID) { return NetworkProcess::singleton().downloadManager().download(downloadID); }
+    static void failDownload(Download& download, const WebCore::ResourceError& error) { download.didFail(error, { }); }
+    WebCore::ResourceError cancelledErrorForFirstRequest() const { return cancelledError(firstRequest()); }
+    std::optional<uint64_t> writeToDownloadFile(const WebCore::SharedBuffer& buffer)
+    {
+        return m_downloadFile.write(buffer.span());
+    }
+
+    void dispatchTask(bool toMainRunLoop, CompletionHandler<void()> task)
+    {
+        auto work = [protectedThis = Ref { *this }, impl = std::unique_ptr<CompletionHandler<void()>::Impl>(task.leak())] { impl ? impl->call() : void(); };
+        toMainRunLoop ? callOnMainRunLoop(WTF::move(work)) : downloadTaskQueue().dispatch(WTF::move(work));
+    }
+    void setMessageReceiver(IPC::Connection& connection, bool add)
+    {
+        if (add)
+            connection.addMessageReceiver(*this, *this, Messages::ServiceWorkerDownloadTask::messageReceiverName(), fetchIdentifier().toUInt64());
+        else
+            connection.removeMessageReceiver(Messages::ServiceWorkerDownloadTask::messageReceiverName(), fetchIdentifier().toUInt64());
+    }
+    void finishDownloadWithSandboxExtension(Download* download)
+    {
+#if !HAVE(MODERN_DOWNLOADPROGRESS)
+        if (RefPtr sandboxExtension = std::exchange(m_sandboxExtension, nullptr))
+            sandboxExtension->revoke();
+#endif
+        if (download) {
+#if HAVE(MODERN_DOWNLOADPROGRESS)
+            if (RefPtr sandboxExtension = std::exchange(m_sandboxExtension, nullptr))
+                download->setSandboxExtension(WTF::move(sandboxExtension));
+#endif
+            download->didFinish();
+        }
+    }
 
     WeakPtr<WebSWServerToContextConnection> m_serviceWorkerConnection;
     WebCore::ServiceWorkerIdentifier m_serviceWorkerIdentifier;

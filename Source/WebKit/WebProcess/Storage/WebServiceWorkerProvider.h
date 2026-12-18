@@ -25,34 +25,51 @@
 
 #pragma once
 
+#include "NetworkProcessConnection.h"
+#include "SwiftStateKey.h"
+#include "WebProcess.h"
+#include "WebSWClientConnection.h"
 #include <WebCore/ServiceWorkerProvider.h>
 #include <wtf/NeverDestroyed.h>
-
-namespace WebCore {
-class CachedResource;
-}
-
-namespace IPC {
-class Connection;
-class Decoder;
-};
+#include <wtf/SwiftBridging.h>
 
 namespace WebKit {
 
 class WebServiceWorkerProvider final : public WebCore::ServiceWorkerProvider {
 public:
-    NODELETE static WebServiceWorkerProvider& singleton();
+    NODELETE static WebServiceWorkerProvider& singleton()
+    {
+        static NeverDestroyed<WebServiceWorkerProvider> provider;
+        return provider;
+    }
 
-    void didReceiveServiceWorkerClientRegistrationMatch(IPC::Connection&, IPC::Decoder&);
-    void updateThrottleState(bool isThrottleable);
+    void updateThrottleState(bool isThrottleable)
+    {
+        if (RefPtr connection = WebProcess::singleton().existingNetworkProcessConnection()) {
+            Ref swConnection = connection->serviceWorkerConnection();
+            if (isThrottleable != swConnection->isThrottleable())
+                swConnection->updateThrottleState();
+        }
+    }
 
 private:
     friend NeverDestroyed<WebServiceWorkerProvider>;
-    WebServiceWorkerProvider();
+    WebServiceWorkerProvider() = default;
 
-    Ref<WebCore::SWClientConnection> serviceWorkerConnection() final;
-    RefPtr<WebCore::SWClientConnection> existingServiceWorkerConnection() final;
-    void terminateWorkerForTesting(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&) final;
-}; // class WebServiceWorkerProvider
+    Ref<WebCore::SWClientConnection> serviceWorkerConnection() final
+    {
+        return WebProcess::singleton().ensureNetworkProcessConnection().serviceWorkerConnection();
+    }
+    RefPtr<WebCore::SWClientConnection> existingServiceWorkerConnection() final
+    {
+        if (RefPtr connection = WebProcess::singleton().existingNetworkProcessConnection())
+            return &connection->serviceWorkerConnection();
+        return nullptr;
+    }
+    void terminateWorkerForTesting(WebCore::ServiceWorkerIdentifier identifier, CompletionHandler<void()>&& callback) final
+    {
+        WebProcess::singleton().ensureNetworkProcessConnection().serviceWorkerConnection().terminateWorkerForTesting(identifier, WTF::move(callback));
+    }
+};
 
 } // namespace WebKit

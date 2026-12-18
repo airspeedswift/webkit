@@ -44,6 +44,8 @@
 #include "NotificationData.h"
 #include "NotificationPayload.h"
 #include "PlatformStrategies.h"
+#include "SWClientConnection.h"
+#include "SWContextManager.h"
 #include "ScriptExecutionContextInlines.h"
 #include "ServiceWorkerClientData.h"
 #include "ServiceWorkerGlobalScope.h"
@@ -52,10 +54,19 @@
 #include "StorageConnection.h"
 #include "WebRTCProvider.h"
 #include "WorkerGlobalScope.h"
+#include "WorkerInspectorController.h"
+#include <JavaScriptCore/InspectorAgentBase.h>
+#include <JavaScriptCore/InspectorFrontendChannel.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 #include <wtf/ThreadSafeWeakHashSet.h>
+#include <wtf/WTFProcess.h>
+
+#if ASAN_ENABLED && PLATFORM(COCOA)
+#include <wtf/darwin/WebKitReasonCode.h>
+#include <wtf/spi/darwin/ReasonSPI.h>
+#endif
 
 namespace WebCore {
 
@@ -491,5 +502,184 @@ RefPtr<FileSystemStorageConnection> ServiceWorkerThreadProxy::createFileSystemSt
         return storageConnection->fileSystemStorageConnection();
     return nullptr;
 }
+
+void ServiceWorkerThreadProxy::startThread()
+{
+    auto serviceWorkerIdentifier = identifier();
+    auto jobDataIdentifier = m_serviceWorkerThread->jobDataIdentifier();
+    m_serviceWorkerThread->start([jobDataIdentifier, serviceWorkerIdentifier](const String& exceptionMessage, bool doesHandleFetch) {
+        SWContextManager::singleton().startedServiceWorker(jobDataIdentifier, serviceWorkerIdentifier, exceptionMessage, doesHandleFetch);
+    });
+}
+
+void ServiceWorkerThreadProxy::stopThread(WTF::VoidCompletionHandler&& completionHandler)
+{
+    m_serviceWorkerThread->stop([completionHandler = WTF::move(completionHandler)] mutable {
+        completionHandler();
+    });
+}
+
+void ServiceWorkerThreadProxy::postDebuggerVoidTask(Function<void()>&& task)
+{
+    if (!task)
+        return;
+    m_serviceWorkerThread->runLoop().postDebuggerTask([task = WTF::move(task)](auto&) {
+        task();
+    });
+}
+
+void ServiceWorkerThreadProxy::postTaskToGlobalScope(Function<void(ServiceWorkerGlobalScope&)>&& task)
+{
+    m_serviceWorkerThread->runLoop().postTask([task = WTF::move(task)](auto& context) {
+        task(downcast<ServiceWorkerGlobalScope>(context));
+    });
+}
+
+void ServiceWorkerThreadProxy::postStopRunningDebuggerTasks()
+{
+    m_serviceWorkerThread->runLoop().postDebuggerTask([protectedThis = Ref { *this }](auto&) {
+        protectedThis->m_serviceWorkerThread->stopRunningDebuggerTasks();
+    });
+}
+
+void ServiceWorkerThreadProxy::postContainerBroadcast(const SWClientConnection::ContainerBroadcast& update)
+{
+    SWClientConnection::ContainerBroadcast copy = update;
+    copy.serviceWorkerData = crossThreadCopy(update.serviceWorkerData);
+    m_serviceWorkerThread->runLoop().postTask([copy = WTF::move(copy)](ScriptExecutionContext& context) mutable {
+        SWClientConnection::applyContainerBroadcast(context, copy);
+    });
+}
+
+void ServiceWorkerThreadProxy::terminateProcessForFailedWorkerTermination()
+{
+#if ASAN_ENABLED && PLATFORM(COCOA)
+    abort_with_reason(OS_REASON_WEBKIT, std::to_underlying(WebKitReasonCode::ServiceWorkerFailedToTerminate), "SWContextManager::serviceWorkerFailedToTerminate", 0);
+#else
+    RELEASE_ASSERT_NOT_REACHED();
+#endif
+}
+
+SWContextManager& SWContextManager::singleton()
+{
+    static SWContextManager* sharedManager = new SWContextManager;
+    return *sharedManager;
+}
+
+void SWContextManager::forEachServiceWorker(NOESCAPE const Function<Function<void(ScriptExecutionContext&)>()>& createTask)
+{
+    for (auto& worker : copyWorkers())
+        worker->thread().runLoop().postTask(createTask());
+}
+
+ServiceWorkerInspectorProxy::ServiceWorkerInspectorProxy(ServiceWorkerThreadProxy& serviceWorkerThreadProxy)
+    : m_serviceWorkerThreadProxy(serviceWorkerThreadProxy)
+{
+    ASSERT(isMainThread());
+}
+
+ServiceWorkerInspectorProxy::~ServiceWorkerInspectorProxy()
+{
+    ASSERT(isMainThread());
+    ASSERT(!m_channel);
+}
+
+void ServiceWorkerInspectorProxy::serviceWorkerTerminated()
+{
+    RELEASE_ASSERT(isMainThread());
+    m_channel = nullptr;
+}
+
+void ServiceWorkerInspectorProxy::connectToWorker(Inspector::FrontendChannel& channel, bool isAutomaticConnection, bool immediatelyPause)
+{
+    RELEASE_ASSERT(isMainThread());
+    m_channel = &channel;
+    RefPtr proxy = m_serviceWorkerThreadProxy;
+    if (!proxy)
+        return;
+    SWContextManager::singleton().setAsInspected(proxy->identifier(), true);
+    proxy->thread().runLoop().postDebuggerTask([isAutomaticConnection, immediatelyPause](ScriptExecutionContext& context) {
+        downcast<WorkerGlobalScope>(context).inspectorController().connectFrontend(isAutomaticConnection, immediatelyPause);
+    });
+}
+
+void ServiceWorkerInspectorProxy::disconnectFromWorker(Inspector::FrontendChannel& channel)
+{
+    RELEASE_ASSERT(isMainThread());
+    ASSERT_UNUSED(channel, &channel == m_channel);
+    m_channel = nullptr;
+    RefPtr proxy = m_serviceWorkerThreadProxy;
+    if (!proxy)
+        return;
+    SWContextManager::singleton().setAsInspected(proxy->identifier(), false);
+    proxy->thread().runLoop().postDebuggerTask([](ScriptExecutionContext& context) {
+        downcast<WorkerGlobalScope>(context).inspectorController().disconnectFrontend(Inspector::DisconnectReason::InspectorDestroyed);
+        downcast<WorkerGlobalScope>(context).thread()->stopRunningDebuggerTasks();
+    });
+}
+
+void ServiceWorkerInspectorProxy::sendMessageToWorker(String&& message)
+{
+    ASSERT(isMainThread());
+    if (RefPtr proxy = m_serviceWorkerThreadProxy) {
+        proxy->thread().runLoop().postDebuggerTask([message = WTF::move(message).isolatedCopy()](ScriptExecutionContext& context) {
+            downcast<WorkerGlobalScope>(context).inspectorController().dispatchMessageFromFrontend(message);
+        });
+    }
+}
+
+void ServiceWorkerInspectorProxy::sendMessageFromWorkerToFrontend(String&& message)
+{
+    RELEASE_ASSERT(isMainThread());
+    if (!m_channel)
+        return;
+
+    m_channel->sendMessageToFrontend(WTF::move(message));
+}
+
+#if ENABLE(REMOTE_INSPECTOR)
+
+Ref<ServiceWorkerDebuggable> ServiceWorkerDebuggable::create(ServiceWorkerThreadProxy& serviceWorkerThreadProxy, const ServiceWorkerContextData& data)
+{
+    return adoptRef(*new ServiceWorkerDebuggable(serviceWorkerThreadProxy, data));
+}
+
+ServiceWorkerDebuggable::ServiceWorkerDebuggable(ServiceWorkerThreadProxy& serviceWorkerThreadProxy, const ServiceWorkerContextData& data)
+    : m_serviceWorkerThreadProxy(serviceWorkerThreadProxy)
+{
+    initState(data.registration.scopeURL.string());
+}
+
+ServiceWorkerDebuggable::~ServiceWorkerDebuggable()
+{
+    destroyState();
+}
+
+void ServiceWorkerDebuggable::connect(Inspector::FrontendChannel& channel, bool isAutomaticInspection, bool immediatelyPause)
+{
+    if (RefPtr serviceWorkerThreadProxy = m_serviceWorkerThreadProxy) {
+#if ENABLE(REMOTE_INSPECTOR_SERVICE_WORKER_AUTO_INSPECTION)
+        serviceWorkerThreadProxy->inspectorProxy().connectToWorker(channel, isAutomaticInspection, immediatelyPause);
+#else
+        UNUSED_PARAM(isAutomaticInspection);
+        UNUSED_PARAM(immediatelyPause);
+        serviceWorkerThreadProxy->inspectorProxy().connectToWorker(channel);
+#endif
+    }
+}
+
+void ServiceWorkerDebuggable::disconnect(Inspector::FrontendChannel& channel)
+{
+    if (RefPtr serviceWorkerThreadProxy = m_serviceWorkerThreadProxy)
+        serviceWorkerThreadProxy->inspectorProxy().disconnectFromWorker(channel);
+}
+
+void ServiceWorkerDebuggable::dispatchMessageFromRemote(String&& message)
+{
+    if (RefPtr serviceWorkerThreadProxy = m_serviceWorkerThreadProxy)
+        serviceWorkerThreadProxy->inspectorProxy().sendMessageToWorker(WTF::move(message));
+}
+
+#endif // ENABLE(REMOTE_INSPECTOR)
 
 } // namespace WebCore

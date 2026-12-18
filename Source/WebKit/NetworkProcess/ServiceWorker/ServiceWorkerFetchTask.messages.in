@@ -24,16 +24,17 @@
     EnabledBy=ServiceWorkersEnabled,
     DispatchedFrom=WebContent,
     DispatchedTo=Networking,
-    SwiftImplementation
+    SwiftImplementation,
+    CxxSenders
 ]
 messages -> ServiceWorkerFetchTask {
     DidNotHandle()
-    DidFail(WebCore::ResourceError error)
-    DidReceiveRedirectResponse(WebCore::ResourceResponse response)
+    DidFail(WebCore::ResourceError error) SentFromCxx
+    DidReceiveRedirectResponse(WebCore::ResourceResponse response) SentFromCxx
     DidReceiveResponse(WebCore::ResourceResponse response, URL firstResponseURL, bool needsContinueDidReceiveResponseMessage)
-    DidReceiveData(IPC::SharedBufferReference data)
-    DidReceiveFormData(IPC::FormDataReference data)
-    DidFinish(WebCore::NetworkLoadMetrics metrics)
+    DidReceiveData(IPC::SharedBufferReference data) SentFromCxx
+    DidReceiveFormData(IPC::FormDataReference data) SentFromCxx
+    DidFinish(WebCore::NetworkLoadMetrics metrics) SentFromCxx
     UsePreload()
     WorkerClosed()
 }

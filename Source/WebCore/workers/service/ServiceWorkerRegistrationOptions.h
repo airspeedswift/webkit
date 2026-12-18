@@ -37,8 +37,9 @@ struct ServiceWorkerRegistrationOptions {
     WorkerType type;
     ServiceWorkerUpdateViaCache updateViaCache;
 
-    ServiceWorkerRegistrationOptions isolatedCopy() const &;
-    ServiceWorkerRegistrationOptions isolatedCopy() &&;
+    static ServiceWorkerRegistrationOptions isolatedCopyOf(ServiceWorkerRegistrationOptions);
+    ServiceWorkerRegistrationOptions isolatedCopy() const & { return isolatedCopyOf(*this); }
+    ServiceWorkerRegistrationOptions isolatedCopy() && { return isolatedCopyOf(WTF::move(*this)); }
 };
 
 } // namespace WebCore

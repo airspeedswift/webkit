@@ -64,7 +64,7 @@ struct CrossOriginEmbedderPolicy {
     String reportingEndpoint;
     String reportOnlyReportingEndpoint;
 
-    CrossOriginEmbedderPolicy isolatedCopy() const &;
+    WEBCORE_EXPORT CrossOriginEmbedderPolicy isolatedCopy() const &;
     WEBCORE_EXPORT CrossOriginEmbedderPolicy isolatedCopy() &&;
     void encode(WTF::Persistence::Encoder&) const;
     static std::optional<CrossOriginEmbedderPolicy> decode(WTF::Persistence::Decoder &);

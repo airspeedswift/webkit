@@ -39,10 +39,20 @@ struct ClientKeys {
     WEBCORE_EXPORT static ClientKeys generate();
 };
 
+// FIXME: (rdar://186723514) Accept std::span directly in Swift once @cxx @implementation supports Span parameters.
+WEBCORE_EXPORT OptionalByteVector decryptAES128GCMPayloadVector(ClientKeys, ByteVector payload);
+WEBCORE_EXPORT OptionalByteVector decryptAESGCMPayloadVector(ClientKeys, ByteVector serverP256DHPublicKey, ByteVector salt, ByteVector payload);
+
 // Decrypts a push payload encoded with the aes128gcm Content-Encoding as described in RFC8291.
-WEBCORE_EXPORT std::optional<Vector<uint8_t>> decryptAES128GCMPayload(const ClientKeys&, std::span<const uint8_t> payload);
+inline std::optional<Vector<uint8_t>> decryptAES128GCMPayload(const ClientKeys& clientKeys, std::span<const uint8_t> payload)
+{
+    return decryptAES128GCMPayloadVector(clientKeys, ByteVector { payload });
+}
 
 // Decrypts a push payload encoded with the aesgcm Content-Encoding as described in draft-ietf-webpush-encryption-04.
-WEBCORE_EXPORT std::optional<Vector<uint8_t>> decryptAESGCMPayload(const ClientKeys&, std::span<const uint8_t> serverP256DHPublicKey, std::span<const uint8_t> salt, std::span<const uint8_t> payload);
+inline std::optional<Vector<uint8_t>> decryptAESGCMPayload(const ClientKeys& clientKeys, std::span<const uint8_t> serverP256DHPublicKey, std::span<const uint8_t> salt, std::span<const uint8_t> payload)
+{
+    return decryptAESGCMPayloadVector(clientKeys, ByteVector { serverP256DHPublicKey }, ByteVector { salt }, ByteVector { payload });
+}
 
 } // namespace WebCore::PushCrypto

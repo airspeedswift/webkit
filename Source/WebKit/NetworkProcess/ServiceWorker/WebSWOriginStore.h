@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -25,43 +25,64 @@
 
 #pragma once
 
+#include "Connection.h"
 #include "SharedStringHashStore.h"
+#include "SwiftStateKey.h"
+#include "WebSWClientConnectionMessages.h"
 #include <WebCore/SWOriginStore.h>
 #include <wtf/Ref.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/TypeCasts.h>
-#include <wtf/WeakHashSet.h>
 
 namespace WebKit {
 
 class WebSWServerConnection;
 
-class SWIFT_PRIVATE_FILEID("WebKit/WebSWOriginStore.swift") WebSWOriginStore final : public WebCore::SWOriginStore, public SharedStringHashStore::Client {
-    WTF_MAKE_TZONE_ALLOCATED(WebSWOriginStore);
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerConnection.swift") WebSWOriginStore final : public WebCore::SWOriginStore, public SharedStringHashStore::Client, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(WebSWOriginStore);
 public:
     static Ref<WebSWOriginStore> create() { return adoptRef(*new WebSWOriginStore); }
+    ~WebSWOriginStore() final { willDestroy(); }
 
     void registerSWServerConnection(WebSWServerConnection&);
     void unregisterSWServerConnection(WebSWServerConnection&);
     void importComplete() final;
 
 private:
-    WebSWOriginStore();
+    WebSWOriginStore()
+        : m_store(makeUniqueRef<SharedStringHashStore>(*this))
+    { }
+
+    void willDestroy();
 
     bool isWebSWOriginStore() const final { return true; }
-
-    void sendStoreHandle(WebSWServerConnection&);
 
     void addToStore(WebCore::SecurityOriginData) final;
     void removeFromStore(WebCore::SecurityOriginData) final;
     void clearStore() final;
-
-    // SharedStringHashStore::Client.
     void didInvalidateSharedMemory() final;
+
+    bool isStoreEmpty() const { return m_store->isEmpty(); }
+    void scheduleAddition(const WebCore::SecurityOriginData& origin)
+    {
+        m_store->scheduleAddition(WebCore::computeSharedStringHash(origin.toString()));
+        m_store->flushPendingChanges();
+    }
+    void scheduleRemoval(const WebCore::SecurityOriginData& origin)
+    {
+        m_store->scheduleRemoval(WebCore::computeSharedStringHash(origin.toString()));
+        m_store->flushPendingChanges();
+    }
+    void clearHashStore() { m_store->clear(); }
+    void sendSharedMemoryHandle(IPC::Connection& connection) const
+    {
+        if (auto handle = m_store->createSharedMemoryHandle())
+            connection.send(Messages::WebSWClientConnection::SetSWOriginTableSharedMemory(WTF::move(*handle)), 0);
+    }
 
     const UniqueRef<SharedStringHashStore> m_store;
     bool m_isImported { false };
-    WeakHashSet<WebSWServerConnection> m_webSWServerConnections;
 };
 
 } // namespace WebKit

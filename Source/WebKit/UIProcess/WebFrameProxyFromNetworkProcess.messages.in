@@ -24,7 +24,8 @@
     ExceptionForEnabledBy,
     ReceiverName=WebFrameProxy,
     DispatchedTo=UI,
-    DispatchedFrom=Networking
+    DispatchedFrom=Networking,
+    CxxSenders
 ]
 messages -> WebFrameProxyFromNetworkProcess {
     ReceivedMainResourceResponseWithCertificateInfo(String hostAndPort, WebCore::CertificateInfo certificateInfo) CanDispatchOutOfOrder

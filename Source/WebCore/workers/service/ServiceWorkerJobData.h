@@ -38,19 +38,53 @@ namespace WebCore {
 
 struct ServiceWorkerJobData {
     using Identifier = ServiceWorkerJobDataIdentifier;
-    ServiceWorkerJobData(SWServerConnectionIdentifier, const ServiceWorkerOrClientIdentifier& sourceContext);
-    ServiceWorkerJobData(Identifier, const ServiceWorkerOrClientIdentifier& sourceContext);
-    WEBCORE_EXPORT ServiceWorkerJobData(WebCore::ServiceWorkerJobDataIdentifier&&, URL&& scriptURL, URL&& clientCreationURL, WebCore::SecurityOriginData&& topOrigin, URL&& scopeURL, WebCore::ServiceWorkerOrClientIdentifier&& sourceContext, WebCore::WorkerType, WebCore::ServiceWorkerJobType, bool shouldBlockThirdPartyStorage, bool isFromServiceWorkerPage, std::optional<WebCore::ServiceWorkerRegistrationOptions>&&);
+    ServiceWorkerJobData(SWServerConnectionIdentifier connectionIdentifier, const ServiceWorkerOrClientIdentifier& localSourceContext)
+        : sourceContext(localSourceContext)
+        , m_identifier { connectionIdentifier, ServiceWorkerJobIdentifier::generate() }
+    {
+    }
+    ServiceWorkerJobData(Identifier identifier, const ServiceWorkerOrClientIdentifier& localSourceContext)
+        : sourceContext(localSourceContext)
+        , m_identifier { identifier }
+    {
+    }
+    ServiceWorkerJobData(WebCore::ServiceWorkerJobDataIdentifier&& identifier, URL&& scriptURL, URL&& clientCreationURL, WebCore::SecurityOriginData&& topOrigin, URL&& scopeURL, WebCore::ServiceWorkerOrClientIdentifier&& sourceContext, WebCore::WorkerType workerType, WebCore::ServiceWorkerJobType type, bool shouldBlockThirdPartyStorage, bool isFromServiceWorkerPage, std::optional<WebCore::ServiceWorkerRegistrationOptions>&& registrationOptions)
+        : scriptURL(WTF::move(scriptURL))
+        , clientCreationURL(WTF::move(clientCreationURL))
+        , topOrigin(WTF::move(topOrigin))
+        , scopeURL(WTF::move(scopeURL))
+        , sourceContext(WTF::move(sourceContext))
+        , workerType(workerType)
+        , type(type)
+        , shouldBlockThirdPartyStorage(shouldBlockThirdPartyStorage)
+        , isFromServiceWorkerPage(isFromServiceWorkerPage)
+        , registrationOptions(WTF::move(registrationOptions))
+        , m_identifier(WTF::move(identifier))
+    {
+    }
 
     SWServerConnectionIdentifier connectionIdentifier() const { return m_identifier.connectionIdentifier; }
 
-    NODELETE bool isEquivalent(const ServiceWorkerJobData&) const;
-    std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const;
+    NODELETE static bool areEquivalent(ServiceWorkerJobData, ServiceWorkerJobData);
+    NODELETE bool isEquivalent(const ServiceWorkerJobData& job) const { return areEquivalent(*this, job); }
+    std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const
+    {
+        if (isFromServiceWorkerPage && std::holds_alternative<ScriptExecutionContextIdentifier>(sourceContext))
+            return std::get<ScriptExecutionContextIdentifier>(sourceContext);
+        return std::nullopt;
+    }
 
     URL scriptURL;
     URL clientCreationURL;
     SecurityOriginData topOrigin;
     URL scopeURL;
+    std::optional<ServiceWorkerIdentifier> sourceServiceWorkerIdentifier() const
+    {
+        if (auto* id = std::get_if<ServiceWorkerIdentifier>(&sourceContext))
+            return *id;
+        return std::nullopt;
+    }
+
     ServiceWorkerOrClientIdentifier sourceContext;
     WorkerType workerType;
     ServiceWorkerJobType type;
@@ -60,8 +94,14 @@ struct ServiceWorkerJobData {
     std::optional<ServiceWorkerRegistrationOptions> registrationOptions;
 
     Identifier identifier() const { return m_identifier; }
-    WEBCORE_EXPORT ServiceWorkerRegistrationKey registrationKey() const;
-    ServiceWorkerJobData isolatedCopy() const;
+    ServiceWorkerRegistrationKey registrationKey() const
+    {
+        URL scope = scopeURL;
+        scope.removeFragmentIdentifier();
+        return { SecurityOriginData { topOrigin }, WTF::move(scope) };
+    }
+    static ServiceWorkerJobData isolatedCopyOf(ServiceWorkerJobData);
+    ServiceWorkerJobData isolatedCopy() const { return isolatedCopyOf(*this); }
 
 private:
     Identifier m_identifier;

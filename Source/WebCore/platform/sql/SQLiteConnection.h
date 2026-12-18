@@ -116,6 +116,7 @@ public:
 
     void clearAllTables();
     int changes();
+    WEBCORE_EXPORT int64_t lastInsertRowID();
     void releaseMemory();
 
     WEBCORE_EXPORT int lastError();

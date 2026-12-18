@@ -25,32 +25,34 @@
     DispatchedFrom=WebContent,
     DispatchedTo=Networking,
     SwiftImplementation,
-    SwiftSends=WebSWContextManagerConnection
+    CxxDecodedTakers,
+    SwiftSends=WebSWContextManagerConnection,
+    CxxSenders
 ]
 messages -> WebSWServerToContextConnection {
     # When possible, these messages can be implemented directly by WebCore::SWServerToContextConnection
 
-    [EnabledBy=ServiceWorkersEnabled] ScriptContextFailedToStart(struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, String message)
-    [EnabledBy=ServiceWorkersEnabled] ScriptContextStarted(struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, bool doesHandleFetch)
-    [EnabledBy=ServiceWorkersEnabled] DidFinishInstall(struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, bool wasSuccessful)
+    [EnabledBy=ServiceWorkersEnabled] ScriptContextFailedToStart(struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, String message) SentFromCxx
+    [EnabledBy=ServiceWorkersEnabled] ScriptContextStarted(struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, bool doesHandleFetch) SentFromCxx
+    [EnabledBy=ServiceWorkersEnabled] DidFinishInstall([CxxDecoded] struct std::optional<WebCore::ServiceWorkerJobDataIdentifier> jobDataIdentifier, [CxxDecoded] WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, bool wasSuccessful) SwiftTypes SwiftSyncHandler
     [EnabledBy=ServiceWorkersEnabled] DidFinishActivation(WebCore::ServiceWorkerIdentifier identifier)
     [EnabledBy=ServiceWorkersEnabled] SetServiceWorkerHasPendingEvents(WebCore::ServiceWorkerIdentifier identifier, bool hasPendingEvents)
-    [EnabledBy=ServiceWorkersEnabled] SkipWaiting(WebCore::ServiceWorkerIdentifier identifier) -> ()
-    [EnabledBy=ServiceWorkersEnabled] WorkerTerminated(WebCore::ServiceWorkerIdentifier identifier)
+    [EnabledBy=ServiceWorkersEnabled] SkipWaiting([CxxDecoded] WebCore::ServiceWorkerIdentifier identifier) -> () SwiftTypes SwiftSyncHandler
+    [EnabledBy=ServiceWorkersEnabled] WorkerTerminated([CxxDecoded] WebCore::ServiceWorkerIdentifier identifier) SwiftTypes SwiftSyncHandler
     [EnabledBy=ServiceWorkersEnabled] FindClientByVisibleIdentifier(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, String clientIdentifier) -> (struct std::optional<WebCore::ServiceWorkerClientData> data)
     [EnabledBy=ServiceWorkersEnabled] MatchAll(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, struct WebCore::ServiceWorkerClientQueryOptions options) -> (Vector<WebCore::ServiceWorkerClientData> clientsData);
     [EnabledBy=ServiceWorkersEnabled] Claim(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier) -> (struct std::optional<WebCore::ExceptionData> result)
-    [EnabledBy=ServiceWorkersEnabled] Focus(WebCore::ScriptExecutionContextIdentifier serviceWorkerClientIdentifier) -> (struct std::optional<WebCore::ServiceWorkerClientData> result)
-    [EnabledBy=ServiceWorkersEnabled] Navigate(WebCore::ScriptExecutionContextIdentifier clientIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, URL url) -> (std::expected<std::optional<WebCore::ServiceWorkerClientData>, WebCore::ExceptionData> result)
+    [EnabledBy=ServiceWorkersEnabled] Focus([CxxDecoded] WebCore::ScriptExecutionContextIdentifier serviceWorkerClientIdentifier) -> (struct std::optional<WebCore::ServiceWorkerClientData> result) SwiftTypes CxxEncodedReply SwiftSyncHandler
+    [EnabledBy=ServiceWorkersEnabled] Navigate([CxxDecoded] WebCore::ScriptExecutionContextIdentifier clientIdentifier, [CxxDecoded] WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, [CxxDecoded] URL url) -> (std::expected<std::optional<WebCore::ServiceWorkerClientData>, WebCore::ExceptionData> result) SwiftTypes CxxEncodedReply SwiftSyncHandler
     [EnabledBy=ServiceWorkersEnabled] SetScriptResource(WebCore::ServiceWorkerIdentifier identifier, URL scriptURL, struct WebCore::ServiceWorkerImportedScript script)
-    [EnabledBy=ServiceWorkersEnabled] PostMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier destination, struct WebCore::MessageWithMessagePorts message, WebCore::ServiceWorkerIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData> sourceOrigin, Vector<URL> blobURLs)
+    [EnabledBy=ServiceWorkersEnabled] PostMessageToServiceWorkerClient([CxxDecoded] WebCore::ScriptExecutionContextIdentifier destination, [CxxDecoded] struct WebCore::MessageWithMessagePorts message, [CxxDecoded] WebCore::ServiceWorkerIdentifier source, [CxxDecoded] IPC::Untrusted<WebCore::SecurityOriginData> sourceOrigin, [CxxDecoded] Vector<URL> blobURLs) SwiftTypes SwiftSyncHandler
     [EnabledBy=ServiceWorkersEnabled] DidFailHeartBeatCheck(WebCore::ServiceWorkerIdentifier identifier)
-    [EnabledBy=ServiceWorkersEnabled] SetAsInspected(WebCore::ServiceWorkerIdentifier identifier, bool isInspected)
+    [EnabledBy=ServiceWorkersEnabled] SetAsInspected([CxxDecoded] WebCore::ServiceWorkerIdentifier identifier, bool isInspected) SwiftTypes SwiftSyncHandler
 
     [EnabledBy=ServiceWorkersEnabled] OpenWindow(WebCore::ServiceWorkerIdentifier identifier, URL url) -> (std::expected<std::optional<WebCore::ServiceWorkerClientData>, WebCore::ExceptionData> newClientData)
-    [EnabledBy=ServiceWorkersEnabled] ReportConsoleMessage(WebCore::ServiceWorkerIdentifier identifier, enum:uint8_t JSC::MessageSource messageSource, enum:uint8_t JSC::MessageLevel messageLevel, String message, uint64_t requestIdentifier);
+    [EnabledBy=ServiceWorkersEnabled] ReportConsoleMessage([CxxDecoded] WebCore::ServiceWorkerIdentifier identifier, [CxxDecoded] enum:uint8_t JSC::MessageSource messageSource, [CxxDecoded] enum:uint8_t JSC::MessageLevel messageLevel, [CxxDecoded] String message, uint64_t requestIdentifier) SwiftTypes SwiftSyncHandler
 
-    [EnabledBy=ServiceWorkersEnabled] StartPendingStreamUploadForwarding(WebCore::FetchIdentifier fetchIdentifier)
-    [EnabledBy=ServiceWorkersEnabled] CancelPendingStreamUploadForwarding(WebCore::FetchIdentifier fetchIdentifier)
-    [EnabledBy=ServiceWorkersEnabled] PendingStreamUploadNeedData(WebCore::FetchIdentifier fetchIdentifier)
+    [EnabledBy=ServiceWorkersEnabled] StartPendingStreamUploadForwarding([CxxDecoded] WebCore::FetchIdentifier fetchIdentifier) SwiftTypes SwiftSyncHandler
+    [EnabledBy=ServiceWorkersEnabled] CancelPendingStreamUploadForwarding([CxxDecoded] WebCore::FetchIdentifier fetchIdentifier) SwiftTypes SwiftSyncHandler
+    [EnabledBy=ServiceWorkersEnabled] PendingStreamUploadNeedData([CxxDecoded] WebCore::FetchIdentifier fetchIdentifier) SwiftTypes SwiftSyncHandler
 }

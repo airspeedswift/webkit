@@ -28,6 +28,7 @@
 #include <span>
 #include <wtf/Forward.h>
 #include <wtf/Vector.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebCore::PushCrypto {
 
@@ -37,19 +38,41 @@ static constexpr size_t p256dhSharedSecretLength = 32;
 static constexpr size_t sha256DigestLength = 32;
 static constexpr size_t aes128GCMTagLength = 16;
 
+using ByteVector = Vector<uint8_t>;
+using OptionalByteVector = std::optional<Vector<uint8_t>>;
+
 struct P256DHKeyPair {
     Vector<uint8_t> publicKey;
     Vector<uint8_t> privateKey;
 
-    static P256DHKeyPair generate(void);
+    WEBCORE_EXPORT static P256DHKeyPair generate(void);
 };
 
-bool validateP256DHPublicKey(std::span<const uint8_t> publicKey);
+// FIXME: (rdar://186723514) Accept std::span directly in Swift once @cxx @implementation supports Span parameters.
+WEBCORE_EXPORT bool validateP256DHPublicKeyVector(ByteVector publicKey);
+WEBCORE_EXPORT OptionalByteVector computeP256DHSharedSecretVector(ByteVector publicKey, P256DHKeyPair);
+WEBCORE_EXPORT ByteVector hmacSHA256Vector(ByteVector key, ByteVector message);
+WEBCORE_EXPORT OptionalByteVector decryptAES128GCMVector(ByteVector key, ByteVector iv, ByteVector cipherTextWithTag);
+WEBCORE_EXPORT String decodePushMessageTextUTF8(ByteVector data);
 
-WEBCORE_EXPORT std::optional<Vector<uint8_t>> computeP256DHSharedSecret(std::span<const uint8_t> publicKey, const P256DHKeyPair&);
+inline bool validateP256DHPublicKey(std::span<const uint8_t> publicKey)
+{
+    return validateP256DHPublicKeyVector(ByteVector { publicKey });
+}
 
-WEBCORE_EXPORT Vector<uint8_t> hmacSHA256(std::span<const uint8_t> key, std::span<const uint8_t> message);
+inline std::optional<Vector<uint8_t>> computeP256DHSharedSecret(std::span<const uint8_t> publicKey, const P256DHKeyPair& keyPair)
+{
+    return computeP256DHSharedSecretVector(ByteVector { publicKey }, keyPair);
+}
 
-WEBCORE_EXPORT std::optional<Vector<uint8_t>> decryptAES128GCM(std::span<const uint8_t> key, std::span<const uint8_t> iv, std::span<const uint8_t> cipherTextWithTag);
+inline Vector<uint8_t> hmacSHA256(std::span<const uint8_t> key, std::span<const uint8_t> message)
+{
+    return hmacSHA256Vector(ByteVector { key }, ByteVector { message });
+}
+
+inline std::optional<Vector<uint8_t>> decryptAES128GCM(std::span<const uint8_t> key, std::span<const uint8_t> iv, std::span<const uint8_t> cipherTextWithTag)
+{
+    return decryptAES128GCMVector(ByteVector { key }, ByteVector { iv }, ByteVector { cipherTextWithTag });
+}
 
 } // namespace WebCore::PushCrypto

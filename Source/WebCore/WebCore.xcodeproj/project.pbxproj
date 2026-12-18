@@ -750,11 +750,15 @@
 		0E7A8658B4F64928A9F9A1A1 /* HTTPHeaderField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914F5BCE704847D6814CBA14 /* HTTPHeaderField.swift */; };
 		276C5875AD7947CBAB50FED9 /* ServerTimingParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A374757C5700487B9BA2DAFC /* ServerTimingParser.swift */; };
 		4D77AF60753E44A6ADD704F7 /* LinkHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D688ADC579D4FE6A08E3FBA /* LinkHeader.swift */; };
+		B7A4F219E8C34D0691F5A801 /* BackgroundFetch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A4F219E8C34D0691F5A802 /* BackgroundFetch.swift */; };
 		AD47E8F1AE9D28D14B0CDF94 /* SWOriginStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DFFB5C5136AEADF291240 /* SWOriginStore.swift */; };
 		3F6B2E17B70A1C0186C67BF9 /* SWServerRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF400322B277377CB2F019F /* SWServerRegistration.swift */; };
 		9C41A7E2D05B4F18A3E6B207 /* SWServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C41A7E2D05B4F18A3E6B208 /* SWServer.swift */; };
+		F4A9C281E6B30D75218E4A10 /* SWContextManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4A9C281E6B30D75218E4A11 /* SWContextManager.swift */; };
 		9C41A7E2D05B4F18A3E6B205 /* SWServerToContextConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C41A7E2D05B4F18A3E6B206 /* SWServerToContextConnection.swift */; };
 		9C41A7E2D05B4F18A3E6B203 /* SWServerWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C41A7E2D05B4F18A3E6B204 /* SWServerWorker.swift */; };
+		BC84B822A40A7B3EC401B9E5 /* ServiceWorkerData.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2BC225F77D8293A1C7301E /* ServiceWorkerData.swift */; };
+		6A7891DA1A34DEF91500FD70 /* SWClientConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51B7ADD4F45D54B53FD88D5 /* SWClientConnection.swift */; };
 		9C41A7E2D05B4F18A3E6B201 /* ServiceWorkerRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C41A7E2D05B4F18A3E6B202 /* ServiceWorkerRoute.swift */; };
 		32F3E81AEAF3467D8F698B2E /* CacheValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA1976F4E8146B58E771CE3 /* CacheValidation.swift */; };
 		9B63B59FE0B04769A900548C /* FormDataBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF09B53468E24696B9536FBB /* FormDataBuilder.swift */; };
@@ -1914,7 +1918,6 @@
 		3A64EA542BFD3EB300D656A6 /* PublicSuffix.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A64EA522BFD3E8000D656A6 /* PublicSuffix.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3A7C1D022F9E44100088AA02 /* BackForwardCacheCommitData.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A7C1D012F9E44100088AA01 /* BackForwardCacheCommitData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3A7D62DA29D49EC900D57DAC /* SWRegistrationDatabase.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A7D62D829D49EC800D57DAC /* SWRegistrationDatabase.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		17E79C686B9C438A8EA66496 /* SWRegistrationDatabaseRecords.h in Headers */ = {isa = PBXBuildFile; fileRef = F6685E138B95402493C74135 /* SWRegistrationDatabaseRecords.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3A8197679BC2C1DB5776BD49 /* UnifiedSource10-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AB81B1E55657A17F362C4920 /* UnifiedSource10-header-RenderStyleGetters.cpp */; };
 		3ABD156A297A289300AF9D76 /* GraphicsContextGLEnums.h in Headers */ = {isa = PBXBuildFile; fileRef = 3ABD1569297A289200AF9D76 /* GraphicsContextGLEnums.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3ABD156C297A340100AF9D76 /* GraphicsContextGLActiveInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 3ABD156B297A340000AF9D76 /* GraphicsContextGLActiveInfo.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -2171,7 +2174,6 @@
 		41E271713009351A0015A3AF /* PendingStreamState.h in Headers */ = {isa = PBXBuildFile; fileRef = 41E271723009352A0015A3AF /* PendingStreamState.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		41E2806F300A38020015A3AF /* FetchRequestDuplex.h in Headers */ = {isa = PBXBuildFile; fileRef = 41E2806D300A37F90015A3AF /* FetchRequestDuplex.h */; };
 		41E2F199274FAECF00A089EE /* NavigationPreloadManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 41E2F197274FAECB00A089EE /* NavigationPreloadManager.h */; };
-		41E4C3E729A3D03300EA6B3A /* BackgroundFetch.h in Headers */ = {isa = PBXBuildFile; fileRef = 418B491D29A3CF80007B3135 /* BackgroundFetch.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		41E4C3E829A3D03900EA6B3A /* BackgroundFetchEngine.h in Headers */ = {isa = PBXBuildFile; fileRef = 418B491E29A3CF81007B3135 /* BackgroundFetchEngine.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		41E4C3E929A3D03D00EA6B3A /* BackgroundFetchStore.h in Headers */ = {isa = PBXBuildFile; fileRef = 418B492129A3CF82007B3135 /* BackgroundFetchStore.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		41E4C3EA29A3D04300EA6B3A /* BackgroundFetchRecordLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 418B491C29A3CF80007B3135 /* BackgroundFetchRecordLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -2334,7 +2336,6 @@
 		4625239E28E5034B00082F84 /* ScreenOrientationLockType.h in Headers */ = {isa = PBXBuildFile; fileRef = 4625239C28E5034A00082F84 /* ScreenOrientationLockType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4625239F28E5034B00082F84 /* ScreenOrientationType.h in Headers */ = {isa = PBXBuildFile; fileRef = 4625239D28E5034B00082F84 /* ScreenOrientationType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		462553D428DD0FB400D48FCC /* WakeLockType.h in Headers */ = {isa = PBXBuildFile; fileRef = 462553D328DD0FB200D48FCC /* WakeLockType.h */; };
-		46273CAF260E59EF006FAA91 /* SWScriptStorage.h in Headers */ = {isa = PBXBuildFile; fileRef = 46273CAC260E59DF006FAA91 /* SWScriptStorage.h */; };
 		462C7F412756DBE400D083C8 /* WebLockIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 467802B22747118500DA9FB6 /* WebLockIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		462E4C502616A811003A2C67 /* ScriptBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 462E4C4D2616A801003A2C67 /* ScriptBuffer.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4634C72C2757DAB20026A815 /* WebLockManagerSnapshot.h in Headers */ = {isa = PBXBuildFile; fileRef = 467802B02747117B00DA9FB6 /* WebLockManagerSnapshot.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -2465,6 +2466,7 @@
 		46EBEA021B7D4D6500BE4941 /* CollectionTraversal.h in Headers */ = {isa = PBXBuildFile; fileRef = 46EBEA011B7D4D5D00BE4941 /* CollectionTraversal.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46EC444A27AB338900FFCD96 /* SharedWorkerIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 46EC444827AB337F00FFCD96 /* SharedWorkerIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46ECB6381FD0A3C80088E5AD /* SWClientConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 46ECB6371FD0A3BB0088E5AD /* SWClientConnection.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		BA1438E0F9A3A95B5413FB24 /* WorkerSWClientConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 41A098BE231E91D100F4FFF0 /* WorkerSWClientConnection.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46EF142A1F97B7D800C2A524 /* ServiceWorkerWindowClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 46EF14201F97B7BA00C2A524 /* ServiceWorkerWindowClient.h */; };
 		46EF142C1F97B7D800C2A524 /* ServiceWorkerClients.h in Headers */ = {isa = PBXBuildFile; fileRef = 46EF14221F97B7BA00C2A524 /* ServiceWorkerClients.h */; };
 		46EF142D1F97B7D800C2A524 /* ServiceWorkerClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 46EF14241F97B7BA00C2A524 /* ServiceWorkerClient.h */; };
@@ -2752,6 +2754,8 @@
 		F7C94106DFBF4A1FA988AAA6 /* SwiftSQLiteStatement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCE1934E23A4D7A949A7D0A /* SwiftSQLiteStatement.swift */; };
 		844C42E0C93C400886771D3B /* SwiftSQLiteTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = C46BC6D088774DDA9BCABA84 /* SwiftSQLiteTransaction.swift */; };
 		247D306F12B5448894C404AB /* SWRegistrationDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E4E37542D14ACB88ABE95A /* SWRegistrationDatabase.swift */; };
+		3213D1FF907CEE20CFB11AE1 /* PushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A96A03AD943CE5F228CA1F /* PushCrypto.swift */; };
+		6BA2A6B6973397B3CB70DA49 /* PushDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA16AC3040426876BE27F686 /* PushDatabase.swift */; };
 		D79E75B05349435388E46AFC /* SwiftIDBTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C3A058CACD846EFBC2B88B3 /* SwiftIDBTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		98E1DE13AEB04DC8ADD2584E /* SQLiteIDBStoreTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 33EBFE2B966643A4ADBF1BB0 /* SQLiteIDBStoreTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		51210AC92CC4E3740069E030 /* MediaRecorderPrivateWriter.h in Headers */ = {isa = PBXBuildFile; fileRef = 51210AC72CC4E3740069E030 /* MediaRecorderPrivateWriter.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -4179,7 +4183,6 @@
 		830A36BD1DAC5FAD006D7D09 /* JSMouseEventInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 830A36BB1DAC5FA7006D7D09 /* JSMouseEventInit.h */; };
 		830D0B6924F57D67007ED122 /* IIRProcessor.h in Headers */ = {isa = PBXBuildFile; fileRef = 830D0B6624F57D50007ED122 /* IIRProcessor.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		83102B271F9EADD900E404B9 /* JSExtendableMessageEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 83102B231F9EADC200E404B9 /* JSExtendableMessageEvent.h */; };
-		8311C0031FAA2E9500E3C8E5 /* SWServerJobQueue.h in Headers */ = {isa = PBXBuildFile; fileRef = 8311C0021FAA2E8900E3C8E5 /* SWServerJobQueue.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		83120C711C56F3FB001CB112 /* HTMLDataElement.h in Headers */ = {isa = PBXBuildFile; fileRef = 834B86A71C56E83A00F3F0E3 /* HTMLDataElement.h */; };
 		83198FBF24A160DD00420B05 /* BaseAudioContext.h in Headers */ = {isa = PBXBuildFile; fileRef = 83198FBE24A160C100420B05 /* BaseAudioContext.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		831C738A94C0624DA28D7466 /* airplay-placard@1x.png in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 71D6AA711DA4EAF700B23969 /* airplay-placard@1x.png */; platformFilters = (ios, maccatalyst, tvos, xros, ); };
@@ -11869,11 +11872,8 @@
 		3A5110EF2CF79E9800CBFF42 /* FileSystemWritableFileStream.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FileSystemWritableFileStream.cpp; sourceTree = "<group>"; };
 		3A64EA522BFD3E8000D656A6 /* PublicSuffix.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PublicSuffix.h; sourceTree = "<group>"; };
 		3A7C1D012F9E44100088AA01 /* BackForwardCacheCommitData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackForwardCacheCommitData.h; sourceTree = "<group>"; };
-		3A7D62D729D49EC800D57DAC /* SWRegistrationDatabase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWRegistrationDatabase.cpp; sourceTree = "<group>"; };
 		3A7D62D829D49EC800D57DAC /* SWRegistrationDatabase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWRegistrationDatabase.h; sourceTree = "<group>"; };
 		66E4E37542D14ACB88ABE95A /* SWRegistrationDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWRegistrationDatabase.swift; sourceTree = "<group>"; };
-		E2EFFF769D314FFEBADC2FA5 /* SWRegistrationDatabaseRecords.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SWRegistrationDatabaseRecords.cpp; sourceTree = "<group>"; };
-		F6685E138B95402493C74135 /* SWRegistrationDatabaseRecords.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SWRegistrationDatabaseRecords.h; sourceTree = "<group>"; };
 		3ABD1569297A289200AF9D76 /* GraphicsContextGLEnums.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GraphicsContextGLEnums.h; sourceTree = "<group>"; };
 		3ABD156B297A340000AF9D76 /* GraphicsContextGLActiveInfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GraphicsContextGLActiveInfo.h; sourceTree = "<group>"; };
 		3AC4C04229D345D800402716 /* SWRegistrationStore.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWRegistrationStore.h; sourceTree = "<group>"; };
@@ -12140,7 +12140,6 @@
 		4151AAE32F22425B00E99C91 /* DOMAsyncIterator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DOMAsyncIterator.h; sourceTree = "<group>"; };
 		4151AAE42F22425B00E99C91 /* DOMAsyncIterator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DOMAsyncIterator.cpp; sourceTree = "<group>"; };
 		4151E5B71FBA4C7500E47E2D /* SWOriginStore.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWOriginStore.h; sourceTree = "<group>"; };
-		4151E5B91FBA4C7600E47E2D /* SWOriginStore.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWOriginStore.cpp; sourceTree = "<group>"; };
 		415747431E38699E00E914D8 /* LibWebRTCMacros.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = LibWebRTCMacros.h; path = libwebrtc/LibWebRTCMacros.h; sourceTree = "<group>"; };
 		415747441E38699E00E914D8 /* LibWebRTCProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = LibWebRTCProvider.h; path = libwebrtc/LibWebRTCProvider.h; sourceTree = "<group>"; };
 		4157EBF81E3AB06800AC9FE9 /* MockLibWebRTCPeerConnection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MockLibWebRTCPeerConnection.h; sourceTree = "<group>"; };
@@ -12287,11 +12286,9 @@
 		418938AF2429F9AB007FDC41 /* RetrieveRecordsOptions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RetrieveRecordsOptions.h; sourceTree = "<group>"; };
 		418A06CE133C04D500CD379C /* EventDispatcher.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EventDispatcher.h; sourceTree = "<group>"; };
 		418A06CF133C04D500CD379C /* EventDispatcher.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EventDispatcher.cpp; sourceTree = "<group>"; };
-		418B491A29A3CF7F007B3135 /* BackgroundFetchEngine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BackgroundFetchEngine.cpp; sourceTree = "<group>"; };
+		B7A4F219E8C34D0691F5A802 /* BackgroundFetch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundFetch.swift; sourceTree = "<group>"; };
 		418B491C29A3CF80007B3135 /* BackgroundFetchRecordLoader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackgroundFetchRecordLoader.h; sourceTree = "<group>"; };
-		418B491D29A3CF80007B3135 /* BackgroundFetch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackgroundFetch.h; sourceTree = "<group>"; };
 		418B491E29A3CF81007B3135 /* BackgroundFetchEngine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackgroundFetchEngine.h; sourceTree = "<group>"; };
-		418B491F29A3CF81007B3135 /* BackgroundFetch.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BackgroundFetch.cpp; sourceTree = "<group>"; };
 		418B492129A3CF82007B3135 /* BackgroundFetchStore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackgroundFetchStore.h; sourceTree = "<group>"; };
 		418C395B1C8F0A610051C8A3 /* ReadableStreamSource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ReadableStreamSource.h; sourceTree = "<group>"; };
 		418C395C1C8F0A610051C8A3 /* ReadableStreamSource.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ReadableStreamSource.idl; sourceTree = "<group>"; };
@@ -12304,7 +12301,8 @@
 		418FCBBB2706E4F600F96ECA /* PushEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushEvent.cpp; sourceTree = "<group>"; };
 		418FCBBC2706E4F600F96ECA /* PushMessageData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushMessageData.h; sourceTree = "<group>"; };
 		418FCBBD2706E4F700F96ECA /* PushEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushEvent.h; sourceTree = "<group>"; };
-		418FCBBE2706E4F700F96ECA /* PushMessageData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushMessageData.cpp; sourceTree = "<group>"; };
+		53A96A03AD943CE5F228CA1F /* PushCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCrypto.swift; sourceTree = "<group>"; };
+		CA16AC3040426876BE27F686 /* PushDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDatabase.swift; sourceTree = "<group>"; };
 		418FCBBF2706E4F800F96ECA /* PushEventInit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushEventInit.h; sourceTree = "<group>"; };
 		418FCBC02706E4F800F96ECA /* PushEvent.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = PushEvent.idl; sourceTree = "<group>"; };
 		418FCBC32706E62C00F96ECA /* PushEventInit.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = PushEventInit.idl; sourceTree = "<group>"; };
@@ -12356,7 +12354,6 @@
 		419ACF8E1F97E7D5009F1A83 /* ServiceWorkerFetch.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerFetch.h; sourceTree = "<group>"; };
 		419ACF901F97E7D6009F1A83 /* ServiceWorkerFetch.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerFetch.cpp; sourceTree = "<group>"; };
 		419B36152D50FB4600F11700 /* ServiceWorkerRoute.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerRoute.h; sourceTree = "<group>"; };
-		419B36162D50FB4600F11700 /* ServiceWorkerRoute.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerRoute.cpp; sourceTree = "<group>"; };
 		419BC2DC1685329900D64D6D /* VisitedLinkState.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = VisitedLinkState.cpp; sourceTree = "<group>"; };
 		419BC2DD1685329900D64D6D /* VisitedLinkState.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VisitedLinkState.h; sourceTree = "<group>"; };
 		419BD1A228E593760089D7B7 /* WebCodecsVideoEncoderSupport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebCodecsVideoEncoderSupport.h; sourceTree = "<group>"; };
@@ -12418,7 +12415,6 @@
 		41A0829922932EF4008426E0 /* PermissionsPolicy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PermissionsPolicy.h; sourceTree = "<group>"; };
 		41A0829B22932EF4008426E0 /* PermissionsPolicy.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PermissionsPolicy.cpp; sourceTree = "<group>"; };
 		CE3B1F2E8A984AF4AED2741E /* PermissionsPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsPolicy.swift; sourceTree = "<group>"; };
-		41A098BC231E91D100F4FFF0 /* WorkerSWClientConnection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WorkerSWClientConnection.cpp; sourceTree = "<group>"; };
 		41A098BE231E91D100F4FFF0 /* WorkerSWClientConnection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WorkerSWClientConnection.h; sourceTree = "<group>"; };
 		41A0B1C22E0000010000000A /* WritableStreamDefaultWriter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WritableStreamDefaultWriter.h; sourceTree = "<group>"; };
 		41A0B1C22E0000010000000B /* WritableStreamDefaultWriter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WritableStreamDefaultWriter.cpp; sourceTree = "<group>"; };
@@ -12903,8 +12899,6 @@
 		462553D228DD0FB100D48FCC /* WakeLockType.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = WakeLockType.idl; sourceTree = "<group>"; };
 		462553D328DD0FB200D48FCC /* WakeLockType.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WakeLockType.h; sourceTree = "<group>"; };
 		46273C2127A1CBC7006A15B9 /* JSAudioWorkletProcessorCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSAudioWorkletProcessorCustom.cpp; sourceTree = "<group>"; };
-		46273CAC260E59DF006FAA91 /* SWScriptStorage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWScriptStorage.h; sourceTree = "<group>"; };
-		46273CAE260E59DF006FAA91 /* SWScriptStorage.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWScriptStorage.cpp; sourceTree = "<group>"; };
 		462E4C4D2616A801003A2C67 /* ScriptBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ScriptBuffer.h; sourceTree = "<group>"; };
 		462E4C4F2616A801003A2C67 /* ScriptBuffer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ScriptBuffer.cpp; sourceTree = "<group>"; };
 		4634592B1AC2271000ECB71C /* PowerObserverMac.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = PowerObserverMac.mm; sourceTree = "<group>"; };
@@ -12981,7 +12975,6 @@
 		46714D6828E7488A004A2F0D /* JSShadowRootCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSShadowRootCustom.cpp; sourceTree = "<group>"; };
 		4671E0631D67A57B00C6B497 /* CanvasPath.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasPath.cpp; sourceTree = "<group>"; };
 		4671E0641D67A57B00C6B497 /* CanvasPath.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CanvasPath.h; sourceTree = "<group>"; };
-		4672413A1FA24B140088BD6D /* SWContextManager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWContextManager.cpp; sourceTree = "<group>"; };
 		4672413B1FA24B140088BD6D /* SWContextManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWContextManager.h; sourceTree = "<group>"; };
 		4672AA9426B0942000E6EC38 /* CrossOriginOpenerPolicy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CrossOriginOpenerPolicy.cpp; sourceTree = "<group>"; };
 		616D29BB70D829D378643CDE /* PrivateClickMeasurement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateClickMeasurement.swift; sourceTree = "<group>"; };
@@ -13139,8 +13132,8 @@
 		46EB37C71F97CCCB00B65523 /* JSServiceWorkerWindowClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSServiceWorkerWindowClient.h; sourceTree = "<group>"; };
 		46EBEA011B7D4D5D00BE4941 /* CollectionTraversal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CollectionTraversal.h; sourceTree = "<group>"; };
 		46EC444827AB337F00FFCD96 /* SharedWorkerIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SharedWorkerIdentifier.h; sourceTree = "<group>"; };
-		46ECB6361FD0A3BB0088E5AD /* SWClientConnection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWClientConnection.cpp; sourceTree = "<group>"; };
 		46ECB6371FD0A3BB0088E5AD /* SWClientConnection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWClientConnection.h; sourceTree = "<group>"; };
+		B51B7ADD4F45D54B53FD88D5 /* SWClientConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWClientConnection.swift; sourceTree = "<group>"; };
 		46EF14201F97B7BA00C2A524 /* ServiceWorkerWindowClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerWindowClient.h; sourceTree = "<group>"; };
 		46EF14211F97B7BA00C2A524 /* ServiceWorkerClients.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerClients.cpp; sourceTree = "<group>"; };
 		46EF14221F97B7BA00C2A524 /* ServiceWorkerClients.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerClients.h; sourceTree = "<group>"; };
@@ -13855,13 +13848,8 @@
 		5174E20810A1F44F00F95E6F /* PopStateEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PopStateEvent.h; sourceTree = "<group>"; };
 		5174E20B10A1F49A00F95E6F /* PopStateEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = PopStateEvent.idl; sourceTree = "<group>"; };
 		517A52EE1F47535900DCDC0A /* SWServer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWServer.h; sourceTree = "<group>"; };
-		517A52EF1F47535900DCDC0A /* SWServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWServer.cpp; sourceTree = "<group>"; };
-		517A53241F4B904A00DCDC0A /* ServiceWorkerJobData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerJobData.cpp; sourceTree = "<group>"; };
 		517A53261F4B90B200DCDC0A /* ServiceWorkerRegistrationKey.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerRegistrationKey.h; sourceTree = "<group>"; };
-		517A53271F4B90B200DCDC0A /* ServiceWorkerRegistrationKey.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerRegistrationKey.cpp; sourceTree = "<group>"; };
 		517A53421F50C16100DCDC0A /* SWServerWorker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWServerWorker.h; sourceTree = "<group>"; };
-		517A53431F50C16100DCDC0A /* SWServerWorker.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWServerWorker.cpp; sourceTree = "<group>"; };
-		517A534B1F549D4A00DCDC0A /* ServiceWorkerRegistrationData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerRegistrationData.cpp; sourceTree = "<group>"; };
 		517A534C1F549D4A00DCDC0A /* ServiceWorkerRegistrationData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerRegistrationData.h; sourceTree = "<group>"; };
 		517A63BF1B74317E00E7DCDC /* KeyedDecoderCF.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = KeyedDecoderCF.cpp; sourceTree = "<group>"; };
 		517A63C01B74317E00E7DCDC /* KeyedDecoderCF.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = KeyedDecoderCF.h; sourceTree = "<group>"; };
@@ -13871,7 +13859,6 @@
 		517B25A81CC820320061C011 /* IDBConnectionProxy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IDBConnectionProxy.h; sourceTree = "<group>"; };
 		517C87101F8EE72E00EB8076 /* ServiceWorkerThread.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ServiceWorkerThread.h; path = workers/service/context/ServiceWorkerThread.h; sourceTree = SOURCE_ROOT; };
 		517C87111F8EE72F00EB8076 /* ServiceWorkerThread.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ServiceWorkerThread.cpp; path = workers/service/context/ServiceWorkerThread.cpp; sourceTree = SOURCE_ROOT; };
-		517C87161F8FD4D300EB8076 /* ServiceWorkerContextData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerContextData.cpp; sourceTree = "<group>"; };
 		517E03F424B6B9630054895A /* MultiGamepadProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MultiGamepadProvider.h; sourceTree = "<group>"; };
 		517E03F524B6B9640054895A /* MultiGamepadProvider.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = MultiGamepadProvider.mm; sourceTree = "<group>"; };
 		517FBA17151AA71B00B57959 /* DOMWindowExtension.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DOMWindowExtension.cpp; sourceTree = "<group>"; };
@@ -13888,7 +13875,6 @@
 		5183EBD42CF73A86005FAC1F /* PlatformRawAudioDataCocoa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlatformRawAudioDataCocoa.h; sourceTree = "<group>"; };
 		5183EBD52CF73A86005FAC1F /* PlatformRawAudioDataCocoa.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PlatformRawAudioDataCocoa.cpp; sourceTree = "<group>"; };
 		518543091FB6783E00478F95 /* SWServerToContextConnection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWServerToContextConnection.h; sourceTree = "<group>"; };
-		5185430A1FB6783F00478F95 /* SWServerToContextConnection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWServerToContextConnection.cpp; sourceTree = "<group>"; };
 		5185FCBC1BB5CB770012898F /* IDBConnectionToServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = IDBConnectionToServer.cpp; sourceTree = "<group>"; };
 		5185FCBD1BB5CB770012898F /* IDBConnectionToServerDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IDBConnectionToServerDelegate.h; sourceTree = "<group>"; };
 		5187E8422B79F8100053BFF5 /* MediaSourceHandle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaSourceHandle.h; sourceTree = "<group>"; };
@@ -14076,10 +14062,8 @@
 		51F1754C1F3EBC0C00C74950 /* ServiceWorkerRegistration.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerRegistration.h; sourceTree = "<group>"; };
 		51F1754D1F3EBC0C00C74950 /* ServiceWorkerRegistration.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerRegistration.cpp; sourceTree = "<group>"; };
 		51F1754E1F3EBC0C00C74950 /* ServiceWorkerProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerProvider.h; sourceTree = "<group>"; };
-		51F1754F1F3EBC0C00C74950 /* ServiceWorkerProvider.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerProvider.cpp; sourceTree = "<group>"; };
 		51F175501F3EBC0C00C74950 /* ServiceWorkerJobClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerJobClient.h; sourceTree = "<group>"; };
 		51F175511F3EBC0C00C74950 /* ServiceWorkerJob.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerJob.h; sourceTree = "<group>"; };
-		51F175521F3EBC0C00C74950 /* ServiceWorkerJob.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerJob.cpp; sourceTree = "<group>"; };
 		51F175531F3EBC0C00C74950 /* ServiceWorkerGlobalScope.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ServiceWorkerGlobalScope.idl; sourceTree = "<group>"; };
 		51F175541F3EBC0C00C74950 /* ServiceWorkerGlobalScope.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerGlobalScope.h; sourceTree = "<group>"; };
 		51F175551F3EBC0C00C74950 /* ServiceWorkerGlobalScope.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerGlobalScope.cpp; sourceTree = "<group>"; };
@@ -14093,8 +14077,6 @@
 		51F645651F45399F00B54DED /* ServiceWorkerJobType.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerJobType.h; sourceTree = "<group>"; };
 		51F645661F45399F00B54DED /* ServiceWorkerJobData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerJobData.h; sourceTree = "<group>"; };
 		51F645941F4A684F00B54DED /* SWServerRegistration.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWServerRegistration.h; sourceTree = "<group>"; };
-		51F645951F4A686100B54DED /* SWServerRegistration.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWServerRegistration.cpp; sourceTree = "<group>"; };
-		51F645A01F4BF51600B54DED /* ServiceWorkerRegistrationOptions.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerRegistrationOptions.cpp; sourceTree = "<group>"; };
 		51F645D21FECDBC800B54DED /* ProcessIdentifier.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ProcessIdentifier.cpp; sourceTree = "<group>"; };
 		51F645D31FECDBC800B54DED /* ProcessIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProcessIdentifier.h; sourceTree = "<group>"; };
 		51F645D42026050100B54DED /* BrowsingContextGroupIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BrowsingContextGroupIdentifier.h; sourceTree = "<group>"; };
@@ -16655,8 +16637,6 @@
 		830D0B6824F57D50007ED122 /* IIRProcessor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IIRProcessor.cpp; sourceTree = "<group>"; };
 		83102B231F9EADC200E404B9 /* JSExtendableMessageEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSExtendableMessageEvent.h; sourceTree = "<group>"; };
 		83102B251F9EADC200E404B9 /* JSExtendableMessageEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSExtendableMessageEvent.cpp; sourceTree = "<group>"; };
-		8311C0001FAA2E8900E3C8E5 /* SWServerJobQueue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SWServerJobQueue.cpp; sourceTree = "<group>"; };
-		8311C0021FAA2E8900E3C8E5 /* SWServerJobQueue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SWServerJobQueue.h; sourceTree = "<group>"; };
 		83198FBB24A160C100420B05 /* BaseAudioContext.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BaseAudioContext.cpp; sourceTree = "<group>"; };
 		83198FBD24A160C100420B05 /* BaseAudioContext.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = BaseAudioContext.idl; sourceTree = "<group>"; };
 		83198FBE24A160C100420B05 /* BaseAudioContext.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BaseAudioContext.h; sourceTree = "<group>"; };
@@ -16788,7 +16768,6 @@
 		83765F941DAC521800C06537 /* MouseEventInit.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MouseEventInit.h; sourceTree = "<group>"; };
 		8378877F24D8A5FC000D4A5B /* AudioBufferSourceOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AudioBufferSourceOptions.h; sourceTree = "<group>"; };
 		8378878124D8A5FC000D4A5B /* AudioBufferSourceOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = AudioBufferSourceOptions.idl; sourceTree = "<group>"; };
-		8379363C1FBBB0A400C8023C /* ServiceWorkerClientData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerClientData.cpp; sourceTree = "<group>"; };
 		8379363E1FBBB0A500C8023C /* ServiceWorkerClientData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerClientData.h; sourceTree = "<group>"; };
 		837964CE1F8DB69A00218EA0 /* GeolocationPositionDataCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = GeolocationPositionDataCocoa.mm; path = Modules/geolocation/cocoa/GeolocationPositionDataCocoa.mm; sourceTree = SOURCE_ROOT; };
 		837A80121E1E127300026B9F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.stringsdict; name = en; path = en.lproj/Localizable.stringsdict; sourceTree = SOURCE_ROOT; };
@@ -16875,7 +16854,6 @@
 		83E359A11BB1031D002CEB98 /* JSHTMLTimeElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLTimeElement.cpp; sourceTree = "<group>"; };
 		83E828B2252794CD0027E0F7 /* WorkerOrWorkletThread.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WorkerOrWorkletThread.h; sourceTree = "<group>"; };
 		83E8667D1FBA563F008855C5 /* ServiceWorkerData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerData.h; sourceTree = "<group>"; };
-		83E8667F1FBA5640008855C5 /* ServiceWorkerData.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerData.cpp; sourceTree = "<group>"; };
 		83E959E11B8BC22B004D9385 /* NativeNodeFilter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NativeNodeFilter.h; sourceTree = "<group>"; };
 		83E9B3001DA5A51E00FFD8D4 /* JSScrollLogicalPosition.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSScrollLogicalPosition.cpp; sourceTree = "<group>"; };
 		83E9B3001DA5A51E00FFD8E5 /* JSScrollIntoViewOptions.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSScrollIntoViewOptions.cpp; sourceTree = "<group>"; };
@@ -18711,9 +18689,7 @@
 		A548A1C72E83713400F42040 /* ExtraSpaceDistributor.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraSpaceDistributor.h; sourceTree = "<group>"; };
 		A548A1C82E83713400F42040 /* ExtraSpaceDistributor.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ExtraSpaceDistributor.cpp; sourceTree = "<group>"; };
 		A52B348C1FA3BD79008B6246 /* ServiceWorkerDebuggable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerDebuggable.h; sourceTree = "<group>"; };
-		A52B348E1FA3BD79008B6246 /* ServiceWorkerDebuggable.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerDebuggable.cpp; sourceTree = "<group>"; };
 		A52B34931FA3E286008B6246 /* ServiceWorkerInspectorProxy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerInspectorProxy.h; sourceTree = "<group>"; };
-		A52B34951FA3E286008B6246 /* ServiceWorkerInspectorProxy.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ServiceWorkerInspectorProxy.cpp; sourceTree = "<group>"; };
 		A52B349C1FA416F8008B6246 /* WorkerDebuggerProxy.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WorkerDebuggerProxy.h; sourceTree = "<group>"; };
 		A52D85CA21B0982F0061C1EB /* ServerTimingParser.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ServerTimingParser.cpp; sourceTree = "<group>"; };
 		A374757C5700487B9BA2DAFC /* ServerTimingParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerTimingParser.swift; sourceTree = "<group>"; };
@@ -24195,8 +24171,10 @@
 		6C0DFFB5C5136AEADF291240 /* SWOriginStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWOriginStore.swift; sourceTree = "<group>"; };
 		6AF400322B277377CB2F019F /* SWServerRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWServerRegistration.swift; sourceTree = "<group>"; };
 		9C41A7E2D05B4F18A3E6B208 /* SWServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWServer.swift; sourceTree = "<group>"; };
+		F4A9C281E6B30D75218E4A11 /* SWContextManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWContextManager.swift; sourceTree = "<group>"; };
 		9C41A7E2D05B4F18A3E6B206 /* SWServerToContextConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWServerToContextConnection.swift; sourceTree = "<group>"; };
 		9C41A7E2D05B4F18A3E6B204 /* SWServerWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SWServerWorker.swift; sourceTree = "<group>"; };
+		DB2BC225F77D8293A1C7301E /* ServiceWorkerData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceWorkerData.swift; sourceTree = "<group>"; };
 		9C41A7E2D05B4F18A3E6B202 /* ServiceWorkerRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceWorkerRoute.swift; sourceTree = "<group>"; };
 		BAA1976F4E8146B58E771CE3 /* CacheValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheValidation.swift; sourceTree = "<group>"; };
 		E43AF8E51AC5B7DD00CA717E /* CacheValidation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CacheValidation.h; sourceTree = "<group>"; };
@@ -24607,7 +24585,6 @@
 		EAFEE1BA6EC72445F6539574 /* UnifiedSource57-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource57-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		EB081CD81696084400553730 /* TypeConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypeConversions.h; sourceTree = "<group>"; };
 		EB081CD91696084400553730 /* TypeConversions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = TypeConversions.idl; sourceTree = "<group>"; };
-		EB0FB6FB270D0AE600F7810D /* PushSubscriptionOptions.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushSubscriptionOptions.cpp; sourceTree = "<group>"; };
 		EB0FB6FD270D0AE800F7810D /* PushEncryptionKeyName.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushEncryptionKeyName.h; sourceTree = "<group>"; };
 		EB0FB6FE270D0AE900F7810D /* PushSubscriptionOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = PushSubscriptionOptions.idl; sourceTree = "<group>"; };
 		EB0FB6FF270D0AE900F7810D /* PushSubscriptionOptionsInit.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = PushSubscriptionOptionsInit.idl; sourceTree = "<group>"; };
@@ -24622,13 +24599,11 @@
 		EB1392572D506FE2002DC418 /* ResourceMonitorPersistence.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceMonitorPersistence.h; sourceTree = "<group>"; };
 		EB1392582D506FE9002DC418 /* ResourceMonitorPersistence.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ResourceMonitorPersistence.cpp; sourceTree = "<group>"; };
 		EB28ED412717ABA9005F0393 /* PushSubscriptionData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushSubscriptionData.h; sourceTree = "<group>"; };
-		EB28ED432717ABA9005F0393 /* PushSubscriptionData.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushSubscriptionData.cpp; sourceTree = "<group>"; };
 		EB3C29AF2729C36D00FB65B4 /* PushSubscriptionChangeEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PushSubscriptionChangeEvent.cpp; sourceTree = "<group>"; };
 		EB3C29B12729C36D00FB65B4 /* PushSubscriptionChangeEventInit.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PushSubscriptionChangeEventInit.h; sourceTree = "<group>"; };
 		EB3C29B22729C36E00FB65B4 /* PushSubscriptionChangeEventInit.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = PushSubscriptionChangeEventInit.idl; sourceTree = "<group>"; };
 		EB3C29B32729C36E00FB65B4 /* PushSubscriptionChangeEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = PushSubscriptionChangeEvent.idl; sourceTree = "<group>"; };
 		EB3C29B42729C36E00FB65B4 /* PushSubscriptionChangeEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PushSubscriptionChangeEvent.h; sourceTree = "<group>"; };
-		EB7C8B0D29404FC700D43AED /* PushSubscriptionIdentifier.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushSubscriptionIdentifier.cpp; sourceTree = "<group>"; };
 		EB7CE1252CFBCF9900BECB13 /* ResourceMonitor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ResourceMonitor.cpp; sourceTree = "<group>"; };
 		EB7CE1262CFBCFA300BECB13 /* ResourceMonitor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceMonitor.h; sourceTree = "<group>"; };
 		C28E8A9348234FA390D82D25 /* ResourceMonitorThrottler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceMonitorThrottler.swift; sourceTree = "<group>"; };
@@ -24643,12 +24618,8 @@
 		EB8322092D70DC7F009515DA /* FetchingWorkerIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FetchingWorkerIdentifier.h; sourceTree = "<group>"; };
 		EB8B7D712FDB23010008B670 /* CueMatch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CueMatch.h; sourceTree = "<group>"; };
 		EB9AD8C827646E9000D893A4 /* PushDatabase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PushDatabase.h; sourceTree = "<group>"; };
-		EB9AD8CA27646E9100D893A4 /* PushDatabase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PushDatabase.cpp; sourceTree = "<group>"; };
-		EBA75C3E275EBDAA00D6D31C /* PushMessageCrypto.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushMessageCrypto.cpp; sourceTree = "<group>"; };
 		EBA75C40275EBDAA00D6D31C /* PushMessageCrypto.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushMessageCrypto.h; sourceTree = "<group>"; };
-		EBA75C41275EBDAB00D6D31C /* PushCrypto.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushCrypto.cpp; sourceTree = "<group>"; };
 		EBA75C42275EBDAB00D6D31C /* PushCrypto.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushCrypto.h; sourceTree = "<group>"; };
-		EBA75C45275EC58E00D6D31C /* PushCryptoCocoa.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PushCryptoCocoa.cpp; sourceTree = "<group>"; };
 		EBB9737827100651007732EF /* PushPermissionState.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PushPermissionState.h; sourceTree = "<group>"; };
 		EBB9737A27100652007732EF /* ServiceWorkerRegistrationPushAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerRegistrationPushAPI.h; sourceTree = "<group>"; };
 		EBB9737B27100652007732EF /* ServiceWorkerRegistration+PushAPI.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ServiceWorkerRegistration+PushAPI.idl"; sourceTree = "<group>"; };
@@ -29083,10 +29054,10 @@
 			isa = PBXGroup;
 			children = (
 				EBA75C44275EC56000D6D31C /* cocoa */,
-				EBA75C41275EBDAB00D6D31C /* PushCrypto.cpp */,
 				EBA75C42275EBDAB00D6D31C /* PushCrypto.h */,
-				EB9AD8CA27646E9100D893A4 /* PushDatabase.cpp */,
+				53A96A03AD943CE5F228CA1F /* PushCrypto.swift */,
 				EB9AD8C827646E9000D893A4 /* PushDatabase.h */,
+				CA16AC3040426876BE27F686 /* PushDatabase.swift */,
 				EB0FB6FD270D0AE800F7810D /* PushEncryptionKeyName.h */,
 				EB0FB700270D0AEA00F7810D /* PushEncryptionKeyName.idl */,
 				418FCBBB2706E4F600F96ECA /* PushEvent.cpp */,
@@ -29097,9 +29068,7 @@
 				EBB9737C27100652007732EF /* PushManager.cpp */,
 				EBB9738027100654007732EF /* PushManager.h */,
 				EBB9737E27100653007732EF /* PushManager.idl */,
-				EBA75C3E275EBDAA00D6D31C /* PushMessageCrypto.cpp */,
 				EBA75C40275EBDAA00D6D31C /* PushMessageCrypto.h */,
-				418FCBBE2706E4F700F96ECA /* PushMessageData.cpp */,
 				418FCBBC2706E4F600F96ECA /* PushMessageData.h */,
 				418FCBBA2706E4F500F96ECA /* PushMessageData.idl */,
 				EBB9737827100651007732EF /* PushPermissionState.h */,
@@ -29113,13 +29082,10 @@
 				EB3C29B32729C36E00FB65B4 /* PushSubscriptionChangeEvent.idl */,
 				EB3C29B12729C36D00FB65B4 /* PushSubscriptionChangeEventInit.h */,
 				EB3C29B22729C36E00FB65B4 /* PushSubscriptionChangeEventInit.idl */,
-				EB28ED432717ABA9005F0393 /* PushSubscriptionData.cpp */,
 				EB28ED412717ABA9005F0393 /* PushSubscriptionData.h */,
-				EB7C8B0D29404FC700D43AED /* PushSubscriptionIdentifier.cpp */,
 				EBE095E3277D14C700804D61 /* PushSubscriptionIdentifier.h */,
 				EB0FB703270D0AEB00F7810D /* PushSubscriptionJSON.h */,
 				EB0FB702270D0AEA00F7810D /* PushSubscriptionJSON.idl */,
-				EB0FB6FB270D0AE600F7810D /* PushSubscriptionOptions.cpp */,
 				EB0FB706270D0AEC00F7810D /* PushSubscriptionOptions.h */,
 				EB0FB6FE270D0AE900F7810D /* PushSubscriptionOptions.idl */,
 				EB0FB701270D0AEA00F7810D /* PushSubscriptionOptionsInit.h */,
@@ -29137,9 +29103,7 @@
 		419197EA2994FD23007576C8 /* background-fetch */ = {
 			isa = PBXGroup;
 			children = (
-				418B491F29A3CF81007B3135 /* BackgroundFetch.cpp */,
-				418B491D29A3CF80007B3135 /* BackgroundFetch.h */,
-				418B491A29A3CF7F007B3135 /* BackgroundFetchEngine.cpp */,
+				B7A4F219E8C34D0691F5A802 /* BackgroundFetch.swift */,
 				418B491E29A3CF81007B3135 /* BackgroundFetchEngine.h */,
 				419198062994FD58007576C8 /* BackgroundFetchEvent.cpp */,
 				419197F72994FD4F007576C8 /* BackgroundFetchEvent.h */,
@@ -30716,30 +30680,18 @@
 		517A52EC1F47532D00DCDC0A /* server */ = {
 			isa = PBXGroup;
 			children = (
-				4151E5B91FBA4C7600E47E2D /* SWOriginStore.cpp */,
 				4151E5B71FBA4C7500E47E2D /* SWOriginStore.h */,
 				6C0DFFB5C5136AEADF291240 /* SWOriginStore.swift */,
-				3A7D62D729D49EC800D57DAC /* SWRegistrationDatabase.cpp */,
 				3A7D62D829D49EC800D57DAC /* SWRegistrationDatabase.h */,
 				66E4E37542D14ACB88ABE95A /* SWRegistrationDatabase.swift */,
-				E2EFFF769D314FFEBADC2FA5 /* SWRegistrationDatabaseRecords.cpp */,
-				F6685E138B95402493C74135 /* SWRegistrationDatabaseRecords.h */,
 				3AC4C04229D345D800402716 /* SWRegistrationStore.h */,
-				46273CAE260E59DF006FAA91 /* SWScriptStorage.cpp */,
-				46273CAC260E59DF006FAA91 /* SWScriptStorage.h */,
-				517A52EF1F47535900DCDC0A /* SWServer.cpp */,
 				517A52EE1F47535900DCDC0A /* SWServer.h */,
 				9C41A7E2D05B4F18A3E6B208 /* SWServer.swift */,
 				41A51366298C14C700C88EC7 /* SWServerDelegate.h */,
-				8311C0001FAA2E8900E3C8E5 /* SWServerJobQueue.cpp */,
-				8311C0021FAA2E8900E3C8E5 /* SWServerJobQueue.h */,
-				51F645951F4A686100B54DED /* SWServerRegistration.cpp */,
 				51F645941F4A684F00B54DED /* SWServerRegistration.h */,
 				6AF400322B277377CB2F019F /* SWServerRegistration.swift */,
-				5185430A1FB6783F00478F95 /* SWServerToContextConnection.cpp */,
 				518543091FB6783E00478F95 /* SWServerToContextConnection.h */,
 				9C41A7E2D05B4F18A3E6B206 /* SWServerToContextConnection.swift */,
-				517A53431F50C16100DCDC0A /* SWServerWorker.cpp */,
 				517A53421F50C16100DCDC0A /* SWServerWorker.h */,
 				9C41A7E2D05B4F18A3E6B204 /* SWServerWorker.swift */,
 			);
@@ -30749,18 +30701,16 @@
 		517C87071F8E8FF200EB8076 /* context */ = {
 			isa = PBXGroup;
 			children = (
-				A52B348E1FA3BD79008B6246 /* ServiceWorkerDebuggable.cpp */,
 				A52B348C1FA3BD79008B6246 /* ServiceWorkerDebuggable.h */,
 				419ACF901F97E7D6009F1A83 /* ServiceWorkerFetch.cpp */,
 				419ACF8E1F97E7D5009F1A83 /* ServiceWorkerFetch.h */,
-				A52B34951FA3E286008B6246 /* ServiceWorkerInspectorProxy.cpp */,
 				A52B34931FA3E286008B6246 /* ServiceWorkerInspectorProxy.h */,
 				517C87111F8EE72F00EB8076 /* ServiceWorkerThread.cpp */,
 				517C87101F8EE72E00EB8076 /* ServiceWorkerThread.h */,
 				4112B5411F9F9C9C00E67875 /* ServiceWorkerThreadProxy.cpp */,
 				4112B53F1F9F9C9B00E67875 /* ServiceWorkerThreadProxy.h */,
-				4672413A1FA24B140088BD6D /* SWContextManager.cpp */,
 				4672413B1FA24B140088BD6D /* SWContextManager.h */,
+				F4A9C281E6B30D75218E4A11 /* SWContextManager.swift */,
 			);
 			path = context;
 			sourceTree = "<group>";
@@ -30923,7 +30873,6 @@
 				46EF14271F97B7BA00C2A524 /* ServiceWorkerClient.cpp */,
 				46EF14241F97B7BA00C2A524 /* ServiceWorkerClient.h */,
 				46EF14281F97B7BA00C2A524 /* ServiceWorkerClient.idl */,
-				8379363C1FBBB0A400C8023C /* ServiceWorkerClientData.cpp */,
 				8379363E1FBBB0A500C8023C /* ServiceWorkerClientData.h */,
 				516A7AF129BBFA1400C95501 /* ServiceWorkerClientPendingMessage.h */,
 				413FC4CD1FD1DD8C00541C4B /* ServiceWorkerClientQueryOptions.h */,
@@ -30935,34 +30884,26 @@
 				51F175581F3EBC0C00C74950 /* ServiceWorkerContainer.cpp */,
 				51F175571F3EBC0C00C74950 /* ServiceWorkerContainer.h */,
 				51F175561F3EBC0C00C74950 /* ServiceWorkerContainer.idl */,
-				517C87161F8FD4D300EB8076 /* ServiceWorkerContextData.cpp */,
 				51CA7EE71F8832E0003D3131 /* ServiceWorkerContextData.h */,
-				83E8667F1FBA5640008855C5 /* ServiceWorkerData.cpp */,
 				83E8667D1FBA563F008855C5 /* ServiceWorkerData.h */,
+				DB2BC225F77D8293A1C7301E /* ServiceWorkerData.swift */,
 				51F175551F3EBC0C00C74950 /* ServiceWorkerGlobalScope.cpp */,
 				51F175541F3EBC0C00C74950 /* ServiceWorkerGlobalScope.h */,
 				51F175531F3EBC0C00C74950 /* ServiceWorkerGlobalScope.idl */,
 				83A8AC3E1FABBFD1002064AC /* ServiceWorkerIdentifier.h */,
 				86D1969529A674390083B077 /* ServiceWorkerImportedScript.h */,
-				51F175521F3EBC0C00C74950 /* ServiceWorkerJob.cpp */,
 				51F175511F3EBC0C00C74950 /* ServiceWorkerJob.h */,
 				51F175501F3EBC0C00C74950 /* ServiceWorkerJobClient.h */,
-				517A53241F4B904A00DCDC0A /* ServiceWorkerJobData.cpp */,
 				51F645661F45399F00B54DED /* ServiceWorkerJobData.h */,
 				838CA6BB1FC0DFDD005D9FA5 /* ServiceWorkerJobDataIdentifier.h */,
 				51F645651F45399F00B54DED /* ServiceWorkerJobType.h */,
-				51F1754F1F3EBC0C00C74950 /* ServiceWorkerProvider.cpp */,
 				51F1754E1F3EBC0C00C74950 /* ServiceWorkerProvider.h */,
 				51F1754D1F3EBC0C00C74950 /* ServiceWorkerRegistration.cpp */,
 				51F1754C1F3EBC0C00C74950 /* ServiceWorkerRegistration.h */,
 				51F1754B1F3EBC0C00C74950 /* ServiceWorkerRegistration.idl */,
-				517A534B1F549D4A00DCDC0A /* ServiceWorkerRegistrationData.cpp */,
 				517A534C1F549D4A00DCDC0A /* ServiceWorkerRegistrationData.h */,
-				517A53271F4B90B200DCDC0A /* ServiceWorkerRegistrationKey.cpp */,
 				517A53261F4B90B200DCDC0A /* ServiceWorkerRegistrationKey.h */,
-				51F645A01F4BF51600B54DED /* ServiceWorkerRegistrationOptions.cpp */,
 				51F1754A1F3EBC0C00C74950 /* ServiceWorkerRegistrationOptions.h */,
-				419B36162D50FB4600F11700 /* ServiceWorkerRoute.cpp */,
 				419B36152D50FB4600F11700 /* ServiceWorkerRoute.h */,
 				9C41A7E2D05B4F18A3E6B202 /* ServiceWorkerRoute.swift */,
 				515E37F41FAA938800D7F22A /* ServiceWorkerTypes.h */,
@@ -30971,9 +30912,8 @@
 				46EF14251F97B7BA00C2A524 /* ServiceWorkerWindowClient.cpp */,
 				46EF14201F97B7BA00C2A524 /* ServiceWorkerWindowClient.h */,
 				46EF14261F97B7BA00C2A524 /* ServiceWorkerWindowClient.idl */,
-				46ECB6361FD0A3BB0088E5AD /* SWClientConnection.cpp */,
 				46ECB6371FD0A3BB0088E5AD /* SWClientConnection.h */,
-				41A098BC231E91D100F4FFF0 /* WorkerSWClientConnection.cpp */,
+				B51B7ADD4F45D54B53FD88D5 /* SWClientConnection.swift */,
 				41A098BE231E91D100F4FFF0 /* WorkerSWClientConnection.h */,
 			);
 			path = service;
@@ -43620,7 +43560,6 @@
 		EBA75C44275EC56000D6D31C /* cocoa */ = {
 			isa = PBXGroup;
 			children = (
-				EBA75C45275EC58E00D6D31C /* PushCryptoCocoa.cpp */,
 			);
 			path = cocoa;
 			sourceTree = "<group>";
@@ -46616,7 +46555,6 @@
 				BCA8C81E11E3D36900812FB7 /* BackForwardController.h in Headers */,
 				0208E1832D213D9900BECD3D /* BackForwardFrameItemIdentifier.h in Headers */,
 				51A1B87D2087C4C000979A75 /* BackForwardItemIdentifier.h in Headers */,
-				41E4C3E729A3D03300EA6B3A /* BackgroundFetch.h in Headers */,
 				41E4C3E829A3D03900EA6B3A /* BackgroundFetchEngine.h in Headers */,
 				417BA32F299560D8007AEAB4 /* BackgroundFetchFailureReason.h in Headers */,
 				417BA32A29955BDF007AEAB4 /* BackgroundFetchInformation.h in Headers */,
@@ -52105,18 +52043,16 @@
 				B2227AF60D00BF220071B782 /* SVGZoomAndPan.h in Headers */,
 				55FA7FFB2110ECD7005AEFE7 /* SVGZoomAndPanType.h in Headers */,
 				46ECB6381FD0A3C80088E5AD /* SWClientConnection.h in Headers */,
+				BA1438E0F9A3A95B5413FB24 /* WorkerSWClientConnection.h in Headers */,
 				46658DC91FA24B8700F7DD54 /* SWContextManager.h in Headers */,
 				D79E75B05349435388E46AFC /* SwiftIDBTypes.h in Headers */,
 				72C37C1D2967747E007E8F53 /* SwitchPart.h in Headers */,
 				A5AFB350115151A700B045CC /* SwitchTrigger.h in Headers */,
 				4151E5BB1FBA4C7A00E47E2D /* SWOriginStore.h in Headers */,
 				3A7D62DA29D49EC900D57DAC /* SWRegistrationDatabase.h in Headers */,
-				17E79C686B9C438A8EA66496 /* SWRegistrationDatabaseRecords.h in Headers */,
 				3AC4C04429D345D800402716 /* SWRegistrationStore.h in Headers */,
-				46273CAF260E59EF006FAA91 /* SWScriptStorage.h in Headers */,
 				517A52F01F47535B00DCDC0A /* SWServer.h in Headers */,
 				41A51367298C15C200C88EC7 /* SWServerDelegate.h in Headers */,
-				8311C0031FAA2E9500E3C8E5 /* SWServerJobQueue.h in Headers */,
 				51F645971F4A686F00B54DED /* SWServerRegistration.h in Headers */,
 				5185430B1FB6784500478F95 /* SWServerToContextConnection.h in Headers */,
 				517A53461F50C17F00DCDC0A /* SWServerWorker.h in Headers */,
@@ -54230,6 +54166,8 @@
 				5CFC9C842B71AE1800F8D289 /* SerializedPlatformDataCueValue.mm in Sources */,
 				0A5CDE299169DCE76EEA93C6 /* ServerOpenDBRequest.swift in Sources */,
 				276C5875AD7947CBAB50FED9 /* ServerTimingParser.swift in Sources */,
+				BC84B822A40A7B3EC401B9E5 /* ServiceWorkerData.swift in Sources */,
+				6A7891DA1A34DEF91500FD70 /* SWClientConnection.swift in Sources */,
 				9C41A7E2D05B4F18A3E6B201 /* ServiceWorkerRoute.swift in Sources */,
 				7CD58DFD1F9565A800112791 /* Settings.cpp in Sources */,
 				33F386FDB57DCC37192407D5 /* ShadowBlurDrawing.swift in Sources */,
@@ -54290,9 +54228,13 @@
 				A9C9812EE1444E6AAB23BEE2 /* SwiftSQLiteDatabase.swift in Sources */,
 				F7C94106DFBF4A1FA988AAA6 /* SwiftSQLiteStatement.swift in Sources */,
 				844C42E0C93C400886771D3B /* SwiftSQLiteTransaction.swift in Sources */,
+				B7A4F219E8C34D0691F5A801 /* BackgroundFetch.swift in Sources */,
 				AD47E8F1AE9D28D14B0CDF94 /* SWOriginStore.swift in Sources */,
 				247D306F12B5448894C404AB /* SWRegistrationDatabase.swift in Sources */,
+				3213D1FF907CEE20CFB11AE1 /* PushCrypto.swift in Sources */,
+				6BA2A6B6973397B3CB70DA49 /* PushDatabase.swift in Sources */,
 				9C41A7E2D05B4F18A3E6B207 /* SWServer.swift in Sources */,
+				F4A9C281E6B30D75218E4A10 /* SWContextManager.swift in Sources */,
 				3F6B2E17B70A1C0186C67BF9 /* SWServerRegistration.swift in Sources */,
 				9C41A7E2D05B4F18A3E6B205 /* SWServerToContextConnection.swift in Sources */,
 				9C41A7E2D05B4F18A3E6B203 /* SWServerWorker.swift in Sources */,

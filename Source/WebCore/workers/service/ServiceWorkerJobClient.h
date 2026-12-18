@@ -28,6 +28,7 @@
 #include <WebCore/FetchOptions.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -41,7 +42,7 @@ struct CrossOriginEmbedderPolicy;
 struct ServiceWorkerRegistrationData;
 struct WorkerFetchResult;
 
-class ServiceWorkerJobClient : public AbstractRefCountedAndCanMakeWeakPtr<ServiceWorkerJobClient> {
+class SWIFT_SHARED_REFERENCE(.ref, .deref) ServiceWorkerJobClient : public AbstractRefCountedAndCanMakeWeakPtr<ServiceWorkerJobClient> {
 public:
     virtual ~ServiceWorkerJobClient() = default;
 

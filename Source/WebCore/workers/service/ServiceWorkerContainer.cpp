@@ -33,10 +33,12 @@
 #include "DOMPromiseProxy.h"
 #include "DedicatedWorkerGlobalScope.h"
 #include "DocumentPage.h"
+#include "DocumentSettingsValues.h"
 #include "Event.h"
 #include "EventLoop.h"
 #include "EventNames.h"
 #include "Exception.h"
+#include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
 #include "IDLTypes.h"
 #include "JSCookieStoreGetOptions.h"
@@ -53,9 +55,12 @@
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "Logging.h"
+#include "MIMETypeRegistry.h"
 #include "NavigatorBase.h"
 #include "PushSubscriptionOptions.h"
 #include "ResourceError.h"
+#include "ResourceMonitor.h"
+#include "SWContextManager.h"
 #include "ScriptExecutionContext.h"
 #include "ScriptExecutionContextInlines.h"
 #include "SecurityOrigin.h"
@@ -65,10 +70,18 @@
 #include "ServiceWorkerJobData.h"
 #include "ServiceWorkerProvider.h"
 #include "ServiceWorkerThread.h"
+#include "SharedWorkerContextManager.h"
 #include "SharedWorkerGlobalScope.h"
+#include "SharedWorkerThread.h"
+#include "SharedWorkerThreadProxy.h"
 #include "TrustedType.h"
 #include "WorkerFetchResult.h"
+#include "WorkerRunLoop.h"
 #include "WorkerSWClientConnection.h"
+#include "WorkerThread.h"
+#include <wtf/CrossThreadCopier.h>
+#include <wtf/Lock.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Ref.h>
 #include <wtf/RunLoop.h>
 #include <wtf/Scope.h>
@@ -831,6 +844,265 @@ void ServiceWorkerContainer::whenRegisterJobsAreFinished(CompletionHandler<void(
     }
 
     m_whenRegisterJobsAreFinished = WTF::move(completionHandler);
+}
+
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ServiceWorkerJob);
+
+Ref<ServiceWorkerJob> ServiceWorkerJob::create(ServiceWorkerJobClient& client, Ref<DeferredPromise>&& promise, ServiceWorkerJobData&& jobData)
+{
+    return adoptRef(*new ServiceWorkerJob(client, WTF::move(promise), WTF::move(jobData)));
+}
+
+ServiceWorkerJob::ServiceWorkerJob(ServiceWorkerJobClient& client, Ref<DeferredPromise>&& promise, ServiceWorkerJobData&& jobData)
+    : m_client(client)
+    , m_jobData(WTF::move(jobData))
+    , m_promise(WTF::move(promise))
+    , m_contextIdentifier(client.contextIdentifier())
+{
+}
+
+ServiceWorkerJob::~ServiceWorkerJob()
+{
+    destroySwiftState();
+}
+
+Ref<DeferredPromise> ServiceWorkerJob::takePromise()
+{
+    return WTF::move(m_promise);
+}
+
+bool SWClientConnection::dispatchToJob(ServiceWorkerOrClientIdentifier contextIdentifier, ServiceWorkerJobIdentifier jobIdentifier, Function<void(Ref<ServiceWorkerJob>)>&& action)
+{
+    ASSERT(isMainThread());
+    Function<void(ScriptExecutionContext&)> task = [jobIdentifier, action = WTF::move(action)](ScriptExecutionContext& context) mutable {
+        if (RefPtr container = context.serviceWorkerContainer()) {
+            if (RefPtr job = container->job(jobIdentifier))
+                action(job.releaseNonNull());
+        }
+    };
+    return WTF::switchOn(contextIdentifier, [&](ScriptExecutionContextIdentifier clientID) {
+        return ScriptExecutionContext::postTaskTo(clientID, WTF::move(task));
+    }, [&](ServiceWorkerIdentifier workerID) {
+        return SWContextManager::singleton().postTaskToServiceWorker(workerID, WTF::move(task));
+    });
+}
+
+void ServiceWorkerJob::fetchScriptWithContext(ScriptExecutionContext& context, FetchOptions::Cache cachePolicy)
+{
+    auto source = m_jobData.workerType == WorkerType::Module ? WorkerScriptLoader::Source::ModuleScript : WorkerScriptLoader::Source::ClassicWorkerScript;
+    Ref scriptLoader = WorkerScriptLoader::create();
+    m_scriptLoader = scriptLoader.copyRef();
+
+    ResourceRequest request { URL { m_jobData.scriptURL } };
+    request.setInitiatorIdentifier(context.resourceRequestIdentifier());
+    request.addHTTPHeaderField(HTTPHeaderName::ServiceWorker, "script"_s);
+
+    FetchOptions options;
+    options.mode = FetchOptions::Mode::SameOrigin;
+    options.cache = cachePolicy;
+    options.redirect = FetchOptions::Redirect::Error;
+    options.destination = FetchOptions::Destination::Serviceworker;
+    options.credentials = FetchOptions::Credentials::SameOrigin;
+
+    scriptLoader->loadAsynchronously(context, WTF::move(request), source, WTF::move(options), ContentSecurityPolicyEnforcement::DoNotEnforce, ServiceWorkersMode::None, *this, WorkerRunLoop::defaultMode());
+}
+
+SWClientConnection::SWClientConnection() = default;
+
+SWClientConnection::~SWClientConnection()
+{
+    destroySwiftState();
+}
+
+Ref<SWClientConnection> SWClientConnection::fromScriptExecutionContext(ScriptExecutionContext& context)
+{
+    if (auto* worker = dynamicDowncast<WorkerGlobalScope>(context))
+        return worker->swClientConnection();
+    return ServiceWorkerProvider::singleton().serviceWorkerConnection();
+}
+
+void SWClientConnection::applyContainerBroadcast(ScriptExecutionContext& context, const ContainerBroadcast& update)
+{
+    if (update.kind == ContainerBroadcast::Kind::RegisterServiceWorkerClients)
+        return context.updateServiceWorkerClientData();
+    if (update.kind == ContainerBroadcast::Kind::UpdateBackgroundFetchRegistration) {
+        if (update.backgroundFetchInformation)
+            updateBackgroundFetchRegistrationInContext(context, *update.backgroundFetchInformation);
+        return;
+    }
+    RefPtr container = context.serviceWorkerContainer();
+    if (!container)
+        return;
+    switch (update.kind) {
+    case ContainerBroadcast::Kind::UpdateRegistrationState:
+        container->updateRegistrationState(update.registrationIdentifier, update.registrationState, update.serviceWorkerData);
+        return;
+    case ContainerBroadcast::Kind::UpdateWorkerState:
+        container->updateWorkerState(update.workerIdentifier, update.workerState);
+        return;
+    case ContainerBroadcast::Kind::FireUpdateFoundEvent:
+        container->queueTaskToFireUpdateFoundEvent(update.registrationIdentifier);
+        return;
+    case ContainerBroadcast::Kind::SetRegistrationLastUpdateTime:
+        if (RefPtr registration = container->registration(update.registrationIdentifier))
+            registration->setLastUpdateTime(update.lastUpdateTime);
+        return;
+    case ContainerBroadcast::Kind::SetRegistrationUpdateViaCache:
+        if (RefPtr registration = container->registration(update.registrationIdentifier))
+            registration->setUpdateViaCache(update.updateViaCache);
+        return;
+    default:
+        return;
+    }
+}
+
+static SWClientConnection::ContainerBroadcast isolateContainerBroadcast(const SWClientConnection::ContainerBroadcast& update)
+{
+    SWClientConnection::ContainerBroadcast copy = update;
+    copy.serviceWorkerData = crossThreadCopy(update.serviceWorkerData);
+    if (update.backgroundFetchInformation)
+        copy.backgroundFetchInformation = update.backgroundFetchInformation->isolatedCopy();
+    return copy;
+}
+
+void SWClientConnection::postMessageToClient(ScriptExecutionContextIdentifier destinationID, MessageWithMessagePorts message, ServiceWorkerData sourceData, SecurityOriginData sourceOrigin, CompletionHandlerCallingScopeArgument messageDispatched)
+{
+    ASSERT(isMainThread());
+    auto scope = messageDispatched.take();
+    if (RefPtr document = Document::allDocumentsMap().get(destinationID)) {
+        if (RefPtr container = document->ensureServiceWorkerContainer())
+            container->postMessage(WTF::move(message), WTF::move(sourceData), sourceOrigin.securityOrigin());
+        return;
+    }
+    ScriptExecutionContext::postTaskTo(destinationID, [message = WTF::move(message), sourceData = sourceData.isolatedCopy(), sourceOrigin = sourceOrigin.isolatedCopy(), scope = WTF::move(scope)](ScriptExecutionContext& context) mutable {
+        if (RefPtr container = context.ensureServiceWorkerContainer())
+            container->postMessage(WTF::move(message), WTF::move(sourceData), sourceOrigin.securityOrigin());
+    });
+}
+
+void SWClientConnection::broadcastContainerUpdate(bool includeServiceWorkers, ContainerBroadcast update)
+{
+    Function<Function<void(ScriptExecutionContext&)>()> makeTask = [&] -> Function<void(ScriptExecutionContext&)> {
+        return [copy = isolateContainerBroadcast(update)](ScriptExecutionContext& context) {
+            applyContainerBroadcast(context, copy);
+        };
+    };
+    for (auto& document : Document::allDocuments())
+        applyContainerBroadcast(document, update);
+    if (includeServiceWorkers)
+        SWContextManager::singleton().forEachServiceWorker(makeTask);
+    forEachDedicatedWorker(makeTask);
+    SharedWorkerContextManager::singleton().forEachSharedWorker(makeTask);
+}
+
+static void applyControllerUpdate(ScriptExecutionContext& context, const std::optional<ServiceWorkerData>& newController)
+{
+    if (newController)
+        context.setActiveServiceWorker(ServiceWorker::getOrCreate(context, ServiceWorkerData { *newController }));
+    else
+        context.setActiveServiceWorker(nullptr);
+    if (RefPtr container = context.serviceWorkerContainer())
+        container->queueTaskToDispatchControllerChangeEvent();
+}
+
+void SWClientConnection::updateControllerForClient(ScriptExecutionContextIdentifier clientIdentifier, const OptionalServiceWorkerData& newController)
+{
+    ASSERT(isMainThread());
+    if (RefPtr document = Document::allDocumentsMap().get(clientIdentifier)) {
+        applyControllerUpdate(*document, newController);
+        return;
+    }
+    if (ScriptExecutionContext::postTaskTo(clientIdentifier, [newController = crossThreadCopy(newController)](ScriptExecutionContext& context) {
+        applyControllerUpdate(context, newController);
+    }))
+        return;
+    if (RefPtr sharedWorker = SharedWorkerThreadProxy::byIdentifier(clientIdentifier)) {
+        sharedWorker->thread().runLoop().postTask([newController = crossThreadCopy(newController)](ScriptExecutionContext& context) {
+            applyControllerUpdate(context, newController);
+        });
+    }
+}
+
+#if ENABLE(CONTENT_EXTENSIONS)
+void SWClientConnection::reportNetworkUsageToDocument(ScriptExecutionContextIdentifier destinationID, uint64_t bytesTransferredOverNetworkDelta)
+{
+    ASSERT(isMainThread());
+    if (RefPtr document = Document::allDocumentsMap().get(destinationID)) {
+        if (RefPtr monitor = document->resourceMonitorIfExists())
+            monitor->addNetworkUsage(bytesTransferredOverNetworkDelta);
+    }
+}
+#endif
+
+static Lock& workerThreadMapLock()
+{
+    static Lock lock;
+    return lock;
+}
+
+static HashMap<uint64_t, Ref<WorkerThread>>& workerThreadMap()
+{
+    static NeverDestroyed<HashMap<uint64_t, Ref<WorkerThread>>> map;
+    return map;
+}
+
+void WorkerSWClientConnection::registerWorkerThread(uint64_t connectionKey)
+{
+    Locker locker { workerThreadMapLock() };
+    workerThreadMap().set(connectionKey, m_thread.copyRef());
+}
+
+void WorkerSWClientConnection::unregisterWorkerThread(uint64_t connectionKey)
+{
+    Locker locker { workerThreadMapLock() };
+    workerThreadMap().remove(connectionKey);
+}
+
+bool WorkerSWClientConnection::scheduleReplyDelivery(uint64_t connectionKey, uint64_t replyID)
+{
+    RefPtr<WorkerThread> thread;
+    {
+        Locker locker { workerThreadMapLock() };
+        thread = workerThreadMap().get(connectionKey);
+    }
+    if (!thread)
+        return false;
+    thread->runLoop().postTaskForMode([replyID](ScriptExecutionContext& scope) {
+        downcast<WorkerGlobalScope>(scope).swClientConnection().deliverQueuedReply(replyID);
+    }, WorkerRunLoop::defaultMode());
+    return true;
+}
+
+void WorkerSWClientConnection::runSyncOnMainThread(uint64_t requestID)
+{
+    callOnMainThreadAndWait([requestID] {
+        executeSyncRequestOnMainThread(requestID);
+    });
+}
+
+Ref<SWClientConnection::AddRoutePromise> WorkerSWClientConnection::addRoutes(ServiceWorkerRegistrationIdentifier identifier, Vector<ServiceWorkerRoute>&& routes)
+{
+    AddRoutePromise::Producer producer;
+    Ref promise = producer.promise();
+    callOnMainThread([identifier, routes = crossThreadCopy(WTF::move(routes)), producer = WTF::move(producer)] mutable {
+        ServiceWorkerProvider::singleton().serviceWorkerConnection()->addRoutes(identifier, WTF::move(routes))->chainTo(WTF::move(producer));
+    });
+    return promise;
+}
+
+LocalFrame* ServiceWorkerClientData::documentFrame(Document& document)
+{
+    return document.frame();
+}
+
+ServiceWorkerClientData::ContextClientInfo ServiceWorkerClientData::extractDocumentInfo(Document& document)
+{
+    return { document.identifier(), document.creationURL(), { }, document.settingsValues().globalPrivacyControlEnabled };
+}
+
+ServiceWorkerClientData::ContextClientInfo ServiceWorkerClientData::extractWorkerInfo(WorkerGlobalScope& scope)
+{
+    return { scope.identifier(), scope.url(), scope.ownerURL(), scope.settingsValues().globalPrivacyControlEnabled };
 }
 
 } // namespace WebCore

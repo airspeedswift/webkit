@@ -519,6 +519,47 @@ messages -> TestReceiver {
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Clash has a parameter named 'connection', which its C\+\+ sender \('CxxSenders'\) takes itself"):
             parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders]\nmessages -> TestReceiver {\n    Clash(uint64_t connection)\n}\n'))
 
+    def test_cxx_async_senders(self):
+        receiver = parser.parse(io.StringIO("""
+[
+    ExceptionForEnabledBy,
+    ExceptionForDispatchedFrom,
+    ExceptionForDispatchedTo,
+    CxxSenders
+]
+messages -> TestReceiver {
+    VoidReply(uint32_t value) -> ()
+    SingleReply(String name) -> (bool ok)
+    MultiReply(uint32_t value) -> (bool handled, String detail)
+    SyncReply(uint32_t value) -> (bool ok) Synchronous
+}
+"""))
+        header = messages.generate_messages_header(receiver)
+        self.assertIn('#include <wtf/CompletionHandler.h>\n', header)
+        self.assertIn('inline bool sendWithAsyncReplyVoidReply(IPC::Connection& connection, uint64_t destinationID, uint32_t value, VoidReply::Reply completionHandler)\n{\n    return !!connection.sendWithAsyncReply(VoidReply(value), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertIn('inline bool sendWithAsyncReplySingleReply(IPC::Connection& connection, uint64_t destinationID, const String& name, SingleReply::Reply completionHandler)\n{\n    return !!connection.sendWithAsyncReply(SingleReply(name), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertIn('struct __attribute__((swift_attr("~Sendable"))) MultiReplyResult {\n    bool handled;\n    String detail;\n};\n\ninline bool sendWithAsyncReplyMultiReply(IPC::Connection& connection, uint64_t destinationID, uint32_t value, CompletionHandler<void(MultiReplyResult)> completionHandler)\n{\n    return !!connection.sendWithAsyncReply(MultiReply(value), [handler = WTF::move(completionHandler)](bool handled, String&& detail) mutable {\n        handler(MultiReplyResult { handled, WTF::move(detail) });\n    }, destinationID);\n}\n', header)
+        self.assertNotIn('sendWithAsyncReplySyncReply', header)
+
+        not_ipc = parser.parse(io.StringIO("""
+[
+    ExceptionForEnabledBy,
+    ExceptionForDispatchedFrom,
+    ExceptionForDispatchedTo,
+    CxxSenders
+]
+messages -> TestDaemon NotUsingIPCConnection {
+    OneWay(String key)
+    AsyncCall(uint32_t id) -> (bool result)
+    AsyncMulti() -> (String a, String b)
+}
+"""))
+        daemon_header = messages.generate_messages_header(not_ipc)
+        self.assertIn('#include "MessageSenderInlines.h"\n', daemon_header)
+        self.assertIn('inline void sendOneWay(const IPC::RefCountedMessageSender& sender, const String& key)\n{\n    sender.sendWithoutUsingIPCConnection(OneWay(key));\n}\n', daemon_header)
+        self.assertIn('inline bool sendWithAsyncReplyAsyncCall(const IPC::RefCountedMessageSender& sender, uint32_t id, AsyncCall::Reply completionHandler)\n{\n    return sender.sendWithAsyncReplyWithoutUsingIPCConnection(AsyncCall(id), WTF::move(completionHandler));\n}\n', daemon_header)
+        self.assertIn('struct __attribute__((swift_attr("~Sendable"))) AsyncMultiResult {\n    String a;\n    String b;\n};\n', daemon_header)
+
     def test_cxx_stream_senders(self):
         receiver = parser.parse(io.StringIO("""
 [
@@ -658,7 +699,7 @@ messages -> TestReceiver %s {
         receiver = parse_swift_receiver(['ExceptionForEnabledBy', 'SwiftReceiver', 'SwiftTypes'], """
     Message([CxxDecoded] struct IPC::Untrusted<WebCore::ClientOrigin> origin, uint32_t value)
 """)
-        self.assertIn('using MessageOrigin = IPC::CxxDecodedArgument<struct IPC::Untrusted<WebCore::ClientOrigin>>;', messages.generate_messages_header(receiver))
+        self.assertIn('using MessageOrigin = IPC::CxxDecodedArgument<IPC::Untrusted<WebCore::ClientOrigin>>;', messages.generate_messages_header(receiver))
         self.assertIn('guard let decodedOrigin = CxxDecodedArguments.TestReceiver.MessageOrigin.decode(&decoder) else {', messages.generate_swift_message_handler(receiver))
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message takes Swift types, which is not supported with an IPC::Untrusted<> parameter 'origin'"):
             parse_swift_receiver(['ExceptionForEnabledBy', 'SwiftReceiver', 'SwiftTypes'], '    Message(struct IPC::Untrusted<WebCore::ClientOrigin> origin)')

@@ -128,7 +128,6 @@ Modules/compression/cocoa/DecompressionStreamDecoderCocoa.mm @nonARC
 Modules/notifications/NotificationDataCocoa.mm @nonARC
 Modules/notifications/NotificationOptionsPayloadCocoa.mm @nonARC
 Modules/notifications/NotificationPayloadCocoa.mm @nonARC
-Modules/push-api/cocoa/PushCryptoCocoa.cpp
 Modules/plugins/YouTubePluginReplacement.cpp
 Modules/speech/cocoa/SpeechRecognizerCocoa.mm @nonARC
 Modules/speech/cocoa/WebSpeechRecognizerTask.mm @nonARC

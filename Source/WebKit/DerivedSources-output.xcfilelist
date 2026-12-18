@@ -432,6 +432,7 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SecItemShimProxyMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SerializedTypeInfo.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SerializedTypeInfo.mm
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/ServiceWorkerDownloadTaskMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/ServiceWorkerDownloadTaskMessageReceiver.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/ServiceWorkerDownloadTaskMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/ServiceWorkerFetchTaskMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/ServiceWorkerFetchTaskMessageReceiver.swift
@@ -541,6 +542,7 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebLockRegistryProxyMessageRecei
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebLockRegistryProxyMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebMDNSRegisterMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebNotificationManagerMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebNotificationManagerMessageReceiver.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebNotificationManagerMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebPageMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebPageMessages.h
@@ -578,8 +580,10 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebRTCResolverMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebResourceLoaderMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebResourceLoaderMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWClientConnectionMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWClientConnectionMessageReceiver.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWClientConnectionMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWContextManagerConnectionMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWContextManagerConnectionMessageReceiver.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWContextManagerConnectionMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWServerConnectionMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/WebSWServerConnectionMessageReceiver.swift

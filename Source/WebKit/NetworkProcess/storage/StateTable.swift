@@ -26,6 +26,11 @@ import Synchronization
 /// The Swift state of each live object of one C++ class, keyed by the object's `swiftKey()`.
 struct StateTable<State>: ~Copyable, Sendable {
     private let states = Mutex<[UInt64: State]>([:])
+    private let makeDefault: (@Sendable () -> sending State)?
+
+    init(_ makeDefault: (@Sendable () -> sending State)? = nil) {
+        self.makeDefault = makeDefault
+    }
 
     func insert(for key: UInt64, _ makeState: () -> sending State) {
         states.withLock { $0[key] = makeState() }
@@ -45,16 +50,22 @@ struct StateTable<State>: ~Copyable, Sendable {
     func withState<Result: Sendable>(for key: UInt64, _ body: (inout State) -> Result) -> Result
     where State: Sendable {
         states.withLock { states in
+            if states[key] == nil, let makeDefault {
+                states[key] = makeDefault()
+            }
             // swift-format-ignore: NeverForceUnwrap
-            body(&states[key]!)
+            return body(&states[key]!)
         }
     }
 
     /// Calls `body` with the state stored for `key`, in place, while the lock is held, for a state that isn't Sendable.
     func withState<Result>(for key: UInt64, _ body: (inout sending State) -> sending Result) -> sending Result {
         states.withLock { states in
+            if states[key] == nil, let makeDefault {
+                states[key] = makeDefault()
+            }
             // swift-format-ignore: NeverForceUnwrap
-            body(&states[key]!)
+            return body(&states[key]!)
         }
     }
 
@@ -67,5 +78,36 @@ struct StateTable<State>: ~Copyable, Sendable {
             // swift-format-ignore: NeverForceUnwrap
             return body(&states[key]!)
         }
+    }
+}
+
+/// Main-thread-only state table for C++ classes whose Swift methods run exclusively on `@MainActor`.
+@MainActor
+final class MainActorStateTable<State> {
+    private var states: [UInt64: State] = [:]
+    private let makeDefault: (() -> State)?
+
+    init(_ makeDefault: (() -> State)? = nil) {
+        self.makeDefault = makeDefault
+    }
+
+    func insert(for key: UInt64, _ makeState: () -> State) {
+        states[key] = makeState()
+    }
+
+    func take(for key: UInt64) -> State? {
+        states.removeValue(forKey: key)
+    }
+
+    func remove(for key: UInt64) {
+        _ = states.removeValue(forKey: key)
+    }
+
+    func withState<Result>(for key: UInt64, _ body: (inout State) -> Result) -> Result {
+        if states[key] == nil, let makeDefault {
+            states[key] = makeDefault()
+        }
+        // swift-format-ignore: NeverForceUnwrap
+        return body(&states[key]!)
     }
 }

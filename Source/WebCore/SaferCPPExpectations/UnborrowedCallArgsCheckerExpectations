@@ -312,7 +312,6 @@ testing/InternalsSetLike.cpp
 testing/MockContentFilter.cpp
 testing/MockGamepadProvider.cpp
 workers/service/background-fetch/BackgroundFetchRegistration.cpp
-workers/service/server/SWRegistrationDatabase.cpp
 xml/XPathNodeSet.cpp
 xml/XPathPath.cpp
 xml/parser/XMLDocumentParser.cpp

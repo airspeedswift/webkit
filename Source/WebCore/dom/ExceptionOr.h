@@ -60,6 +60,7 @@ public:
     SWIFT_UNSAFE Exception releaseException();
     SWIFT_UNSAFE const ReturnType& returnValue() const LIFETIME_BOUND;
     SWIFT_UNSAFE ReturnType releaseReturnValue();
+    ExceptionOr<T> isolatedCopy() const;
     
 private:
     std::expected<ReturnType, Exception> m_value;
@@ -138,6 +139,7 @@ public:
     bool hasException() const;
     const Exception& exception() const LIFETIME_BOUND;
     SWIFT_UNSAFE Exception releaseException();
+    ExceptionOr<void> isolatedCopy() const;
 
 private:
     std::expected<void, Exception> m_value;
@@ -299,5 +301,19 @@ template<> struct CrossThreadCopierBase<false, false, WebCore::ExceptionOr<void>
         return { };
     }
 };
+
+}
+
+namespace WebCore {
+
+template<typename T> inline ExceptionOr<T> ExceptionOr<T>::isolatedCopy() const
+{
+    return WTF::crossThreadCopy(*this);
+}
+
+inline ExceptionOr<void> ExceptionOr<void>::isolatedCopy() const
+{
+    return WTF::crossThreadCopy(*this);
+}
 
 }

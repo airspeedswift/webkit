@@ -3968,8 +3968,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     workers/service/ServiceWorkerRoute.h
     workers/service/ServiceWorkerTypes.h
     workers/service/ServiceWorkerUpdateViaCache.h
+    workers/service/WorkerSWClientConnection.h
 
-    workers/service/background-fetch/BackgroundFetch.h
     workers/service/background-fetch/BackgroundFetchEngine.h
     workers/service/background-fetch/BackgroundFetchFailureReason.h
     workers/service/background-fetch/BackgroundFetchInformation.h
@@ -3992,11 +3992,9 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     workers/service/server/SWOriginStore.h
     workers/service/server/SWRegistrationDatabase.h
-    workers/service/server/SWRegistrationDatabaseRecords.h
     workers/service/server/SWRegistrationStore.h
     workers/service/server/SWServer.h
     workers/service/server/SWServerDelegate.h
-    workers/service/server/SWServerJobQueue.h
     workers/service/server/SWServerRegistration.h
     workers/service/server/SWServerToContextConnection.h
     workers/service/server/SWServerWorker.h

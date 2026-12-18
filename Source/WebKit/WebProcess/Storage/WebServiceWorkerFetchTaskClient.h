@@ -26,37 +26,91 @@
 #pragma once
 
 #include "Connection.h"
+#include "FormDataReference.h"
+#include "SwiftStateKey.h"
 #include <WebCore/FetchLoader.h>
 #include <WebCore/FetchLoaderClient.h>
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/ResourceResponse.h>
 #include <WebCore/ServiceWorkerFetch.h>
+#include <WebCore/ServiceWorkerThreadProxy.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/SharedBuffer.h>
-#include <wtf/Lock.h>
 #include <wtf/RefCountable.h>
-#include <wtf/TZoneMalloc.h>
-#include <wtf/UniqueRef.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/TZoneMallocInlines.h> // NOLINT
 
 namespace WebKit {
 
-class WebServiceWorkerFetchTaskClient final : public WebCore::ServiceWorkerFetch::Client {
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWClientConnection.swift") WebServiceWorkerFetchTaskClient final : public WebCore::ServiceWorkerFetch::Client, public SwiftStateKey {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(WebServiceWorkerFetchTaskClient);
 public:
     using CancelledCallbackArgument = WTF::MoveOnlyArgument<Function<void()>>;
 
-    static Ref<WebServiceWorkerFetchTaskClient> create(Ref<IPC::Connection>&& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier,  WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchTaskIdentifier, bool needsContinueDidReceiveResponseMessage)
+    static Ref<WebServiceWorkerFetchTaskClient> create(Ref<IPC::Connection>&& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchTaskIdentifier, bool needsContinueDidReceiveResponseMessage)
     {
         return adoptRef(*new WebServiceWorkerFetchTaskClient(WTF::move(connection), serviceWorkerIdentifier, serverConnectionIdentifier, fetchTaskIdentifier, needsContinueDidReceiveResponseMessage));
     }
 
-    virtual ~WebServiceWorkerFetchTaskClient();
+    ~WebServiceWorkerFetchTaskClient() override { destroyState(); }
 
+    void setCancelledCallbackImpl(CancelledCallbackArgument callback)
+    {
+        ASSERT(!m_cancelledCallback);
+        m_cancelledCallback = callback.take();
+    }
+    void invokeCancelledCallbackIfNeeded()
+    {
+        if (auto fn = std::exchange(m_cancelledCallback, { }))
+            fn();
+    }
+
+    class BlobLoader final : public RefCounted<BlobLoader>, public WebCore::FetchLoaderClient {
+        WTF_MAKE_TZONE_ALLOCATED_INLINE(BlobLoader);
+    public:
+        static Ref<BlobLoader> create(WebServiceWorkerFetchTaskClient& client) { return adoptRef(*new BlobLoader(client)); }
+
+        void didReceiveResponse(std::optional<WebCore::ResourceLoaderIdentifier>, const WebCore::ResourceResponse&) final { }
+        void didReceiveData(const WebCore::SharedBuffer& data) final
+        {
+            if (RefPtr client = m_client)
+                client->didReceiveBlobChunk(data);
+        }
+        void didFail(const WebCore::ResourceError& error) final
+        {
+            if (RefPtr client = m_client)
+                client->didFail(error);
+        }
+        void didSucceed(const WebCore::NetworkLoadMetrics&) final
+        {
+            if (RefPtr client = m_client)
+                client->didFinishBlobLoading();
+        }
+        void ref() const final { RefCounted::ref(); }
+        void deref() const final { RefCounted::deref(); }
+        RefPtr<WebCore::FetchLoader> startLoading(WebCore::ServiceWorkerThreadProxy& proxy, const URL& url) { return proxy.createBlobLoader(*this, url); }
+
+        RefPtr<WebCore::FetchLoader> loader;
+
+    private:
+        explicit BlobLoader(WebServiceWorkerFetchTaskClient& client)
+            : m_client(client)
+        { }
+        ThreadSafeWeakPtr<WebServiceWorkerFetchTaskClient> m_client;
+    };
+
+    void setBlobLoader(BlobLoader* loader) { m_blobLoader = loader; }
     void continueDidReceiveResponse();
     void convertFetchToDownload();
 
 private:
-    WebServiceWorkerFetchTaskClient(Ref<IPC::Connection>&&, WebCore::ServiceWorkerIdentifier, WebCore::SWServerConnectionIdentifier, WebCore::FetchIdentifier, bool needsContinueDidReceiveResponseMessage);
+    WebServiceWorkerFetchTaskClient(Ref<IPC::Connection>&& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchIdentifier, bool needsContinueDidReceiveResponseMessage)
+    {
+        initializeState(connection.get(), serviceWorkerIdentifier, serverConnectionIdentifier, fetchIdentifier, needsContinueDidReceiveResponseMessage);
+    }
+
+    void initializeState(IPC::Connection&, WebCore::ServiceWorkerIdentifier, WebCore::SWServerConnectionIdentifier, WebCore::FetchIdentifier, bool needsContinueDidReceiveResponseMessage);
+    void destroyState();
 
     void didReceiveResponse(WebCore::ResourceResponse, URL firstResponseURL) final;
     void didReceiveRedirection(WebCore::ResourceResponse) final;
@@ -70,54 +124,15 @@ private:
     void usePreload() final;
     void contextIsStopping() final;
 
-    void didReceiveDataInternal(const WebCore::SharedBuffer&) WTF_REQUIRES_LOCK(m_connectionLock);
-    void didReceiveFormDataAndFinishInternal(Ref<WebCore::FormData>&&) WTF_REQUIRES_LOCK(m_connectionLock);
-    void didFailInternal(const WebCore::ResourceError&) WTF_REQUIRES_LOCK(m_connectionLock);
-    void didFinishInternal(const WebCore::NetworkLoadMetrics&) WTF_REQUIRES_LOCK(m_connectionLock);
-    void didNotHandleInternal() WTF_REQUIRES_LOCK(m_connectionLock);
-
-    void cleanup() WTF_REQUIRES_LOCK(m_connectionLock);
-
     void didReceiveBlobChunk(const WebCore::SharedBuffer&);
     void didFinishBlobLoading();
 
-    class BlobLoader final : public RefCounted<BlobLoader>, public WebCore::FetchLoaderClient {
-        WTF_MAKE_TZONE_ALLOCATED(BlobLoader);
-    public:
-        static Ref<BlobLoader> create(WebServiceWorkerFetchTaskClient&);
-        ~BlobLoader();
-
-        // FetchLoaderClient API
-        void didReceiveResponse(std::optional<WebCore::ResourceLoaderIdentifier>, const WebCore::ResourceResponse&) final { }
-        void didReceiveData(const WebCore::SharedBuffer&) final;
-        void didFail(const WebCore::ResourceError&) final;
-        void didSucceed(const WebCore::NetworkLoadMetrics&) final;
-        void ref() const final { RefCounted::ref(); }
-        void deref() const final { RefCounted::deref(); }
-
-        RefPtr<WebCore::FetchLoader> loader;
-
-    private:
-        explicit BlobLoader(WebServiceWorkerFetchTaskClient& client)
-            : m_client(client)
-        { }
-        ThreadSafeWeakPtr<WebServiceWorkerFetchTaskClient> m_client;
-    };
-
-    Lock m_connectionLock;
-    RefPtr<IPC::Connection> m_connection WTF_GUARDED_BY_LOCK(m_connectionLock);
-    WebCore::SWServerConnectionIdentifier m_serverConnectionIdentifier;
-    WebCore::ServiceWorkerIdentifier m_serviceWorkerIdentifier;
-    WebCore::FetchIdentifier m_fetchIdentifier;
     RefPtr<BlobLoader> m_blobLoader;
-    bool m_needsContinueDidReceiveResponseMessage { false };
-    bool m_waitingForContinueDidReceiveResponseMessage WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
-    Variant<std::nullptr_t, WebCore::SharedBufferBuilder, Ref<WebCore::FormData>, UniqueRef<WebCore::ResourceError>> m_responseData WTF_GUARDED_BY_LOCK(m_connectionLock);
-    WebCore::NetworkLoadMetrics m_networkLoadMetrics WTF_GUARDED_BY_LOCK(m_connectionLock);
-    bool m_didFinish WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
-    bool m_isDownload WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
-    bool m_didSendResponse WTF_GUARDED_BY_LOCK(m_connectionLock) { false };
     Function<void()> m_cancelledCallback;
+    RefPtr<WebCore::FormData> m_pendingFormData;
+    std::optional<WebCore::ResourceError> m_pendingError;
+    WebCore::NetworkLoadMetrics m_pendingMetrics;
+    URL m_pendingBlobURL;
 };
 
 } // namespace WebKit

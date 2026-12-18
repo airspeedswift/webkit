@@ -808,4 +808,15 @@ void WorkerGlobalScope::sendReportToEndpoints(const URL&, std::span<const String
     notImplemented();
 }
 
+WorkerSWClientConnection::WorkerSWClientConnection(WorkerGlobalScope& scope)
+    : m_thread(scope.thread())
+{
+    initializeWorkerSwiftState();
+}
+
+WorkerSWClientConnection::~WorkerSWClientConnection()
+{
+    destroyWorkerSwiftState();
+}
+
 } // namespace WebCore

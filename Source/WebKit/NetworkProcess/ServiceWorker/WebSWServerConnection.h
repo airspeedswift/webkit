@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -28,24 +28,42 @@
 #include "Connection.h"
 #include "MessageReceiver.h"
 #include "MessageSender.h"
+#include "MessageSenderInlines.h" // NOLINT
+#include "NetworkProcess.h"
+#include "NetworkSession.h"
+#include "NetworkStorageManager.h"
 #include "RetrieveRecordResponseBodyCallbackIdentifier.h"
 #include "ServiceWorkerFetchTask.h"
+#include "SwiftStateKey.h"
 #include "Untrusted.h"
+#include "WebSWClientConnectionMessages.h"
+#include "WebSWContextManagerConnectionMessages.h"
+#include "WebSWServerToContextConnection.h"
+#include <WebCore/BackgroundFetchOptions.h>
+#include <WebCore/BackgroundFetchRecordIdentifier.h>
+#include <WebCore/BackgroundFetchRequest.h>
+#include <WebCore/ClientOrigin.h>
+#include <WebCore/CookieChangeSubscription.h>
 #include <WebCore/ExceptionOr.h>
 #include <WebCore/FetchIdentifier.h>
 #include <WebCore/NavigationPreloadState.h>
+#include <WebCore/NotificationData.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <WebCore/PushPermissionState.h>
 #include <WebCore/PushSubscriptionData.h>
+#include <WebCore/RetrieveRecordsOptions.h>
+#include <WebCore/SWRegistrationStore.h>
 #include <WebCore/SWServer.h>
+#include <WebCore/ServiceWorkerClientData.h>
+#include <WebCore/ServiceWorkerContextData.h>
+#include <WebCore/ServiceWorkerRoute.h>
+#include <WebCore/ServiceWorkerTypes.h>
 #include <pal/SessionID.h>
-#include <wtf/CheckedRef.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
-#include <wtf/HashMap.h>
 #include <wtf/RawPointer.h>
-#include <wtf/RefCountable.h>
 #include <wtf/StringPrintStream.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
@@ -73,18 +91,29 @@ namespace WebKit {
 class NetworkConnectionToWebProcess;
 class NetworkProcess;
 class NetworkResourceLoader;
+class NetworkSession;
 class ServiceWorkerFetchTask;
 class WebSWServerToContextConnection;
 
 struct NetworkResourceLoadParameters;
 struct SharedPreferencesForWebProcess;
 
-class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerConnection.swift") WebSWServerConnection final : public WebCore::SWServer::Connection, public IPC::MessageSender, public IPC::MessageReceiver {
-    WTF_MAKE_TZONE_ALLOCATED(WebSWServerConnection);
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerConnection.swift") WebSWServerConnection final : public WebCore::SWServer::Connection, public IPC::MessageSender, public IPC::MessageReceiver, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(WebSWServerConnection);
 public:
-    static Ref<WebSWServerConnection> create(NetworkConnectionToWebProcess&, WebCore::SWServer&, IPC::Connection&, WebCore::ProcessIdentifier);
+    using UntrustedSecurityOriginData = IPC::Untrusted<WebCore::SecurityOriginData>;
+    using UntrustedClientOrigin = IPC::Untrusted<WebCore::ClientOrigin>;
+
+    template<typename Connection = NetworkConnectionToWebProcess>
+    static Ref<WebSWServerConnection> create(Connection& networkConnectionToWebProcess, WebCore::SWServer& server, IPC::Connection& connection, WebCore::ProcessIdentifier processIdentifier)
+    {
+        return adoptRef(*new WebSWServerConnection(networkConnectionToWebProcess, server, connection, processIdentifier));
+    }
     WebSWServerConnection(const WebSWServerConnection&) = delete;
-    ~WebSWServerConnection() final;
+    ~WebSWServerConnection() final
+    {
+        willDestroy();
+    }
 
     void ref() const final { WebCore::SWServer::Connection::ref(); }
     void deref() const final { WebCore::SWServer::Connection::deref(); }
@@ -97,30 +126,78 @@ public:
 
     NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const;
 
-    NetworkSession* session();
+    CheckedPtr<NetworkSession> checkedSession(); // NOLINT
     NODELETE PAL::SessionID sessionID() const;
 
-    RefPtr<ServiceWorkerFetchTask> createFetchTask(NetworkResourceLoader&, const WebCore::ResourceRequest&);
+    RefPtr<ServiceWorkerFetchTask> createFetchTask(NetworkResourceLoader&, WebCore::ResourceRequest);
     void fetchTaskTimedOut(WebCore::ServiceWorkerIdentifier);
-    void fetchTaskReceivedMainResourceResponse(std::optional<WebCore::ServiceWorkerIdentifier>, const WebCore::ResourceResponse&, WebCore::FrameIdentifier);
+    void fetchTaskReceivedMainResourceResponse(std::optional<WebCore::ServiceWorkerIdentifier>, WebCore::ResourceResponse, WebCore::FrameIdentifier);
 
-    void transferServiceWorkerLoadToNewWebProcess(NetworkResourceLoader&, WebCore::SWServerRegistration&, const WebCore::ResourceRequest&);
-    // The result type of gatherClientData, named for its Swift implementation.
+    void transferServiceWorkerLoadToNewWebProcess(NetworkResourceLoader&, WebCore::SWServerRegistration&, WebCore::ResourceRequest);
     using OptionalGatheredClientData = std::optional<WebCore::SWServer::GatheredClientData>;
     OptionalGatheredClientData gatherClientData(WebCore::ScriptExecutionContextIdentifier);
 
-    void registerServiceWorkerClient(IPC::Untrusted<WebCore::ClientOrigin>&&, WebCore::ServiceWorkerClientData&&, const std::optional<WebCore::ServiceWorkerRegistrationIdentifier>&, String&& userAgent);
-    void registerServiceWorkerClientInternal(WebCore::ClientOrigin&&, WebCore::ServiceWorkerClientData&&, const std::optional<WebCore::ServiceWorkerRegistrationIdentifier>&, String&& userAgent, WebCore::SWServer::IsBeingCreatedClient);
-    void unregisterServiceWorkerClient(const WebCore::ScriptExecutionContextIdentifier&);
+    void registerServiceWorkerClientInternal(WebCore::ClientOrigin, WebCore::ServiceWorkerClientData, std::optional<WebCore::ServiceWorkerRegistrationIdentifier>, String, WebCore::SWServer::IsBeingCreatedClient);
+    void unregisterServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier);
 
 #if ENABLE(CONTENT_EXTENSIONS)
     void reportNetworkUsageToWorkerClient(WebCore::ScriptExecutionContextIdentifier, uint64_t bytesTransferredOverNetworkDelta);
 #endif
 
-private:
-    WebSWServerConnection(NetworkConnectionToWebProcess&, WebCore::SWServer&, IPC::Connection&, WebCore::ProcessIdentifier);
+    using WeakSelf = WeakPtr<WebSWServerConnection>;
+    using WeakFetchTask = WeakPtr<ServiceWorkerFetchTask>;
+    using NetworkProcessRefPtr = RefPtr<NetworkProcess>;
+    using OptionalValidationFailure = std::optional<IPC::ValidationFailure>;
+    using OptionalServiceWorkerIdentifier = std::optional<WebCore::ServiceWorkerIdentifier>;
+    using UnregisterJobResult = std::expected<bool, WebCore::ExceptionData>;
 
-    // Implement SWServer::Connection (Messages to the client WebProcess)
+    static WebSWServerConnection* asWebSWServerConnection(WebCore::SWServer::Connection* c) { return dynamicDowncast<WebSWServerConnection>(c); }
+    static WebSWServerToContextConnection* asWebSWServerToContextConnection(WebCore::SWServerToContextConnection* c) { return dynamicDowncast<WebSWServerToContextConnection>(c); }
+
+    static WebCore::ServiceWorkerOrClientData makeWorkerOrClientDataFromWorker(const WebCore::SWServerWorker& w) { return WebCore::ServiceWorkerOrClientData { w.data() }; }
+    static WebCore::ServiceWorkerOrClientData makeWorkerOrClientDataFromClient(WebCore::ServiceWorkerClientData d) { return WebCore::ServiceWorkerOrClientData { WTF::move(d) }; }
+    static std::optional<WebCore::RouterSourceEnum> routerSourceEnum(const WebCore::RouterSource& s)
+    {
+        if (auto* value = std::get_if<WebCore::RouterSourceEnum>(&s))
+            return *value;
+        return std::nullopt;
+    }
+    static String routerSourceCacheName(const WebCore::RouterSource& s)
+    {
+        if (auto* dict = std::get_if<WebCore::RouterSourceDict>(&s))
+            return dict->cacheName;
+        return { };
+    }
+    static std::optional<WebCore::ScriptExecutionContextIdentifier> asClientID(const WebCore::ServiceWorkerOrClientIdentifier& id)
+    {
+        if (auto* clientID = std::get_if<WebCore::ScriptExecutionContextIdentifier>(&id))
+            return *clientID;
+        return std::nullopt;
+    }
+    static std::optional<WebCore::ServiceWorkerIdentifier> asWorkerID(const WebCore::ServiceWorkerOrClientIdentifier& id)
+    {
+        if (auto* workerID = std::get_if<WebCore::ServiceWorkerIdentifier>(&id))
+            return *workerID;
+        return std::nullopt;
+    }
+    static void recordPendingTransferDestination(NetworkProcess& p, const WebCore::MessagePortIdentifier& id, WebCore::ProcessIdentifier pid) { p.messagePortChannelRegistry().recordPendingTransferDestination(id, pid); }
+    static String requestHTTPMethod(const WebCore::ResourceRequest& r) { return r.httpMethod(); }
+    static std::optional<WebCore::CertificateInfo> responseCertificateInfo(const WebCore::ResourceResponse& r) { return r.certificateInfo(); }
+
+private:
+    template<typename Connection>
+    WebSWServerConnection(Connection& networkConnectionToWebProcess, WebCore::SWServer& server, IPC::Connection& connection, WebCore::ProcessIdentifier processIdentifier)
+        : WebCore::SWServer::Connection(server, processIdentifier)
+        , m_networkConnectionToWebProcess(networkConnectionToWebProcess)
+        , m_contentConnection(connection)
+    {
+        didInitialize();
+    }
+
+    void didInitialize();
+    void willDestroy();
+
+    // WebCore::SWServer::Connection
     void rejectJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ExceptionData) final;
     void resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationData, WebCore::ShouldNotifyWhenResolved) final;
     void resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationKey, bool unregistrationResult) final;
@@ -130,90 +207,91 @@ private:
     void fireUpdateFoundEvent(WebCore::ServiceWorkerRegistrationIdentifier) final;
     void setRegistrationLastUpdateTime(WebCore::ServiceWorkerRegistrationIdentifier, WallTime) final;
     void setRegistrationUpdateViaCache(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerUpdateViaCache) final;
-    void notifyClientsOfControllerChange(WebCore::ScriptExecutionContextIdentifierSet contextIdentifiers, WebCore::OptionalServiceWorkerData newController) final;
+    void notifyClientsOfControllerChange(WebCore::ScriptExecutionContextIdentifierSet, WebCore::OptionalServiceWorkerData) final;
     void focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, WebCore::FindClientCallbackArgument) final;
-
-    void scheduleJobInServer(WebCore::ServiceWorkerJobData);
-
-    using UnregisterJobResult = std::expected<bool, WebCore::ExceptionData>;
-    void scheduleUnregisterJobInServer(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerOrClientIdentifier, CompletionHandler<void(UnregisterJobResult&&)>&&);
-
-    void startFetch(ServiceWorkerFetchTask&, WebCore::SWServerWorker&);
-
-    void matchRegistration(IPC::Untrusted<WebCore::SecurityOriginData>&& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<WebCore::ServiceWorkerRegistrationData>&&)>&&);
-    void whenRegistrationReady(IPC::Untrusted<WebCore::SecurityOriginData>&& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<WebCore::ServiceWorkerRegistrationData>&&)>&&);
-    void getRegistrations(IPC::Untrusted<WebCore::SecurityOriginData>&& topOrigin, const URL& clientURL, CompletionHandler<void(const Vector<WebCore::ServiceWorkerRegistrationData>&)>&&);
-
-    void terminateWorkerFromClient(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&);
-    void whenServiceWorkerIsTerminatedForTesting(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&);
-
-    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier destinationContextIdentifier, WebCore::MessageWithMessagePorts, WebCore::ServiceWorkerIdentifier sourceServiceWorkerIdentifier, WebCore::SecurityOriginData, WebCore::CompletionHandlerCallingScopeArgument blobURLsInFlight) final;
-
+    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, WebCore::MessageWithMessagePorts, WebCore::ServiceWorkerIdentifier, WebCore::SecurityOriginData, WebCore::CompletionHandlerCallingScopeArgument) final;
     void contextConnectionCreated(WebCore::SWServerToContextConnection&) final;
     void updateBackgroundFetchRegistration(WebCore::BackgroundFetchInformation) final;
 
+    void storeRegistrationsOnDisk(CompletionHandler<void()>&& callback) { WebCore::SWServer::Connection::storeRegistrationsOnDisk(WTF::move(callback)); }
+    void startBackgroundFetch(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, Vector<WebCore::BackgroundFetchRequest>&& requests, WebCore::BackgroundFetchOptions&& options, CompletionHandler<void(std::expected<std::optional<WebCore::BackgroundFetchInformation>, WebCore::ExceptionData>&&)>&& callback) { WebCore::SWServer::Connection::startBackgroundFetch(registrationIdentifier, WTF::move(backgroundFetchIdentifier), WTF::move(requests), WTF::move(options), WTF::move(callback)); }
+    void backgroundFetchInformation(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, CompletionHandler<void(std::expected<std::optional<WebCore::BackgroundFetchInformation>, WebCore::ExceptionData>&&)>&& callback) { WebCore::SWServer::Connection::backgroundFetchInformation(registrationIdentifier, WTF::move(backgroundFetchIdentifier), WTF::move(callback)); }
+    void backgroundFetchIdentifiers(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, CompletionHandler<void(Vector<String>&&)>&& callback) { WebCore::SWServer::Connection::backgroundFetchIdentifiers(registrationIdentifier, WTF::move(callback)); }
+    void abortBackgroundFetch(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, CompletionHandler<void(bool)>&& callback) { WebCore::SWServer::Connection::abortBackgroundFetch(registrationIdentifier, WTF::move(backgroundFetchIdentifier), WTF::move(callback)); }
+    void matchBackgroundFetch(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, WebCore::RetrieveRecordsOptions&& options, CompletionHandler<void(Vector<WebCore::BackgroundFetchRecordInformation>&&)>&& callback) { WebCore::SWServer::Connection::matchBackgroundFetch(registrationIdentifier, WTF::move(backgroundFetchIdentifier), WTF::move(options), WTF::move(callback)); }
+    void retrieveRecordResponse(WebCore::BackgroundFetchRecordIdentifier recordIdentifier, CompletionHandler<void(std::expected<WebCore::ResourceResponse, WebCore::ExceptionData>&&)>&& callback) { WebCore::SWServer::Connection::retrieveRecordResponse(recordIdentifier, WTF::move(callback)); }
+
+    void scheduleJobInServer(WebCore::ServiceWorkerJobData);
+    void startFetch(ServiceWorkerFetchTask&, WebCore::SWServerWorker&);
+    void setThrottleState(bool isThrottleable);
     bool isThrottleable() const { return m_isThrottleable; }
     bool hasMatchingClient(WebCore::RegistrableDomain) const;
-    // A copy of the client origins' values.
-    Vector<WebCore::ClientOrigin> clientOriginValues() const { return copyToVector(m_clientOrigins.values()); }
-    // Swift copies a stored HashMap before calling a const member function on it; this looks up in place.
-    std::optional<WebCore::ClientOrigin> clientOrigin(WebCore::ScriptExecutionContextIdentifier identifier) const { return m_clientOrigins.getOptional(identifier); }
-    bool computeThrottleState(const WebCore::RegistrableDomain&) const;
-    void setThrottleState(bool isThrottleable);
+    bool computeThrottleState(WebCore::RegistrableDomain) const;
     void updateThrottleState();
 
-    void subscribeToPushService(WebCore::ServiceWorkerRegistrationIdentifier, Vector<uint8_t>&& applicationServerKey, CompletionHandler<void(std::expected<WebCore::PushSubscriptionData, WebCore::ExceptionData>&&)>&&);
-    void unsubscribeFromPushService(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::PushSubscriptionIdentifier,  CompletionHandler<void(std::expected<bool, WebCore::ExceptionData>&&)>&&);
-    void getPushSubscription(WebCore::ServiceWorkerRegistrationIdentifier, CompletionHandler<void(std::expected<std::optional<WebCore::PushSubscriptionData>, WebCore::ExceptionData>&&)>&&);
-    void getPushPermissionState(WebCore::ServiceWorkerRegistrationIdentifier, CompletionHandler<void(std::expected<uint8_t, WebCore::ExceptionData>&&)>&&);
-
-    void postMessageToServiceWorker(WebCore::ServiceWorkerIdentifier destination, WebCore::MessageWithMessagePorts&&, const WebCore::ServiceWorkerOrClientIdentifier& source, Vector<URL>&& blobURLs);
-    void controlClient(const NetworkResourceLoadParameters&, WebCore::SWServerRegistration&, const WebCore::ResourceRequest&, WebCore::ProcessIdentifier);
-
-    using ExceptionOrVoidCallback = CompletionHandler<void(std::optional<WebCore::ExceptionData>&&)>;
-    void enableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier, ExceptionOrVoidCallback&&);
-    void disableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier, ExceptionOrVoidCallback&&);
-    void setNavigationPreloadHeaderValue(WebCore::ServiceWorkerRegistrationIdentifier, String&&, ExceptionOrVoidCallback&&);
-    using ExceptionOrNavigationPreloadStateCallback = CompletionHandler<void(std::expected<WebCore::NavigationPreloadState, WebCore::ExceptionData>&&)>;
-    void getNavigationPreloadState(WebCore::ServiceWorkerRegistrationIdentifier, ExceptionOrNavigationPreloadStateCallback&&);
-
-    void retrieveRecordResponseBody(WebCore::BackgroundFetchRecordIdentifier, RetrieveRecordResponseBodyCallbackIdentifier);
-
-    void addCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier, Vector<WebCore::CookieChangeSubscription>&&, ExceptionOrVoidCallback&&);
-    void removeCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier, Vector<WebCore::CookieChangeSubscription>&&, ExceptionOrVoidCallback&&);
-    using ExceptionOrCookieChangeSubscriptionsCallback = CompletionHandler<void(std::expected<Vector<WebCore::CookieChangeSubscription>, WebCore::ExceptionData>&&)>;
-    void cookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallback&&);
-    void addRoutes(WebCore::ServiceWorkerRegistrationIdentifier, Vector<WebCore::ServiceWorkerRoute>&&, CompletionHandler<void(std::expected<void, WebCore::ExceptionData>&&)>&&);
-
-#if ENABLE(WEB_PUSH_NOTIFICATIONS)
-    void getNotifications(const URL& registrationURL, const String& tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&&);
-#endif
-
-    // checkTopOrigin() without its MESSAGE_CHECK, for validation procedures.
-    std::optional<IPC::ValidationFailure> topOriginValidationFailure(const WebCore::SecurityOriginData&) const;
-    bool checkTopOrigin(const WebCore::SecurityOriginData&);
+    std::optional<IPC::ValidationFailure> topOriginValidationFailure(WebCore::SecurityOriginData) const;
+    bool checkTopOrigin(WebCore::SecurityOriginData);
     friend class ProcessMayClaimServiceWorkerTopOrigin;
     friend class WebSharedWorkerServerToContextConnection;
 
-    URL clientURLFromIdentifier(WebCore::ServiceWorkerOrClientIdentifier);
-
-    // FIXME: (rdar://130765784) Swift takes a foreign reference's address only through unsafeBitCast, which is not
-    // memory safe, so it logs it as "%p" through this.
-    String logAddress() const { return WTF::toString(RawPointer(this)); } // RELEASE_LOG's "%p" of this.
-
     IPC::Connection* messageSenderConnection() const LIFETIME_BOUND final { return m_contentConnection.ptr(); }
     uint64_t messageSenderDestinationID() const final { return 0; }
-    
-    template<typename U> static void sendToContextProcess(WebCore::SWServerToContextConnection&, U&& message);
-    NODELETE NetworkProcess* networkProcess();
-
+    NODELETE RefPtr<NetworkProcess> protectedNetworkProcess(); // NOLINT
     bool isWebSWServerConnection() const final { return true; }
 
     WeakPtr<NetworkConnectionToWebProcess> m_networkConnectionToWebProcess;
     const Ref<IPC::Connection> m_contentConnection;
-    HashMap<WebCore::ScriptExecutionContextIdentifier, WebCore::ClientOrigin> m_clientOrigins;
-    HashMap<WebCore::ServiceWorkerJobIdentifier, CompletionHandler<void(UnregisterJobResult&&)>> m_unregisterJobs;
     bool m_isThrottleable { true };
+};
+
+class SWIFT_PRIVATE_FILEID("WebKit/WebSWServerConnection.swift") WebSWRegistrationStore final : public WebCore::SWRegistrationStore, public SwiftStateKey {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(WebSWRegistrationStore);
+public:
+    static Ref<WebSWRegistrationStore> create(WebCore::SWServer& server, NetworkStorageManager& manager)
+    {
+        return adoptRef(*new WebSWRegistrationStore(server, manager));
+    }
+    ~WebSWRegistrationStore() final
+    {
+        willDestroyStore();
+    }
+
+    using WeakSelf = WeakPtr<WebSWRegistrationStore>;
+    using ServiceWorkerRegistrationKeyVector = Vector<WebCore::ServiceWorkerRegistrationKey>;
+    using ServiceWorkerContextDataVector = Vector<WebCore::ServiceWorkerContextData>;
+
+    void forwardUpdateServiceWorkerRegistrations(NetworkStorageManager& manager, ServiceWorkerContextDataVector&& toUpdate, ServiceWorkerRegistrationKeyVector&& toDelete, WebCore::VoidCompletionHandlerArgument cb)
+    {
+        manager.updateServiceWorkerRegistrations(WTF::move(toUpdate), WTF::move(toDelete), [weakThis = WeakPtr { *this }, cb = cb.take()](auto&& result) mutable {
+            ASSERT(isMainRunLoop());
+            RefPtr protectedThis = weakThis;
+            if (protectedThis && protectedThis->m_server && result) {
+                for (auto& scripts : *result)
+                    protectedThis->m_server->didSaveWorkerScriptsToDisk(scripts.identifier, WTF::move(scripts.mainScript), WTF::move(scripts.importedScripts));
+            }
+            cb();
+        });
+    }
+
+private:
+    WebSWRegistrationStore(WebCore::SWServer& server, NetworkStorageManager& manager)
+        : m_server(server)
+        , m_manager(manager)
+    { }
+
+    void willDestroyStore();
+
+    void clearAll(WebCore::VoidCompletionHandlerArgument) final;
+    void flushChanges(WebCore::VoidCompletionHandlerArgument) final;
+    void closeFiles(WebCore::VoidCompletionHandlerArgument) final;
+    void importRegistrationsForOrigin(WebCore::SecurityOriginData, ImportRegistrationsCallbackArgument) final;
+    void importOriginList(ImportOriginListCallbackArgument) final;
+    void updateRegistration(WebCore::ServiceWorkerContextDataArgument) final;
+    void removeRegistration(WebCore::ServiceWorkerRegistrationKey) final;
+    void retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerRegistrationKey, URL, Vector<URL>, RetrieveWorkerScriptsCallbackArgument) final;
+
+    WeakPtr<WebCore::SWServer> m_server;
+    ThreadSafeWeakPtr<NetworkStorageManager> m_manager;
 };
 
 } // namespace WebKit

@@ -34,14 +34,16 @@
 #include <WebCore/ServiceWorkerClientData.h>
 #include <WebCore/ServiceWorkerClientQueryOptions.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
-#include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/ServiceWorkerThreadProxy.h>
+#include <WebCore/ServiceWorkerTypes.h>
 #include <wtf/AbstractRefCounted.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountable.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/SwiftBridging.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/URLHash.h>
 
 namespace WebCore {
@@ -51,16 +53,16 @@ class SecurityOriginData;
 class SerializedScriptValue;
 class ServiceWorkerGlobalScope;
 
-struct NotificationPayload;
-
 template<typename> class ExceptionOr;
 
-class SWContextManager {
+class SWIFT_PRIVATE_FILEID("WebCore/SWContextManager.swift") SWContextManager : public ThreadSafeRefCounted<SWContextManager> {
 public:
     NODELETE WEBCORE_EXPORT static SWContextManager& singleton();
 
-    class Connection : public AbstractRefCounted {
+    class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT Connection : public AbstractRefCounted {
     public:
+        SWIFT_UNSAFE void ref() const override = 0;
+        SWIFT_UNSAFE void deref() const override = 0;
         virtual ~Connection() { }
 
         virtual void establishConnection(WTF::MoveOnlyArgument<CompletionHandler<void()>>) = 0;
@@ -121,6 +123,7 @@ public:
     using RefPtrConnection = RefPtr<Connection>;
     using RefServiceWorkerThreadProxy = Ref<ServiceWorkerThreadProxy>;
     using RefPtrServiceWorkerThreadProxy = RefPtr<ServiceWorkerThreadProxy>;
+    using WorkerProxyVector = Vector<RefServiceWorkerThreadProxy>;
     using VoidFunctionArgument = MoveOnlyArgument<Function<void()>>;
     using OptionalNotificationPayload = std::optional<NotificationPayload>;
     using PushEventCallbackArgument = MoveOnlyArgument<CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>>;
@@ -128,11 +131,27 @@ public:
     using GlobalScopeTaskArgument = MoveOnlyArgument<Function<void(ServiceWorkerGlobalScope&)>>;
 
     WEBCORE_EXPORT void setConnection(RefConnection);
-    NODELETE WEBCORE_EXPORT Connection* connection() const;
+    NODELETE Connection* connection() const
+    {
+        IGNORE_CLANG_WARNINGS_BEGIN("return-stack-address")
+        return connectionRef().get();
+        IGNORE_CLANG_WARNINGS_END
+    }
+    WEBCORE_EXPORT RefPtrConnection connectionRef() const;
 
     WEBCORE_EXPORT void registerServiceWorkerThreadForInstall(RefServiceWorkerThreadProxy, VoidFunctionArgument debuggerTasksStartedCallback = Function<void()> { });
-    WEBCORE_EXPORT ServiceWorkerThreadProxy* serviceWorkerThreadProxy(ServiceWorkerIdentifier) const;
-    WEBCORE_EXPORT RefPtr<ServiceWorkerThreadProxy> serviceWorkerThreadProxyFromBackgroundThread(ServiceWorkerIdentifier) const;
+    ServiceWorkerThreadProxy* serviceWorkerThreadProxy(ServiceWorkerIdentifier identifier) const
+    {
+        IGNORE_CLANG_WARNINGS_BEGIN("return-stack-address")
+        return serviceWorkerThreadProxyRef(identifier).get();
+        IGNORE_CLANG_WARNINGS_END
+    }
+    WEBCORE_EXPORT RefPtrServiceWorkerThreadProxy serviceWorkerThreadProxyRef(ServiceWorkerIdentifier) const;
+    RefPtrServiceWorkerThreadProxy serviceWorkerThreadProxyFromBackgroundThread(ServiceWorkerIdentifier identifier) const
+    {
+        Locker locker { m_workerMapLock };
+        return m_workerMap.get(identifier);
+    }
     WEBCORE_EXPORT void fireInstallEvent(ServiceWorkerIdentifier);
     WEBCORE_EXPORT void fireActivateEvent(ServiceWorkerIdentifier);
     WEBCORE_EXPORT void firePushEvent(ServiceWorkerIdentifier, OptionalByteVector, OptionalNotificationPayload, PushEventCallbackArgument);
@@ -149,7 +168,7 @@ public:
     WEBCORE_EXPORT bool stopRunningDebuggerTasksOnServiceWorker(ServiceWorkerIdentifier);
 
     using ServiceWorkerCreationCallback = void(uint64_t);
-    void setServiceWorkerCreationCallback(ServiceWorkerCreationCallback* callback) { m_serviceWorkerCreationCallback = callback; }
+    WEBCORE_EXPORT void setServiceWorkerCreationCallback(ServiceWorkerCreationCallback*);
 
     WEBCORE_EXPORT void stopAllServiceWorkers();
 
@@ -167,28 +186,20 @@ public:
     // Can be called from any thread.
     WEBCORE_EXPORT void removeFetch(ServiceWorkerIdentifier, SWServerConnectionIdentifier, FetchIdentifier, bool isNavigationFetch);
 
+    void startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, String exceptionMessage, bool doesHandleFetch);
+
 private:
     SWContextManager() = default;
 
-    void startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, String exceptionMessage, bool doesHandleFetch);
-    NO_RETURN_DUE_TO_CRASH void serviceWorkerFailedToTerminate(ServiceWorkerIdentifier);
+    WorkerProxyVector copyWorkers() const;
+    bool insertWorker(ServiceWorkerIdentifier id, RefServiceWorkerThreadProxy w) { Locker l { m_workerMapLock }; return m_workerMap.add(id, WTF::move(w)).isNewEntry; }
+    RefPtrServiceWorkerThreadProxy takeWorker(ServiceWorkerIdentifier id) { Locker l { m_workerMapLock }; return m_workerMap.take(id); }
+    WorkerProxyVector takeAllWorkers() { Locker l { m_workerMapLock }; return copyToVector(std::exchange(m_workerMap, { }).values()); }
+    WorkerProxyVector snapshotWorkersImpl() const { Locker l { m_workerMapLock }; return copyToVector(m_workerMap.values()); }
 
-    void stopWorker(ServiceWorkerThreadProxy&, Seconds, Function<void()>&&);
-
-    HashMap<ServiceWorkerIdentifier, Ref<ServiceWorkerThreadProxy>> m_workerMap WTF_GUARDED_BY_LOCK(m_workerMapLock);
     mutable Lock m_workerMapLock;
-    RefPtr<Connection> m_connection;
-    ServiceWorkerCreationCallback* m_serviceWorkerCreationCallback { nullptr };
-
-    class ServiceWorkerTerminationRequest {
-        WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerTerminationRequest);
-    public:
-        ServiceWorkerTerminationRequest(SWContextManager&, ServiceWorkerIdentifier, Seconds timeout);
-
-    private:
-        Timer m_timeoutTimer;
-    };
-    HashMap<ServiceWorkerIdentifier, std::unique_ptr<ServiceWorkerTerminationRequest>> m_pendingServiceWorkerTerminationRequests;
+    HashMap<ServiceWorkerIdentifier, Ref<ServiceWorkerThreadProxy>> m_workerMap WTF_GUARDED_BY_LOCK(m_workerMapLock);
+    const AtomicObjectIdentifier<SWContextManager> m_swiftKey { AtomicObjectIdentifier<SWContextManager>::generate() };
 };
 
 } // namespace WebCore

@@ -48,8 +48,8 @@ public:
 
     WEBCORE_EXPORT explicit ContentSecurityPolicyResponseHeaders(const ResourceResponse&);
 
-    ContentSecurityPolicyResponseHeaders isolatedCopy() const &;
-    ContentSecurityPolicyResponseHeaders isolatedCopy() &&;
+    WEBCORE_EXPORT ContentSecurityPolicyResponseHeaders isolatedCopy() const &;
+    WEBCORE_EXPORT ContentSecurityPolicyResponseHeaders isolatedCopy() &&;
 
     enum EmptyTag { Empty };
 

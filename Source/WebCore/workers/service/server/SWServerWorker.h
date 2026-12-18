@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -29,6 +29,7 @@
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
 #include <WebCore/CrossOriginEmbedderPolicy.h>
 #include <WebCore/ExceptionData.h>
+#include <WebCore/SWServerToContextConnection.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ServiceWorkerClientData.h>
 #include <WebCore/ServiceWorkerContextData.h>
@@ -39,10 +40,9 @@
 #include <WebCore/ServiceWorkerRoute.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/Site.h>
-#include <WebCore/Timer.h>
 #include <wtf/ApproximateTime.h>
 #include <wtf/CompletionHandler.h>
-#include <wtf/HashCountedSet.h>
+#include <wtf/ObjectIdentifier.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/URLHash.h>
@@ -53,8 +53,7 @@ namespace WebCore {
 class SWServer;
 class SWServerRegistration;
 class SWServerToContextConnection;
-
-using MatchAllCallbackArgument = MoveOnlyArgument<ServiceWorkerClientsMatchAllCallback>;
+class SWServerWorker;
 struct ServiceWorkerClientQueryOptions;
 struct ServiceWorkerContextData;
 struct ServiceWorkerRoute;
@@ -65,23 +64,26 @@ enum class WorkerType : bool;
 using OptionalRouterSource = std::optional<RouterSource>;
 using OptionalScriptExecutionContextIdentifier = std::optional<ScriptExecutionContextIdentifier>;
 using OptionalServiceWorkerJobDataIdentifier = std::optional<ServiceWorkerJobDataIdentifier>;
+using WeakPtrSWServerWorker = WeakPtr<SWServerWorker>;
+using WeakPtrSWServerToContextConnection = WeakPtr<SWServerToContextConnection>;
+using MatchAllCallbackArgument = MoveOnlyArgument<ServiceWorkerClientsMatchAllCallback>;
+using ImportedScriptPairVector = Vector<std::pair<URL, ScriptBuffer>>;
 
 class SWIFT_PRIVATE_FILEID("WebCore/SWServerWorker.swift") SWServerWorker : public RefCountedAndCanMakeWeakPtr<SWServerWorker> {
 public:
-    template <typename... Args> static Ref<SWServerWorker> create(Args&&... args)
+    template<typename Server = SWServer, typename Registration = SWServerRegistration>
+    static Ref<SWServerWorker> createFromContextData(Server& server, Registration& registration, const ServiceWorkerRegistrationKey& key, ServiceWorkerRegistrationIdentifier registrationID, const ServiceWorkerContextData& data, LastNavigationWasAppInitiated lastNavigationWasAppInitiated)
     {
-        return adoptRef(*new SWServerWorker(std::forward<Args>(args)...));
+        return adoptRef(*new SWServerWorker(server, registration, key, registrationID, data, lastNavigationWasAppInitiated));
     }
-    
+
     SWServerWorker(const SWServerWorker&) = delete;
-    WEBCORE_EXPORT ~SWServerWorker();
+    ~SWServerWorker() { swiftDestroy(); }
 
-    // Swift cannot build the default CompletionHandler, so it calls this overload.
     WEBCORE_EXPORT void terminate();
-    WEBCORE_EXPORT void terminate(CompletionHandler<void()>&&);
-    WEBCORE_EXPORT void whenTerminated(CompletionHandler<void()>&&);
-
-    WEBCORE_EXPORT void whenActivated(CompletionHandler<void(bool)>&&);
+    WEBCORE_EXPORT void terminate(VoidCompletionHandlerArgument);
+    WEBCORE_EXPORT void whenTerminated(VoidCompletionHandlerArgument);
+    WEBCORE_EXPORT void whenActivated(BoolCompletionHandlerArgument);
 
     enum class State {
         Running,
@@ -97,8 +99,11 @@ public:
     const ServiceWorkerRegistrationKey& registrationKey() const LIFETIME_BOUND { return m_registrationKey; }
     RegistrableDomain firstPartyForCookies() const { return m_registrationKey.firstPartyForCookies(); }
     const URL& scriptURL() const LIFETIME_BOUND { return m_data.scriptURL; }
+    URL scriptURLCopy() const { return m_data.scriptURL; }
     const ScriptBuffer& script() const LIFETIME_BOUND { ASSERT(!m_needsScriptLoading); return m_script; }
+    bool matchesScript(const ScriptBuffer& other) const { return script() == other; }
     const CertificateInfo& certificateInfo() const LIFETIME_BOUND { return m_certificateInfo; }
+    CertificateInfo certificateInfoCopy() const { return m_certificateInfo; }
     WorkerType type() const { return m_data.type; }
 
     ServiceWorkerIdentifier identifier() const { return m_data.identifier; }
@@ -111,18 +116,38 @@ public:
     bool hasPendingEvents() const { return m_hasPendingEvents; }
     void setHasPendingEvents(bool);
 
-    // By value: members implemented in Swift take a const reference only as unsafe.
     void scriptContextFailedToStart(std::optional<ServiceWorkerJobDataIdentifier>, String message);
     void scriptContextStarted(std::optional<ServiceWorkerJobDataIdentifier>, bool doesHandleFetch);
     void didFinishInstall(std::optional<ServiceWorkerJobDataIdentifier>, bool wasSuccessful);
     void didFinishActivation();
     void contextTerminated();
-    WEBCORE_EXPORT std::optional<ServiceWorkerClientData> findClientByIdentifier(const ScriptExecutionContextIdentifier&) const;
-    WEBCORE_EXPORT void findClientByVisibleIdentifier(const String& clientIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&&);
-    void matchAll(const ServiceWorkerClientQueryOptions&, ServiceWorkerClientsMatchAllCallback&&);
-    void setScriptResource(URL&&, ServiceWorkerContextData::ImportedScript&&);
-    void didSaveScriptsToDisk(ScriptBuffer&& mainScript, MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>&& importedScripts);
-    void setWorkerScripts(ScriptBuffer&& mainScript, MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>&& importedScripts);
+    WEBCORE_EXPORT std::optional<ServiceWorkerClientData> findClientByIdentifier(ScriptExecutionContextIdentifier) const;
+    WEBCORE_EXPORT void findClientByVisibleIdentifier(String, FindClientCallbackArgument);
+    WEBCORE_EXPORT void matchAll(ServiceWorkerClientQueryOptions, MatchAllCallbackArgument);
+    void setScriptResource(URL&& url, ServiceWorkerContextData::ImportedScript&& script) { m_scriptResourceMap.set(WTF::move(url), WTF::move(script)); }
+    void didSaveScriptsToDisk(ScriptBuffer&& mainScript, MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>&& importedScripts)
+    {
+        ASSERT(mainScript == m_script);
+        m_script = WTF::move(mainScript);
+        for (auto& pair : importedScripts) {
+            auto it = m_scriptResourceMap.find(pair.key);
+            ASSERT(it != m_scriptResourceMap.end());
+            if (it == m_scriptResourceMap.end())
+                continue;
+            ASSERT(it->value.script == pair.value);
+            it->value.script = WTF::move(pair.value);
+        }
+    }
+    void setWorkerScripts(ScriptBuffer&& mainScript, MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>&& importedScripts)
+    {
+        ASSERT(m_needsScriptLoading);
+        m_script = WTF::move(mainScript);
+        for (auto& [url, script] : importedScripts) {
+            if (auto it = m_scriptResourceMap.find(url); it != m_scriptResourceMap.end())
+                it->value.script = WTF::move(script);
+        }
+        m_needsScriptLoading = false;
+    }
 
     bool needsScriptLoading() const { return m_needsScriptLoading; }
     void setNeedsScriptLoading() { m_needsScriptLoading = true; }
@@ -131,28 +156,44 @@ public:
     WEBCORE_EXPORT void skipWaiting();
     bool isSkipWaitingFlagSet() const { return m_isSkipWaitingFlagSet; }
 
-    NODELETE WEBCORE_EXPORT static SWServerWorker* existingWorkerForIdentifier(ServiceWorkerIdentifier);
-    NODELETE static HashMap<ServiceWorkerIdentifier, WeakRef<SWServerWorker>>& allWorkers();
+    NODELETE WEBCORE_EXPORT static WeakPtrSWServerWorker existingWorkerWeakForIdentifier(ServiceWorkerIdentifier);
 
     const ServiceWorkerData& data() const LIFETIME_BOUND { return m_data; }
+    ServiceWorkerContextData makeContextData(ServiceWorkerRegistrationData&& registrationData, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, NavigationPreloadState&& preloadState) const
+    {
+        return {
+            std::nullopt, WTF::move(registrationData), m_data.identifier, script(), m_certificateInfo, m_contentSecurityPolicy, m_crossOriginEmbedderPolicy, m_referrerPolicy, m_data.scriptURL, m_data.type, false, m_lastNavigationWasAppInitiated, m_scriptResourceMap, serviceWorkerPageIdentifier, WTF::move(preloadState),
+            WTF::map(m_routes, [](auto& route) { return route.copy(); }),
+            std::nullopt
+        };
+    }
     ServiceWorkerContextData contextData() const;
 
-    WEBCORE_EXPORT const ClientOrigin& origin() const;
+    const ClientOrigin& origin() const
+    {
+        if (!m_origin)
+            m_origin = ClientOrigin { m_registrationKey.topOrigin(), SecurityOriginData::fromURLWithoutStrictOpaqueness(m_data.scriptURL) };
+        return *m_origin;
+    }
     const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const { return m_crossOriginEmbedderPolicy; }
+    CrossOriginEmbedderPolicyValue crossOriginEmbedderPolicyValue() const { return m_crossOriginEmbedderPolicy.value; }
     const RegistrableDomain& topRegistrableDomain() const LIFETIME_BOUND { return m_topSite.domain(); }
+    RegistrableDomain topRegistrableDomainCopy() const { return m_topSite.domain(); }
     const Site& topSite() const LIFETIME_BOUND { return m_topSite; }
+    Site topSiteCopy() const { return m_topSite; }
     NODELETE WEBCORE_EXPORT std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier() const;
 
     NODELETE bool shouldPersistToDisk() const;
 
-    WEBCORE_EXPORT SWServerToContextConnection* contextConnection();
+    SWServerToContextConnection* contextConnection() { return contextConnectionWeak().get(); }
+    WEBCORE_EXPORT WeakPtrSWServerToContextConnection contextConnectionWeak();
     String userAgent() const;
 
     bool hasRouterRules() const { return !m_routes.isEmpty(); }
     WEBCORE_EXPORT std::optional<RouterSource> getRouterSource(FetchOptionsMode, FetchOptionsDestination, URL, String httpMethod) const;
     NODELETE WEBCORE_EXPORT RouterSource defaultRouterSource() const;
 
-    NODELETE WEBCORE_EXPORT SWServerRegistration* registration() const;
+    NODELETE WEBCORE_EXPORT bool hasRegistration() const;
 
     void setHasTimedOutAnyFetchTasks() { m_hasTimedOutAnyFetchTasks = true; }
     bool hasTimedOutAnyFetchTasks() const { return m_hasTimedOutAnyFetchTasks; }
@@ -169,9 +210,17 @@ public:
 
     NODELETE WEBCORE_EXPORT bool isClientActiveServiceWorker(ScriptExecutionContextIdentifier) const;
 
-    Vector<URL> importedScriptURLs() const;
+    Vector<URL> importedScriptURLs() const { return copyToVector(m_scriptResourceMap.keys()); }
     const MemoryCompactRobinHoodHashMap<URL, ServiceWorkerContextData::ImportedScript>& scriptResourceMap() const LIFETIME_BOUND { return m_scriptResourceMap; }
-    bool matchingImportedScripts(const Vector<std::pair<URL, ScriptBuffer>>&) const;
+    bool matchingImportedScripts(const ImportedScriptPairVector& scripts) const
+    {
+        for (auto& script : scripts) {
+            auto iterator = m_scriptResourceMap.find(script.first);
+            if (iterator == m_scriptResourceMap.end() || iterator->value.script != script.second)
+                return false;
+        }
+        return true;
+    }
 
     void markActivateEventAsFired() { m_isActivateEventFired = true; }
 
@@ -181,25 +230,44 @@ public:
     void registerServiceWorkerConnection(SWServerConnectionIdentifier);
     void unregisterServiceWorkerConnection(SWServerConnectionIdentifier);
 
-    std::optional<ExceptionData> addRoutes(Vector<ServiceWorkerRoute>&&);
+    using ServiceWorkerRouteVectorArgument = MoveOnlyArgument<Vector<ServiceWorkerRoute>>;
+    std::optional<ExceptionData> addRoutes(ServiceWorkerRouteVectorArgument);
+    WeakPtrSWServerWorker weakSelf() const { return WeakPtr { *this }; }
 
 private:
-    SWServerWorker(SWServer&, SWServerRegistration&, const URL&, const ScriptBuffer&, const CertificateInfo&, const ContentSecurityPolicyResponseHeaders&, const CrossOriginEmbedderPolicy&, String&& referrerPolicy, WorkerType, ServiceWorkerIdentifier, MemoryCompactRobinHoodHashMap<URL, ServiceWorkerContextData::ImportedScript>&&, Vector<ServiceWorkerRoute>&& = { });
+    template<typename Server, typename Registration>
+    SWServerWorker(Server& server, Registration& registration, const ServiceWorkerRegistrationKey& key, ServiceWorkerRegistrationIdentifier registrationID, const ServiceWorkerContextData& data, LastNavigationWasAppInitiated lastNavigationWasAppInitiated)
+        : m_server(server)
+        , m_registrationKey(key)
+        , m_registration(registration)
+        , m_data { data.serviceWorkerIdentifier, registrationID, data.scriptURL, ServiceWorkerState::Parsed, data.workerType }
+        , m_script(data.script)
+        , m_certificateInfo(data.certificateInfo)
+        , m_contentSecurityPolicy(data.contentSecurityPolicy)
+        , m_crossOriginEmbedderPolicy(data.crossOriginEmbedderPolicy)
+        , m_referrerPolicy(data.referrerPolicy)
+        , m_topSite(m_registrationKey.topOrigin())
+        , m_scriptResourceMap(data.scriptResourceMap)
+        , m_lastNavigationWasAppInitiated(lastNavigationWasAppInitiated)
+        , m_routes(WTF::map(data.routes, [](auto& route) { return route.copy(); }))
+    { // NOLINT
+        m_data.scriptURL.removeFragmentIdentifier();
+        swiftInit();
+    }
+
+    WEBCORE_EXPORT void swiftInit();
+    WEBCORE_EXPORT void swiftDestroy();
 
     void callWhenActivatedHandler(bool success);
-
-    void startTermination(CompletionHandler<void()>&&);
     void terminationCompleted();
-    void terminationTimerFired();
-    void terminationIfPossibleTimerFired();
-    void callTerminationCallbacks();
     void terminateIfPossible();
     bool shouldBeTerminated() const;
+
+    void appendRoutes(Vector<ServiceWorkerRoute>&& routes) { m_routes.appendVector(WTF::move(routes)); }
 
     WeakPtr<SWServer> m_server;
     ServiceWorkerRegistrationKey m_registrationKey;
     WeakPtr<SWServerRegistration> m_registration;
-    HashCountedSet<SWServerConnectionIdentifier> m_connectionsWithServiceWorker;
     ServiceWorkerData m_data;
     ScriptBuffer m_script;
     CertificateInfo m_certificateInfo;
@@ -211,13 +279,9 @@ private:
     mutable std::optional<ClientOrigin> m_origin;
     Site m_topSite;
     bool m_isSkipWaitingFlagSet { false };
-    Vector<CompletionHandler<void(bool)>> m_whenActivatedHandlers;
     MemoryCompactRobinHoodHashMap<URL, ServiceWorkerContextData::ImportedScript> m_scriptResourceMap;
     bool m_shouldSkipHandleFetch { false };
     bool m_hasTimedOutAnyFetchTasks { false };
-    Vector<CompletionHandler<void()>> m_terminationCallbacks;
-    Timer m_terminationTimer;
-    Timer m_terminationIfPossibleTimer;
     LastNavigationWasAppInitiated m_lastNavigationWasAppInitiated;
     int m_functionalEventCounter { 0 };
     bool m_isInspected { false };
@@ -225,6 +289,7 @@ private:
     ApproximateTime m_lastNeedRunningTime;
     Vector<ServiceWorkerRoute> m_routes;
     bool m_needsScriptLoading { false };
+    const AtomicObjectIdentifier<SWServerWorker> m_swiftKey { AtomicObjectIdentifier<SWServerWorker>::generate() };
 };
 
 } // namespace WebCore

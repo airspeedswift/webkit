@@ -24,13 +24,14 @@
 
 // The typed Swift API over WebCore::SQLiteConnection, which checks every call.
 
+public import WebCore_Private.Core.SQLiteConnection
+public import wtf
+
 #if canImport(SQLite3)
 internal import SQLite3
 #else
 internal import WebCore_Private.Core.SQLiteDatabase // Its <sqlite3.h> gives the SQLITE_ codes, off Apple not a module of its own.
 #endif
-public import WebCore_Private.Core.SQLiteConnection
-public import wtf
 
 // MARK: - Errors
 
@@ -334,6 +335,9 @@ public struct SQLiteDatabase {
 
     /// The number of rows the last insert, update or delete changed.
     public var changes: Int32 { connection.changes() }
+
+    /// The rowid of the most recent successful INSERT.
+    public var lastInsertRowID: Int64 { connection.lastInsertRowID() }
 
     /// Whether a transaction is open.
     public var transactionInProgress: Bool { connection.transactionInProgress() }

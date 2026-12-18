@@ -37,6 +37,7 @@ class OriginStorageManager;
 }
 
 namespace WebCore {
+class SWRegistrationDatabase;
 struct ClientOrigin;
 struct StorageEstimate;
 }
@@ -51,7 +52,6 @@ class FileSystemStorageManager;
 class IDBStorageManager;
 class IDBStorageRegistry;
 class LocalStorageManager;
-class ServiceWorkerStorageManager;
 class SessionStorageManager;
 class StorageAreaRegistry;
 
@@ -82,7 +82,8 @@ public:
     CacheStorageManager& cacheStorageManager(CacheStorageRegistry&, const WebCore::ClientOrigin&, Ref<WorkQueue>&&);
     CacheStorageManager* existingCacheStorageManager();
     BackgroundFetchStoreManager& backgroundFetchManager(Ref<WTF::WorkQueue>&&);
-    ServiceWorkerStorageManager& serviceWorkerStorageManager() LIFETIME_BOUND;
+    WebCore::SWRegistrationDatabase* serviceWorkerDatabase() LIFETIME_BOUND;
+    void closeServiceWorkerFiles();
     uint64_t cacheStorageSize();
     void closeCacheStorageManager();
     String resolvedPath(WebsiteDataType);
