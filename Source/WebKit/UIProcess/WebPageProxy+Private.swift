@@ -1622,3 +1622,59 @@ extension WebKit.WebPageProxy {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"
     }
 }
+
+// Members of WebPageProxy that reach the page's frames, its main frame's process or the process of a message's
+// connection: each a counted reference, held by a Swift local for the call.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func isConnectionOfMainFrame(_ connection: borrowing IPC.Connection) -> Bool {
+        let process = WebKit.WebProcessProxy.fromConnection(connection)
+        return contentsMatch(process.ptr().coreProcessIdentifier(), legacyMainFrameProcess().coreProcessIdentifier())
+    }
+
+    @cxx
+    @implementation
+    func closePage(_ connection: IPC.Connection) {
+        guard isConnectionOfMainFrame(connection) else {
+            Messages.WebPage.sendCloseFromRemoteFrame(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64())
+            return
+        }
+        askClientToClose()
+    }
+
+    @cxx
+    @implementation
+    func sharedPreferencesForWebProcess(_ connection: IPC.Connection) -> WebKit.OptionalSharedPreferencesForWebProcess {
+        WebKit.WebProcessProxy.fromConnection(connection).ptr().sharedPreferencesForWebProcess()
+    }
+
+    @cxx
+    @implementation
+    func dispatchLoadEventToFrameOwnerElement(_ frameID: WebCore.FrameIdentifier) {
+        guard let frame = WebKit.WebFrameProxy.webFrame(WebKit.OptionalFrameIdentifier(frameID)),
+            let parentFrame = frame.parentFrame()
+        else {
+            return
+        }
+        let parentFrameID = WebKit.OptionalFrameIdentifier(parentFrame.frameID())
+        Messages.WebPage.sendDispatchLoadEventToFrameOwnerElement(
+            sendTargetProcess(parentFrameID),
+            sendTargetPageID(parentFrameID).toUInt64(),
+            frameID
+        )
+    }
+
+    @cxx
+    @implementation
+    func hasCommittedFrameInProcess(_ process: borrowing WebKit.WebProcessProxy) -> Bool {
+        var frame = m_mainFrame.get()
+        while let current = frame {
+            if contentsMatch(current.process().coreProcessIdentifier(), process.coreProcessIdentifier()) {
+                return true
+            }
+            frame = current.traverseNext().frame.get()
+        }
+        return false
+    }
+}

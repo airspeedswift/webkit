@@ -1212,11 +1212,6 @@ WebNotificationManagerMessageHandler& WebPageProxy::notificationManagerMessageHa
     return internals().notificationManagerMessageHandler;
 }
 
-std::optional<SharedPreferencesForWebProcess> WebPageProxy::sharedPreferencesForWebProcess(IPC::Connection& connection) const
-{
-    return WebProcessProxy::fromConnection(connection)->sharedPreferencesForWebProcess();
-}
-
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
 WebExtensionController* WebPageProxy::webExtensionController()
 {
@@ -12607,21 +12602,6 @@ void WebPageProxy::didExitFullscreen()
 
 #endif
 
-bool WebPageProxy::isConnectionOfMainFrame(const IPC::Connection& connection) const
-{
-    return WebProcessProxy::fromConnection(connection).ptr() == m_legacyMainFrameProcess.ptr();
-}
-
-void WebPageProxy::closePage(IPC::Connection& connection)
-{
-    if (!isConnectionOfMainFrame(connection)) {
-        send(Messages::WebPage::CloseFromRemoteFrame());
-        return;
-    }
-
-    askClientToClose();
-}
-
 void WebPageProxy::askClientToClose()
 {
     if (isClosed())
@@ -15656,15 +15636,6 @@ void WebPageProxy::nonMainFrameProcessDidTerminate(WebProcessProxy& process)
     if (RefPtr mainFrame = m_mainFrame)
         mainFrame->remoteProcessDidTerminate(process);
     clearStateForTerminatedProcess(process);
-}
-
-bool WebPageProxy::hasCommittedFrameInProcess(const WebProcessProxy& process) const
-{
-    for (RefPtr frame = m_mainFrame; frame; frame = frame->traverseNext().frame) {
-        if (&frame->process() == &process)
-            return true;
-    }
-    return false;
 }
 
 void WebPageProxy::coalesceSubframeProcessTerminationEvent(ProcessTerminationReason reason)
@@ -20909,19 +20880,6 @@ void WebPageProxy::setSystemPreviewCompletionHandlerForLoadTesting(CompletionHan
         systemPreviewController->setCompletionHandlerForLoadTesting(WTF::move(handler));
 }
 #endif
-
-void WebPageProxy::dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier frameID)
-{
-    RefPtr frame = WebFrameProxy::webFrame(frameID);
-    if (!frame)
-        return;
-
-    RefPtr parentFrame = frame->parentFrame();
-    if (!parentFrame)
-        return;
-
-    sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::DispatchLoadEventToFrameOwnerElement(frameID));
-}
 
 void WebPageProxy::addResourceTimingFromSubframe(WebCore::FrameIdentifier parentFrameID, WebCore::ResourceTiming&& resourceTiming)
 {
