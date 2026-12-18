@@ -81,6 +81,7 @@ class RenderBoxModelObject;
 class RenderBlock;
 class RenderBlockFlow;
 class RenderElement;
+class RenderFlexibleBox;
 class RenderFragmentedFlow;
 class RenderGeometryMap;
 class RenderImage;
@@ -90,6 +91,7 @@ class RenderMultiColumnFlow;
 class RenderSVGModelObject;
 class RenderFragmentContainer;
 class RenderTheme;
+class RenderText;
 class RenderTreeBuilder;
 class RenderView;
 class RenderHighlight;
@@ -799,24 +801,24 @@ public:
     
     inline void setNeedsLayoutAndInvalidateContentLogicalWidths();
 
-    SWIFT_UNSAFE void setPositionState(PositionType);
-    SWIFT_UNSAFE void clearPositionedState() { m_stateBitfields.clearPositionedState(); }
+    void setPositionState(PositionType);
+    void clearPositionedState() { m_stateBitfields.clearPositionedState(); }
 
-    SWIFT_UNSAFE void setFloating(bool b = true) { m_stateBitfields.setFlag(StateFlag::Floating, b); }
-    SWIFT_UNSAFE void setInline(bool b) { m_stateBitfields.setFlag(StateFlag::IsBlock, !b); }
+    void setFloating(bool b = true) { m_stateBitfields.setFlag(StateFlag::Floating, b); }
+    void setInline(bool b) { m_stateBitfields.setFlag(StateFlag::IsBlock, !b); }
 
     void setHasVisibleBoxDecorations(bool = true);
     void invalidateBackgroundObscurationStatus();
 
     SWIFT_UNSAFE void setBlockLevelReplacedOrAtomicInline(bool b = true) { m_stateBitfields.setFlag(StateFlag::IsBlockLevelReplacedOrAtomicInline, b); }
-    SWIFT_UNSAFE void setHorizontalWritingMode(bool b = true) { m_stateBitfields.setFlag(StateFlag::VerticalWritingMode, !b); }
-    SWIFT_UNSAFE void setHasNonVisibleOverflow(bool b = true) { m_stateBitfields.setFlag(StateFlag::HasNonVisibleOverflow, b); }
+    void setHorizontalWritingMode(bool b = true) { m_stateBitfields.setFlag(StateFlag::VerticalWritingMode, !b); }
+    void setHasNonVisibleOverflow(bool b = true) { m_stateBitfields.setFlag(StateFlag::HasNonVisibleOverflow, b); }
     SWIFT_UNSAFE void setHasLayer(bool b = true) { m_stateBitfields.setFlag(StateFlag::HasLayer, b); }
-    SWIFT_UNSAFE void setHasTransformRelatedProperty(bool b = true) { m_stateBitfields.setFlag(StateFlag::HasTransformRelatedProperty, b); }
+    void setHasTransformRelatedProperty(bool b = true) { m_stateBitfields.setFlag(StateFlag::HasTransformRelatedProperty, b); }
 
     void setHasReflection(bool = true);
-    SWIFT_UNSAFE void setHasOutlineAutoAncestor(bool = true);
-    SWIFT_UNSAFE void setPaintContainmentApplies(bool value = true) { m_stateBitfields.setFlag(StateFlag::PaintContainmentApplies, value); }
+    void setHasOutlineAutoAncestor(bool = true);
+    void setPaintContainmentApplies(bool value = true) { m_stateBitfields.setFlag(StateFlag::PaintContainmentApplies, value); }
     SWIFT_UNSAFE void setHasSVGTransform(bool value = true) { m_stateBitfields.setFlag(StateFlag::HasSVGTransform, value); }
 
     // used for element state updates that cannot be fixed with a
@@ -851,6 +853,9 @@ public:
     const RenderImage* asRenderImage() const;
     const RenderMultiColumnFlow* asRenderMultiColumnFlow() const;
     inline const RenderBlock* asRenderBlock() const; // Defined in RenderCoreSwiftViews.h.
+    const RenderBlockFlow* asRenderBlockFlow() const;
+    const RenderText* asRenderText() const;
+    const RenderFlexibleBox* asRenderFlexibleBox() const;
     bool frameIsMainFrameForSwift() const;
     bool hasEnclosingFragmentedFlowForSwift() const;
     // The renderer of the document's fullscreen element, when it has a layer model renderer.
@@ -894,6 +899,10 @@ public:
     // Return the offset from the container() renderer (excluding transforms). In multi-column layout,
     // different offsets apply at different points, so return the offset that applies to the given point.
     virtual LayoutSize offsetFromContainer(const RenderElement&, const LayoutPoint&, bool* offsetDependsOnPoint = nullptr) const;
+    LayoutSize offsetFromContainerWithPointForSwift(const RenderElement& container, LayoutPoint point) const
+    {
+        return offsetFromContainer(container, point);
+    }
     // Return the offset from an object up the container() chain. Asserts that none of the intermediate objects have transforms.
     LayoutSize offsetFromAncestorContainer(const RenderElement&) const;
 
@@ -956,7 +965,6 @@ public:
     enum class ClipRepaintToLayer : bool { No, Yes };
     enum class RepaintRectIsPartial : bool { No, Yes };
     void repaintUsingContainer(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, const LayoutRect&, ClipRepaintToLayer = ClipRepaintToLayer::Yes, RepaintRectIsPartial = RepaintRectIsPartial::No) const;
-    void repaintUsingContainerForSwift(const RenderLayerModelObject* repaintContainer, LayoutRect) const;
 
     // Repaint the entire object.  Called when, e.g., the color of a border changes, or when a border
     // style changes.
@@ -1223,8 +1231,6 @@ protected:
 
     virtual RenderFragmentedFlow* locateEnclosingFragmentedFlow() const;
 
-    static FragmentedFlowState computedFragmentedFlowState(const RenderObject&);
-
     static VisibleRectContext visibleRectContextForRepaint();
     static VisibleRectContext visibleRectContextForSpatialNavigation();
     static VisibleRectContext visibleRectContextForTextRepresentation();
@@ -1374,6 +1380,17 @@ public:
         CheckedPtr<RenderObject> m_value;
     };
 
+    using SelectionGeometryVector = Vector<SelectionGeometry>;
+    struct FinalizedSelectionGeometries {
+        SelectionGeometryVector geometries;
+        int maxLineNumber { 0 };
+    };
+    PositionWithAffinity callPositionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment) { return positionForPoint(point, source, fragment); }
+    float usedStyleOutlineSize() const;
+    IntRect absoluteBoundingBoxRectForSwift(bool useTransforms) const { return absoluteBoundingBoxRect(useTransforms); }
+    void repaintRectangleBoolSwift(LayoutRect, bool) const;
+    static FragmentedFlowState computedFragmentedFlowState(const RenderObject&);
+
 private:
     RendererSlot markContainingBlocksForLayoutImpl(RenderElement* layoutRoot);
     static RendererSlot containingBlockForPositionTypeImpl(PositionType, const RenderObject&);
@@ -1396,11 +1413,35 @@ private:
     RendererSlot containerWithRepaintContainerImpl(const RenderLayerModelObject* repaintContainer) const;
     inline bool isInTopLayerOrBackdropForSwift() const; // Defined in RenderElementStyleInlines.h.
 
-    IntRect absoluteBoundingBoxRectForSwift(bool useTransforms) const
-    {
-        return absoluteBoundingBoxRect(useTransforms);
-    }
+    RendererSlot firstNonAnonymousAncestorBody() const;
+    RendererSlot nextInPreOrderAfterChildrenBody() const;
+    RendererSlot nextInPreOrderBody() const;
+    RendererSlot nextInPreOrderAfterChildrenWithStopBody(const RenderObject*) const;
+    RendererSlot nextInPreOrderWithStopBody(const RenderObject*) const;
+    RendererSlot previousInPreOrderBody() const;
+    RendererSlot previousInPreOrderWithStopBody(const RenderObject*) const;
+    RendererSlot childAtBody(unsigned) const;
+    RendererSlot firstLeafChildBody() const;
+    RendererSlot lastLeafChildBody() const;
+    RendererSlot enclosingLayerOwnerBody() const;
+    RendererSlot enclosingScrollableContainerBody() const;
+    RendererSlot nodeForHitTestBody() const;
+    RendererSlot locateEnclosingFragmentedFlowBody() const;
+    Position positionForPointSimpleSwift(LayoutPoint, HitTestSource);
+    PositionWithAffinity positionForPointSwift(LayoutPoint, HitTestSource, const RenderFragmentContainer*);
+    VisiblePosition visiblePositionForPointSwift(LayoutPoint, HitTestSource, AllowUserSelectNone);
+    PositionWithAffinity createPositionWithAffinitySwift(Position) const;
     RepaintRects callLocalRectsForRepaint(RepaintOutlineBounds) const;
+    Node* callNodeForHitTest() const { return nodeForHitTest(); }
+    int callCaretMinOffset() const { return caretMinOffset(); }
+    bool hitTestSwift(HitTestRequest, NOESCAPE HitTestResultView, HitTestLocation, LayoutPoint, HitTestFilter);
+    void updateHitTestResultSwift(NOESCAPE HitTestResultView, LayoutPoint) const;
+    static RepaintRects transformRepaintRectsSwift(RepaintRects, TransformationMatrix);
+    static RepaintRects transformRepaintRectsWithScaleSwift(RepaintRects, TransformationMatrix, float);
+    static bool shouldRenderSelectionOnSeparateLineSwift(const RenderObject*);
+    static bool shouldRenderPreviousSelectionOnSeparateLineSwift(const RenderObject*, const RenderObject*);
+    static FinalizedSelectionGeometries finalizeSelectionGeometriesSwift(SelectionGeometryVector, bool hasFlippedWritingMode, bool visuallyContiguousBidiTextSelection);
+    static SelectionGeometryVector coalesceCollectedSelectionGeometriesSwift(SelectionGeometryVector, int maxLineNumber, bool visuallyContiguousBidiTextSelection);
     void callRendererMapLocalToContainer(const RenderLayerModelObject* ancestorContainer, NOESCAPE TransformStateView, OptionSet<MapCoordinatesMode>, int8_t& wasFixedState) const;
     void callRendererMapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode>, NOESCAPE TransformStateView) const;
     OptionalRepaintRects callRendererComputeVisibleRectsWithActiveContext(RepaintRects, const RenderLayerModelObject* targetContainer, uint8_t contextOptions, VisibleRectState) const;
@@ -1418,17 +1459,12 @@ private:
     void setRareDataBooleanFlag(uint8_t which, bool value);
     const RenderObject* findSVGTreeRootObjectForFragmentedFlow() const;
     bool isExtrinsicallySizedGrid() const;
-    bool isFieldSizingContent() const;
-    bool hasAutoOrPercentHeightOrAutoWidthForLayoutBoundary() const;
-    bool createsNewFormattingContextForLayoutBoundary() const;
     RenderObject* rendererOwningScrollbarForContainingBlock() const;
     bool repaintsBlocked() const;
     inline LayoutSize layoutDelta() const; // Defined in RenderCoreSwiftViews.h.
     void requestCanvasPaintEventIfNeededOn(const RenderLayerModelObject* repaintContainer) const;
     void repaintRectangleInFragmentsIfFragmentedFlow(const RenderLayerModelObject& repaintContainer, LayoutRect) const;
     RenderObject* columnSpannerPlaceholderForPreviousMultiColumnSet() const;
-    bool isOutlineStyleAuto() const;
-    float usedStyleOutlineSize() const;
     float evaluatedPerspectiveIfPresent() const;
     bool isSelectionStartOrEnd() const;
     void notifyViewTransitionCapturedElementIfNeeded();

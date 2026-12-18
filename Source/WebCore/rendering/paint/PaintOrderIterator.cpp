@@ -59,7 +59,7 @@ PaintOrderIterator::PaintOrderIterator(RenderBlock& root, const LayoutPoint& pai
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
-    ASSERT(canIterate(root));
+    RELEASE_ASSERT(canIterate(root));
     m_parentStack.append({ root, paintOffset + root.location() });
 }
 

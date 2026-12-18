@@ -26,8 +26,146 @@ private func toFloatRect(_ rect: WebCore.LayoutRect) -> WebCore.FloatRect {
     WebCore.FloatRect(rect.x().toFloat(), rect.y().toFloat(), rect.width().toFloat(), rect.height().toFloat())
 }
 
+private func firstContentfulChildImpl(_ renderer: WebCore.RenderBoxModelObject) -> WebCore.RenderObject? {
+    var current = renderer.firstChild()
+    while let child = current {
+        if child.isFloatingOrOutOfFlowPositioned() {
+            current = child.nextSibling()
+            continue
+        }
+        if let text = child.asRenderText(), text.containsOnlyCollapsibleWhitespace() {
+            current = child.nextSibling()
+            continue
+        }
+        if child.isInlineBox(), let nestedBoxModel = child.asRenderBoxModelObject() {
+            if let nested = firstContentfulChildImpl(nestedBoxModel) {
+                return nested
+            }
+            current = child.nextSibling()
+            continue
+        }
+        return child
+    }
+    return nil
+}
+
+private func markRendererAndParentForLayout(_ renderer: WebCore.RenderBox) {
+    let rendererObj = renderer as WebCore.RenderObject
+    (renderer as WebCore.RenderElement).setChildNeedsLayout(.OnlyThis)
+    if renderer.shouldInvalidateContentWidths() {
+        rendererObj.invalidateContentLogicalWidths(.OnlyThis)
+    }
+    guard let parentBlock = WebCore.RenderObject.containingBlockForPositionTypeSwift(.Static, rendererObj) else {
+        assertionFailure()
+        return
+    }
+    // Parent has to be mark for layout to run static positioning on the out-of-flow content.
+    (parentBlock as WebCore.RenderElement).setChildNeedsLayout()
+}
+
 extension WebCore.RenderBoxModelObject {
-    /// Returns the containing block used for percentage height resolution, if any.
+    fileprivate func isOutOfFlowWithImplicitHeightImpl() -> Bool {
+        (self as WebCore.RenderObject).isOutOfFlowPositioned()
+            && !self[.Style].logicalTopIsAuto()
+            && !self[.Style].logicalBottomIsAuto()
+    }
+
+    /// C++ `RenderBoxModelObject::firstContentfulChildSwift` implementation.
+    @cxx
+    @implementation
+    public func firstContentfulChildSwift() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(firstContentfulChildImpl(self), false)
+    }
+
+    /// C++ `RenderBoxModelObject::styleWillChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func styleWillChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ hadOldStyle: Bool,
+        _ wasFixed: Bool,
+        _ wasAbs: Bool,
+        _ isFixed: Bool,
+        _ isAbs: Bool,
+        _ wasAnchor: Bool,
+        _ isAnchor: Bool
+    ) {
+        if hadOldStyle {
+            removeOutOfFlowBoxesIfNeededOnStyleChangeImpl(wasFixed, wasAbs, isFixed, isAbs)
+        }
+
+        if isAnchor {
+            view().registerAnchor(self)
+        } else if hadOldStyle && wasAnchor {
+            view().unregisterAnchor(self)
+        }
+    }
+
+    /// C++ `RenderBoxModelObject::setSelectionStateSwift` implementation.
+    @cxx
+    @implementation
+    public func setSelectionStateSwift(_ state: WebCore.RenderObject.HighlightState) {
+        let obj = self as WebCore.RenderObject
+        if state == .Inside && obj.selectionState() != .None {
+            return
+        }
+
+        if (state == .Start && obj.selectionState() == .End)
+            || (state == .End && obj.selectionState() == .Start)
+        {
+            callRenderLayerModelObjectSetSelectionState(.Both)
+        } else {
+            callRenderLayerModelObjectSetSelectionState(state)
+        }
+
+        // FIXME: We should consider whether it is OK propagating to ancestor inline boxes.
+        // This is a workaround for http://webkit.org/b/32123
+        // The containing block can be null in case of an orphaned tree.
+        // FIXME: We should consider whether it is OK propagating to ancestor inline boxes.
+        // This is a workaround for http://webkit.org/b/32123
+        // The containing block can be null in case of an orphaned tree.
+        if let containingBlock = obj.containingBlockSwift(), !(containingBlock as WebCore.RenderObject).isRenderView() {
+            containingBlock.callSetSelectionState(state)
+        }
+    }
+
+    fileprivate func hasVisibleBoxDecorationStyleImpl() -> Bool {
+        hasBackground()
+            || self[.Style].borderHasVisibleBorderDecoration()
+            || self[.Style].hasBorderShape()
+            || self[.Style].hasUsedAppearance()
+            || !self[.Style].boxShadowIsNone()
+    }
+
+    /// C++ `RenderBoxModelObject::hasVisibleBoxDecorationStyle` implementation.
+    @cxx
+    @implementation
+    public func hasVisibleBoxDecorationStyle() -> Bool {
+        hasVisibleBoxDecorationStyleImpl()
+    }
+
+    /// C++ `RenderBoxModelObject::updateFromStyle` implementation.
+    @cxx
+    @implementation
+    public override func updateFromStyle() {
+        callRenderLayerModelObjectUpdateFromStyle()
+
+        // Set the appropriate bits for a box model object. Since all bits are cleared in styleWillChange,
+        // we only check for bits that could possibly be set to true.
+        // Set the appropriate bits for a box model object. Since all bits are cleared in styleWillChange,
+        // we only check for bits that could possibly be set to true.
+        let obj = self as WebCore.RenderObject
+        obj.setHasVisibleBoxDecorations(hasVisibleBoxDecorationStyleImpl())
+        obj.setInline(self[.Style].display().isInlineType())
+        obj.setPositionState(self[.Style].position())
+        obj.setHorizontalWritingMode(self[.Style].writingModeIsHorizontal())
+        obj.setPaintContainmentApplies(shouldApplyPaintContainment())
+        if obj.writingMode().isBlockFlipped() {
+            view().frameView().setHasFlippedBlockRenderers(true)
+        }
+    }
+
+    /// C++ `RenderBoxModelObject::containingBlockForAutoHeightDetectionImpl` implementation.
     @cxx
     @implementation
     public func containingBlockForAutoHeightDetectionImpl() -> WebCore.RenderObject.RendererSlot {
@@ -67,14 +205,14 @@ extension WebCore.RenderBoxModelObject {
             return WebCore.RenderObject.RendererSlot()
         }
 
-        if WebCore.RenderBoxModelObject.isOutOfFlowWithImplicitHeight(ancestor) {
+        if (ancestor as WebCore.RenderBoxModelObject).isOutOfFlowWithImplicitHeightImpl() {
             return WebCore.RenderObject.RendererSlot()
         }
 
         return WebCore.RenderObject.RendererSlot(ancestorObj)
     }
 
-    /// Determines the image decoding mode for drawing a bitmap image.
+    /// C++ `RenderBoxModelObject::decodingModeForImageDrawBody` implementation.
     @cxx
     @implementation
     public func decodingModeForImageDrawBody(
@@ -208,7 +346,11 @@ extension WebCore.RenderBoxModelObject {
                     return cb.contentBoxWidth()
                 }
                 // For grid items the containing block is the grid area, so offsets should be resolved against that.
-                return self.gridAreaContentDimensionForRelativeOffset(renderBox, true, cb.contentBoxWidth())
+                if let outer = renderBox.gridAreaContentWidth(cbObj.writingMode()).value, let dim = outer.value {
+                    return dim
+                }
+                assertionFailure()
+                return cb.contentBoxWidth()
             }
             if !leftIsAuto {
                 if !rightIsAuto && !cbObj.writingMode().isAnyLeftToRight() {
@@ -244,7 +386,11 @@ extension WebCore.RenderBoxModelObject {
                 return cb.contentBoxHeight()
             }
             // For grid items the containing block is the grid area, so offsets should be resolved against that.
-            return self.gridAreaContentDimensionForRelativeOffset(renderBox, false, cb.contentBoxHeight())
+            if let outer = renderBox.gridAreaContentHeight(cbObj.writingMode()).value, let dim = outer.value {
+                return dim
+            }
+            assertionFailure()
+            return cb.contentBoxHeight()
         }
         if !topIsAuto && (!topIsPercentOrCalc || containingBlockHasDefiniteHeight) {
             // FIXME: The computation of the available height is repeated later for "bottom".
@@ -260,17 +406,16 @@ extension WebCore.RenderBoxModelObject {
         return offset
     }
 
-    /// Computes the relative positioning offset for this box model object.
+    /// C++ `RenderBoxModelObject::relativePositionOffset` implementation.
     @cxx
     @implementation
     public func relativePositionOffset() -> WebCore.LayoutSize {
         relativePositionOffsetSwift()
     }
 
-    /// Computes the position relative to the offset parent starting from `startPoint`.
-    @cxx
-    @implementation
-    public func adjustedPositionRelativeToOffsetParent(_ startPoint: WebCore.LayoutPoint) -> WebCore.LayoutPoint {
+    fileprivate func adjustedPositionRelativeToOffsetParentImpl(
+        _ startPoint: WebCore.LayoutPoint
+    ) -> WebCore.LayoutPoint {
         let obj = self as WebCore.RenderObject
         // If the element is the HTML body element or doesn't have a parent
         // return 0 and stop this algorithm.
@@ -299,7 +444,7 @@ extension WebCore.RenderBoxModelObject {
 
             if !obj.isOutOfFlowPositioned() || obj.fragmentedFlowState() != .NotInsideFlow {
                 if obj.isRelativelyPositioned() {
-                    referencePoint.move(self.relativePositionOffset())
+                    referencePoint.move(self.relativePositionOffsetSwift())
                 } else if obj.isStickilyPositioned() {
                     referencePoint.move(self.stickyPositionOffsetSwift())
                 }
@@ -310,8 +455,10 @@ extension WebCore.RenderBoxModelObject {
                     let currentObj = current as WebCore.RenderObject
                     if currentObj.isRenderFragmentedFlow() {
                         // Translate from the flow into the column the point falls in.
-                        if let topLeft = multiColumnFlowFragmentTopLeft(currentObj, &referencePoint).value {
-                            referencePoint.moveBy(topLeft)
+                        if let flow = currentObj.asRenderMultiColumnFlow(),
+                            let fragment = flow.physicalTranslationFromFlowToFragment(&referencePoint)
+                        {
+                            referencePoint.moveBy(fragment.topLeftLocation())
                         }
                     } else if !obj.isOutOfFlowPositioned() {
                         if let renderBox = currentObj.asRenderBox() {
@@ -331,10 +478,14 @@ extension WebCore.RenderBoxModelObject {
         return referencePoint
     }
 
-    /// Computes sticky positioning constraints relative to the scrolling ancestor.
+    /// C++ `RenderBoxModelObject::adjustedPositionRelativeToOffsetParent` implementation.
     @cxx
     @implementation
-    public func computeStickyPositionConstraintsData(
+    public func adjustedPositionRelativeToOffsetParent(_ startPoint: WebCore.LayoutPoint) -> WebCore.LayoutPoint {
+        adjustedPositionRelativeToOffsetParentImpl(startPoint)
+    }
+
+    fileprivate func computeStickyPositionConstraintsDataImpl(
         _ constrainingRect: WebCore.FloatRect
     ) -> WebCore.RenderBoxModelObject.StickyConstraintsData {
         let obj = self as WebCore.RenderObject
@@ -520,10 +671,16 @@ extension WebCore.RenderBoxModelObject {
         return data
     }
 
-    /// Returns the constraining rectangle used for sticky positioning.
+    /// C++ `RenderBoxModelObject::computeStickyPositionConstraintsData` implementation.
     @cxx
     @implementation
-    public func constrainingRectForStickyPosition() -> WebCore.FloatRect {
+    public func computeStickyPositionConstraintsData(
+        _ constrainingRect: WebCore.FloatRect
+    ) -> WebCore.RenderBoxModelObject.StickyConstraintsData {
+        computeStickyPositionConstraintsDataImpl(constrainingRect)
+    }
+
+    fileprivate func constrainingRectForStickyPositionImpl() -> WebCore.FloatRect {
         let obj = self as WebCore.RenderObject
         let enclosingClippingLayer = hasLayer() ? layer()?.enclosingOverflowClipLayer(WebCore.ExcludeSelf) : nil
 
@@ -562,6 +719,13 @@ extension WebCore.RenderBoxModelObject {
         }
 
         return toFloatRect(view().frameView().rectForFixedPositionLayout())
+    }
+
+    /// C++ `RenderBoxModelObject::constrainingRectForStickyPosition` implementation.
+    @cxx
+    @implementation
+    public func constrainingRectForStickyPosition() -> WebCore.FloatRect {
+        constrainingRectForStickyPositionImpl()
     }
 
     private static func computeStickyOffsetSwift(
@@ -605,20 +769,20 @@ extension WebCore.RenderBoxModelObject {
     }
 
     func stickyPositionOffsetSwift() -> WebCore.LayoutSize {
-        let constrainingRect = self.constrainingRectForStickyPosition()
-        let data = computeStickyPositionConstraintsData(constrainingRect)
+        let constrainingRect = constrainingRectForStickyPositionImpl()
+        let data = computeStickyPositionConstraintsDataImpl(constrainingRect)
         // The sticky offset is physical, so we can just return the delta computed in absolute coords (though it may be wrong with transforms).
         return WebCore.RenderBoxModelObject.computeStickyOffsetSwift(data, constrainingRect)
     }
 
-    /// Computes the current sticky positioning offset.
+    /// C++ `RenderBoxModelObject::stickyPositionOffset` implementation.
     @cxx
     @implementation
     public func stickyPositionOffset() -> WebCore.LayoutSize {
         stickyPositionOffsetSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func offsetForInFlowPositionSwift() -> WebCore.LayoutSize {
         let obj = self as WebCore.RenderObject
         if obj.isRelativelyPositioned() {
@@ -632,28 +796,28 @@ extension WebCore.RenderBoxModelObject {
         return WebCore.LayoutSize()
     }
 
-    /// Computes the in-flow positioning offset for relative or sticky positioning.
+    /// C++ `RenderBoxModelObject::offsetForInFlowPosition` implementation.
     @cxx
     @implementation
     public func offsetForInFlowPosition() -> WebCore.LayoutSize {
         offsetForInFlowPositionSwift()
     }
 
-    /// Returns the horizontal offset relative to the offset parent.
+    /// C++ `RenderBoxModelObject::offsetLeft` implementation.
     @cxx
     @implementation
     public func offsetLeft() -> WebCore.LayoutUnit {
-        self.adjustedPositionRelativeToOffsetParent(self.firstFragmentBorderBoxRect().location()).x()
+        adjustedPositionRelativeToOffsetParentImpl(self.firstFragmentBorderBoxRect().location()).x()
     }
 
-    /// Returns the vertical offset relative to the offset parent.
+    /// C++ `RenderBoxModelObject::offsetTop` implementation.
     @cxx
     @implementation
     public func offsetTop() -> WebCore.LayoutUnit {
-        self.adjustedPositionRelativeToOffsetParent(self.firstFragmentBorderBoxRect().location()).y()
+        adjustedPositionRelativeToOffsetParentImpl(self.firstFragmentBorderBoxRect().location()).y()
     }
 
-    /// Returns whether a fixed background paints in local coordinates.
+    /// C++ `RenderBoxModelObject::fixedBackgroundPaintsInLocalCoordinates` implementation.
     @cxx
     @implementation
     public func fixedBackgroundPaintsInLocalCoordinates() -> Bool {
@@ -673,7 +837,105 @@ extension WebCore.RenderBoxModelObject {
         return backing.backgroundLayerPaintsFixedRootBackground()
     }
 
-    /// Returns the logical width of the containing block for content layout.
+    /// C++ `RenderBoxModelObject::borderObscuresBackgroundEdgeSwift` implementation.
+    @cxx
+    @implementation
+    public func borderObscuresBackgroundEdgeSwift(_ contextScale: WebCore.FloatSize) -> Bool {
+        let edges = borderEdgesForSwift()
+
+        // FIXME: for vertical text
+        // FIXME: for vertical text
+        if !edges.valueAt(.Top).obscuresBackgroundEdge(contextScale.height())
+            || !edges.valueAt(.Right).obscuresBackgroundEdge(contextScale.width())
+            || !edges.valueAt(.Bottom).obscuresBackgroundEdge(contextScale.height())
+            || !edges.valueAt(.Left).obscuresBackgroundEdge(contextScale.width())
+        {
+            return false
+        }
+
+        return true
+    }
+
+    /// C++ `RenderBoxModelObject::borderObscuresBackground` implementation.
+    @cxx
+    @implementation
+    public func borderObscuresBackground() -> Bool {
+        if !self[.Style].borderHasBorder() {
+            return false
+        }
+
+        // Bail if we have any border-image for now. We could look at the image alpha to improve this.
+        // Bail if we have any border-image for now. We could look at the image alpha to improve this.
+        if !self[.Style].borderImageSourceIsNone() {
+            return false
+        }
+
+        let edges = borderEdgesForSwift()
+
+        if !edges.valueAt(.Top).obscuresBackground()
+            || !edges.valueAt(.Right).obscuresBackground()
+            || !edges.valueAt(.Bottom).obscuresBackground()
+            || !edges.valueAt(.Left).obscuresBackground()
+        {
+            return false
+        }
+
+        return true
+    }
+
+    internal func borderShapeForContentClippingDirect(
+        _ borderBoxRect: WebCore.LayoutRect,
+        _ closedEdges: WebCore.BorderShape.BoolEdges
+    ) -> WebCore.BorderShape {
+        borderShapeForContentClippingSwift(borderBoxRect, closedEdges)
+    }
+
+    /// C++ `RenderBoxModelObject::borderShapeForContentClippingSwift` implementation.
+    @cxx
+    @implementation
+    public func borderShapeForContentClippingSwift(
+        _ borderBoxRect: WebCore.LayoutRect,
+        _ closedEdges: WebCore.BorderShape.BoolEdges
+    ) -> WebCore.BorderShape {
+        let contentBoxInsets = WebCore.BorderShape.LayoutUnitEdges(
+            self.borderTop() + self.paddingTop(),
+            self.borderRight() + self.paddingRight(),
+            self.borderBottom() + self.paddingBottom(),
+            self.borderLeft() + self.paddingLeft()
+        )
+
+        return shapeForBorderRectForSwift(borderBoxRect, contentBoxInsets, closedEdges)
+    }
+
+    /// C++ `RenderBoxModelObject::positionForPointSwift` implementation.
+    @cxx
+    @implementation
+    public func positionForPointSwift(
+        _ point: WebCore.LayoutPoint,
+        _ source: WebCore.HitTestSource,
+        _ fragment: WebCore.RenderFragmentContainer?
+    ) -> WebCore.PositionWithAffinity {
+        guard let containingBlock = (self as WebCore.RenderObject).containingBlockSwift() else {
+            return WebCore.PositionWithAffinity()
+        }
+        return (containingBlock as WebCore.RenderObject).callPositionForPoint(point, source, fragment)
+    }
+
+    fileprivate func hasRunningAcceleratedAnimationsImpl() -> Bool {
+        if let styleable = WebCore.Styleable.fromRenderer(self).value {
+            return styleable.hasRunningAcceleratedAnimations()
+        }
+        return false
+    }
+
+    /// C++ `RenderBoxModelObject::hasRunningAcceleratedAnimations` implementation.
+    @cxx
+    @implementation
+    public func hasRunningAcceleratedAnimations() -> Bool {
+        hasRunningAcceleratedAnimationsImpl()
+    }
+
+    /// C++ `RenderBoxModelObject::containingBlockLogicalWidthForContent` implementation.
     @cxx
     @implementation
     public func containingBlockLogicalWidthForContent() -> WebCore.LayoutUnit {
@@ -683,7 +945,7 @@ extension WebCore.RenderBoxModelObject {
         return WebCore.LayoutUnit()
     }
 
-    /// Registers an out-of-flow positioned box with this containing block.
+    /// C++ `RenderBoxModelObject::addOutOfFlowBox` implementation.
     @cxx
     @implementation
     public func addOutOfFlowBox(_ outOfFlowBox: WebCore.RenderBox) {
@@ -705,10 +967,113 @@ extension WebCore.RenderBoxModelObject {
         addOutOfFlowDescendantToMap(outOfFlowBox)
     }
 
-    /// Updates out-of-flow box registrations when containing block status changes on style update.
+    fileprivate func removeOutOfFlowBoxesImpl(
+        _ newContainingBlockCandidate: WebCore.RenderElement?,
+        _ containingBlockState: WebCore.RenderBoxModelObject.ContainingBlockState
+    ) {
+        let count = outOfFlowBoxCount()
+        if count == 0 {
+            return
+        }
+
+        var renderersToRemove: [WebCore.RenderBox] = []
+        renderersToRemove.reserveCapacity(Int(count))
+
+        if newContainingBlockCandidate == nil {
+            // We don't form containing block for these boxes anymore (either through style change or internal render tree shuffle)
+            // We don't form containing block for these boxes anymore (either through style change or internal render tree shuffle)
+            for index in 0..<count {
+                guard let renderer = outOfFlowBoxAt(index) else {
+                    continue
+                }
+                renderersToRemove.append(renderer)
+
+                markRendererAndParentForLayout(renderer)
+                let isAbsolutePositioned = (renderer as WebCore.RenderElement).isAbsolutelyPositioned()
+                // During style change we can't tell which ancestor is going to be the final containing block, so let's just mark the new candidate dirty.
+                // During style change we can't tell which ancestor is going to be the final containing block, so let's just mark the new candidate dirty.
+                var newContainingBlock = (self as WebCore.RenderObject).containingBlockSwift()
+                while let candidate = newContainingBlock {
+                    let candidateElem = candidate as WebCore.RenderElement
+                    if isAbsolutePositioned
+                        ? candidateElem.canContainAbsolutelyPositionedObjectsForSwift()
+                        : candidateElem.canContainFixedPositionObjectsForSwift()
+                    {
+                        break
+                    }
+                    newContainingBlock = (candidate as WebCore.RenderObject).containingBlockSwift()
+                }
+                if let newContainingBlock {
+                    (newContainingBlock as WebCore.RenderObject).setNeedsLayout()
+                }
+            }
+        } else if containingBlockState == .NewContainingBlock {
+            // Some of the positioned boxes are getting transferred over to newContainingBlockCandidate.
+            // Some of the positioned boxes are getting transferred over to newContainingBlockCandidate.
+            let candidateObj = newContainingBlockCandidate! as WebCore.RenderObject
+            for index in 0..<count {
+                guard let renderer = outOfFlowBoxAt(index) else {
+                    continue
+                }
+                if !(renderer as WebCore.RenderObject).isDescendantOf(candidateObj) {
+                    continue
+                }
+                renderersToRemove.append(renderer)
+                markRendererAndParentForLayout(renderer)
+            }
+        } else {
+            assertionFailure()
+            return
+        }
+
+        for renderer in renderersToRemove {
+            WebCore.RenderBoxModelObject.removeOutOfFlowBox(renderer)
+        }
+    }
+
+    /// C++ `RenderBoxModelObject::removeOutOfFlowBoxes` implementation.
     @cxx
     @implementation
-    public func removeOutOfFlowBoxesIfNeededOnStyleChangeBody(
+    public func removeOutOfFlowBoxes(
+        _ newContainingBlockCandidate: WebCore.RenderElement?,
+        _ containingBlockState: WebCore.RenderBoxModelObject.ContainingBlockState
+    ) {
+        removeOutOfFlowBoxesImpl(newContainingBlockCandidate, containingBlockState)
+    }
+
+    /// C++ `RenderBoxModelObject::markOutOfFlowBoxesForLayout` implementation.
+    @cxx
+    @implementation
+    public func markOutOfFlowBoxesForLayout(_ markingBehavior: WebCore.MarkingBehavior) {
+        let count = outOfFlowBoxCount()
+        if count == 0 {
+            return
+        }
+
+        for index in 0..<count {
+            if let descendant = outOfFlowBoxAt(index) {
+                (descendant as WebCore.RenderElement).setChildNeedsLayout(markingBehavior)
+            }
+        }
+    }
+
+    fileprivate func requiresLayerImpl() -> Bool {
+        let obj = self as WebCore.RenderObject
+        return obj.isPositioned()
+            || createsGroup()
+            || requiresRenderingConsolidationForViewTransition()
+            || hasRunningAcceleratedAnimationsImpl()
+            || self[.Style].willChangeCanCreateStackingContext()
+    }
+
+    /// C++ `RenderBoxModelObject::requiresLayer` implementation.
+    @cxx
+    @implementation
+    public override func requiresLayer() -> Bool {
+        requiresLayerImpl()
+    }
+
+    fileprivate func removeOutOfFlowBoxesIfNeededOnStyleChangeImpl(
         _ wasContainingBlockForFixedContent: Bool,
         _ wasContainingBlockForAbsoluteContent: Bool,
         _ isContainingBlockForFixedContent: Bool,
@@ -728,14 +1093,14 @@ extension WebCore.RenderBoxModelObject {
             || (wasContainingBlockForAbsoluteContent && !isContainingBlockForAbsoluteContent)
         {
             // We are no longer the containing block for out-of-flow descendants.
-            containingBlockForOutOfFlowBoxes.removeOutOfFlowBoxes(nil, .NewContainingBlock)
+            containingBlockForOutOfFlowBoxes.removeOutOfFlowBoxesImpl(nil, .NewContainingBlock)
         }
 
         if !wasContainingBlockForFixedContent && isContainingBlockForFixedContent {
             // We are a new containing block for all out-of-flow boxes. Find first ancestor that has our fixed positioned boxes and remove them.
             // They will be inserted into our positioned objects list during their static position layout.
             if let containingBlock = WebCore.RenderObject.containingBlockForPositionTypeSwift(.Fixed, obj) {
-                containingBlock.removeOutOfFlowBoxes(self, .NewContainingBlock)
+                (containingBlock as WebCore.RenderBoxModelObject).removeOutOfFlowBoxesImpl(self, .NewContainingBlock)
             }
         }
 
@@ -744,35 +1109,55 @@ extension WebCore.RenderBoxModelObject {
             // Remove our absolutely positioned descendants from their current containing block.
             // They will be inserted into our positioned objects list during layout.
             if let containingBlock = WebCore.RenderObject.containingBlockForPositionTypeSwift(.Absolute, obj) {
-                containingBlock.removeOutOfFlowBoxes(self, .NewContainingBlock)
+                (containingBlock as WebCore.RenderBoxModelObject).removeOutOfFlowBoxesImpl(self, .NewContainingBlock)
             }
         }
     }
 
-    @inline(__always)
+    /// C++ `RenderBoxModelObject::removeOutOfFlowBoxesIfNeededOnStyleChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func removeOutOfFlowBoxesIfNeededOnStyleChangeSwift(
+        _ wasFixed: Bool,
+        _ wasAbs: Bool,
+        _ isFixed: Bool,
+        _ isAbs: Bool
+    ) {
+        removeOutOfFlowBoxesIfNeededOnStyleChangeImpl(wasFixed, wasAbs, isFixed, isAbs)
+    }
+
+    @inline(always)
     func isPaintOffsetCacheEnabledSwift() -> Bool {
         isPaintOffsetCacheEnabled()
     }
 
-    @inline(__always)
+    @inline(always)
     func layoutStatePaintOffsetSwift() -> WebCore.LayoutSize {
         layoutStatePaintOffset()
     }
 
-    @inline(__always)
+    @inline(always)
     func layerOffsetForInFlowPositionSwift() -> WebCore.LayoutSize {
         layerOffsetForInFlowPosition()
     }
 
-    @inline(__always)
+    @inline(always)
     func translateMultiColumnFlowVisibleRectLocationSwift(
         _ box: WebCore.RenderBox,
         _ rectLocation: inout WebCore.LayoutPoint
     ) -> WebCore.RenderBox? {
-        translateMultiColumnFlowVisibleRectLocation(box, &rectLocation)
+        guard let columnFlow = (self as WebCore.RenderObject).asRenderMultiColumnFlow() else {
+            return nil
+        }
+        var physicalPoint = box.blockStartRelativeToPhysical(rectLocation)
+        guard let fragment = columnFlow.physicalTranslationFromFlowToFragment(&physicalPoint) else {
+            return nil
+        }
+        rectLocation = fragment.physicalToBlockStartRelative(physicalPoint)
+        return fragment
     }
 
-    @inline(__always)
+    @inline(always)
     func computeVisibleRectsUsingPaintOffsetInlineSwift(
         _ rects: WebCore.RenderObject.RepaintRects
     ) -> WebCore.RenderObject.RepaintRects {
@@ -808,7 +1193,7 @@ extension WebCore.RenderBoxModelObject {
         return computeVisibleRectsUsingPaintOffsetInlineSwift(rects)
     }
 
-    /// Computes visible repaint rectangles using the cached layout state paint offset.
+    /// C++ `RenderBoxModelObject::computeVisibleRectsUsingPaintOffset` implementation.
     @cxx
     @implementation
     public func computeVisibleRectsUsingPaintOffset(
@@ -817,7 +1202,7 @@ extension WebCore.RenderBoxModelObject {
         computeVisibleRectsUsingPaintOffsetInlineSwift(rects)
     }
 
-    /// Converts a child's block-start-relative point to physical coordinates.
+    /// C++ `RenderBoxModelObject::blockStartRelativeToPhysicalForChild` implementation.
     @cxx
     @implementation
     public func blockStartRelativeToPhysicalForChild(
@@ -843,9 +1228,30 @@ extension WebCore.RenderBoxModelObject {
         )
     }
 
+    /// C++ `RenderBoxModelObject::paddingBoxLogicalHeightSwift` implementation.
+    @cxx
+    @implementation
+    public func paddingBoxLogicalHeightSwift() -> WebCore.LayoutUnit {
+        let obj = self as WebCore.RenderObject
+        let boxRect = self.borderBoxRectInContainer()
+        var logicalHeight = obj.isHorizontalWritingMode() ? boxRect.height() : boxRect.width()
+        logicalHeight -= (self.borderBefore() + self.borderAfter())
+        return logicalHeight
+    }
+
+    /// C++ `RenderBoxModelObject::availableLogicalHeightForPercentageComputation` implementation.
+    @cxx
+    @implementation
+    public func availableLogicalHeightForPercentageComputation() -> WebCore.RenderBox.OptionalLayoutUnit {
+        assert((self as WebCore.RenderObject).isInlineBox())
+        // Percentages of out-of-flow boxes resolve against the padding box of their containing block.
+        // Percentages of out-of-flow boxes resolve against the padding box of their containing block.
+        return WebCore.RenderBox.OptionalLayoutUnit(self.paddingBoxLogicalHeight())
+    }
+
     // An inline box is only ever the containing block of out-of-flow boxes, so its geometry here is that of the containing block
     // rectangle it forms (see paddingBoxLogicalWidth() and paddingBoxLogicalHeight()).
-    /// Returns the physical padding box width for an inline box.
+    /// C++ `RenderBoxModelObject::paddingBoxWidth` implementation.
     @cxx
     @implementation
     public func paddingBoxWidth() -> WebCore.LayoutUnit {
@@ -854,7 +1260,7 @@ extension WebCore.RenderBoxModelObject {
         return obj.isHorizontalWritingMode() ? self.paddingBoxLogicalWidth() : self.paddingBoxLogicalHeight()
     }
 
-    /// Returns the physical padding box height for an inline box.
+    /// C++ `RenderBoxModelObject::paddingBoxHeight` implementation.
     @cxx
     @implementation
     public func paddingBoxHeight() -> WebCore.LayoutUnit {
@@ -863,7 +1269,7 @@ extension WebCore.RenderBoxModelObject {
         return obj.isHorizontalWritingMode() ? self.paddingBoxLogicalHeight() : self.paddingBoxLogicalWidth()
     }
 
-    /// Returns the logical content box width for an inline box.
+    /// C++ `RenderBoxModelObject::contentBoxLogicalWidth` implementation.
     @cxx
     @implementation
     public func contentBoxLogicalWidth() -> WebCore.LayoutUnit {
@@ -872,7 +1278,7 @@ extension WebCore.RenderBoxModelObject {
         return result.rawValue() > 0 ? result : WebCore.LayoutUnit()
     }
 
-    /// Returns the logical content box height for an inline box.
+    /// C++ `RenderBoxModelObject::contentBoxLogicalHeight` implementation.
     @cxx
     @implementation
     public func contentBoxLogicalHeight() -> WebCore.LayoutUnit {
@@ -881,28 +1287,28 @@ extension WebCore.RenderBoxModelObject {
         return result.rawValue() > 0 ? result : WebCore.LayoutUnit()
     }
 
-    /// Returns the physical content box width.
+    /// C++ `RenderBoxModelObject::contentBoxWidth` implementation.
     @cxx
     @implementation
     public func contentBoxWidth() -> WebCore.LayoutUnit {
         (self as WebCore.RenderObject).isHorizontalWritingMode() ? self.contentBoxLogicalWidth() : self.contentBoxLogicalHeight()
     }
 
-    /// Returns the physical content box height.
+    /// C++ `RenderBoxModelObject::contentBoxHeight` implementation.
     @cxx
     @implementation
     public func contentBoxHeight() -> WebCore.LayoutUnit {
         (self as WebCore.RenderObject).isHorizontalWritingMode() ? self.contentBoxLogicalHeight() : self.contentBoxLogicalWidth()
     }
 
-    /// Returns the physical content box size.
+    /// C++ `RenderBoxModelObject::contentBoxSize` implementation.
     @cxx
     @implementation
     public func contentBoxSize() -> WebCore.LayoutSize {
         WebCore.LayoutSize(self.contentBoxWidth(), self.contentBoxHeight())
     }
 
-    /// Returns the available logical height for percentage resolution.
+    /// C++ `RenderBoxModelObject::availableLogicalHeight` implementation.
     @cxx
     @implementation
     public func availableLogicalHeight(_ heightType: WebCore.AvailableLogicalHeightType) -> WebCore.LayoutUnit {
@@ -913,14 +1319,14 @@ extension WebCore.RenderBoxModelObject {
         return self.paddingBoxLogicalHeight() + self.borderBefore() + self.borderAfter()
     }
 
-    /// Returns whether this object has a definite logical height.
+    /// C++ `RenderBoxModelObject::hasDefiniteLogicalHeight` implementation.
     @cxx
     @implementation
     public func hasDefiniteLogicalHeight() -> Bool {
         self.availableLogicalHeightForPercentageComputation().value != nil
     }
 
-    /// Returns whether style alone implies a definite logical height for percentage resolution.
+    /// C++ `RenderBoxModelObject::hasDefiniteLogicalHeightForPercentageResolutionFromStyle` implementation.
     @cxx
     @implementation
     public func hasDefiniteLogicalHeightForPercentageResolutionFromStyle() -> Bool {
@@ -928,7 +1334,7 @@ extension WebCore.RenderBoxModelObject {
         return true
     }
 
-    /// Computes the offset from the given container renderer.
+    /// C++ `RenderBoxModelObject::offsetFromContainerBody` implementation.
     @cxx
     @implementation
     public func offsetFromContainerBody(
@@ -952,6 +1358,53 @@ extension WebCore.RenderBoxModelObject {
         return offset
     }
 
+    /// C++ `RenderBoxModelObject::localRectsForRepaint` implementation.
+    @cxx
+    @implementation
+    public override func localRectsForRepaint(
+        _ outlineBounds: WebCore.RepaintOutlineBounds
+    ) -> WebCore.RenderObject.RepaintRects {
+        // RepaintOutlineBounds is unused for inlines.
+        // RepaintOutlineBounds is unused for inlines.
+
+        // Only first-letter renderers are allowed in here during layout. They mutate the tree triggering repaints.
+        // Only first-letter renderers are allowed in here during layout. They mutate the tree triggering repaints.
+        #if DEBUG
+        let obj = self as WebCore.RenderObject
+        let insideSelfPaintingInlineBox = { () -> Bool in
+            if hasSelfPaintingLayer() {
+                return true
+            }
+            let containingBlock = obj.containingBlockSwift().map { $0 as WebCore.RenderObject }
+            var ancestor = obj.parent()
+            while let current = ancestor {
+                if let containingBlock, WebCore.RenderObject.isSameRenderer(current, containingBlock) {
+                    break
+                }
+                if (current as WebCore.RenderObject).hasSelfPaintingLayer() {
+                    return true
+                }
+                ancestor = (current as WebCore.RenderObject).parent()
+            }
+            return false
+        }
+        assert(
+            !isPaintOffsetCacheEnabled()
+                || self[.Style].pseudoElementType().value == .FirstLetter
+                || insideSelfPaintingInlineBox()
+        )
+        #endif
+
+        if !hasContainingLineLayout() {
+            return WebCore.RenderObject.RepaintRects(WebCore.LayoutRect(), .init())
+        }
+
+        var repaintRect = self.visualOverflowRect()
+        repaintRect.inflate(WebCore.LayoutUnit(Double((self as WebCore.RenderObject).usedStyleOutlineSizeSwift())))
+        return WebCore.RenderObject.RepaintRects(repaintRect, .init())
+    }
+
+    /// C++ `RenderBoxModelObject::rectWithOutlineForRepaint` implementation.
     @cxx
     @implementation
     public override func rectWithOutlineForRepaint(

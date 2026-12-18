@@ -227,6 +227,7 @@ public:
     SWIFT_UNSAFE void setSelectionState(HighlightState) override;
 
     bool hasRunningAcceleratedAnimations() const;
+    RendererSlot firstContentfulChildSwift() const;
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const override;
 
@@ -297,15 +298,27 @@ private:
     RendererSlot containingBlockForAutoHeightDetectionImpl() const;
     DecodingMode decodingModeForImageDrawBody(const BitmapImage*, PaintBehaviorFlags, DecodingMode elementDecodingMode) const;
     StickyConstraintsData computeStickyPositionConstraintsData(FloatRect constrainingRect) const;
-    void removeOutOfFlowBoxesIfNeededOnStyleChangeBody(bool wasFixed, bool wasAbs, bool isFixed, bool isAbs);
+    void styleWillChangeSwift(Style::Difference, bool hadOldStyle, bool wasFixed, bool wasAbs, bool isFixed, bool isAbs, bool wasAnchor, bool isAnchor);
+    void setSelectionStateSwift(HighlightState);
+    LayoutUnit paddingBoxLogicalHeightSwift() const;
+    bool borderObscuresBackgroundEdgeSwift(FloatSize) const;
+    BorderShape borderShapeForContentClippingSwift(LayoutRect, RectEdges<bool>) const;
+    PositionWithAffinity positionForPointSwift(LayoutPoint, HitTestSource, const RenderFragmentContainer*) const;
+    void removeOutOfFlowBoxesIfNeededOnStyleChangeSwift(bool wasFixed, bool wasAbs, bool isFixed, bool isAbs);
+    void callRenderLayerModelObjectSetSelectionState(HighlightState);
+    void callSetSelectionState(HighlightState);
+    void callRenderLayerModelObjectUpdateFromStyle();
+    BorderEdges borderEdgesForSwift() const;
+    BorderShape shapeForBorderRectForSwift(LayoutRect, RectEdges<LayoutUnit>, RectEdges<bool>) const;
+    size_t outOfFlowBoxCount() const;
+    RenderBox* outOfFlowBoxAt(size_t) const;
+    bool hasContainingLineLayout() const;
     LayoutSize offsetFromContainerBody(const RenderElement&, LayoutPoint) const;
     static void applyStickyConstraintsData(StickyPositionViewportConstraints&, const StickyConstraintsData&, FloatRect constrainingRect);
-    static bool isOutOfFlowWithImplicitHeight(const RenderBoxModelObject&);
     inline uint16_t insetEdgeKinds() const;
     LayoutUnit evaluateInsetLength(BoxSide, LayoutUnit referenceSize) const;
     float evaluateInsetFloat(BoxSide, float referenceSize) const;
     LayoutBoxExtent stickyMinMargin(LayoutUnit maxWidth) const;
-    LayoutUnit gridAreaContentDimensionForRelativeOffset(const RenderBox&, bool isWidth, LayoutUnit fallback) const;
     bool bitmapImageMayOverlapOtherClients(const BitmapImage&) const;
     void addOutOfFlowDescendantToMap(RenderBox&) const;
     inline bool isPaintOffsetCacheEnabled() const; // Defined in RenderCoreSwiftViews.h.
@@ -314,8 +327,6 @@ private:
     std::optional<LayoutRect> layoutStateClipRect() const;
     inline LayoutSize layerOffsetForInFlowPosition() const; // Defined in RenderCoreSwiftViews.h.
     static inline FloatRect localToContainerBoundingBox(const RenderObject&, LayoutRect, const RenderBox* container, OptionSet<MapCoordinatesMode>); // Defined in RenderCoreSwiftViews.h.
-    std::optional<LayoutPoint> multiColumnFlowFragmentTopLeft(const RenderObject&, LayoutPoint& referencePoint) const;
-    const RenderBox* translateMultiColumnFlowVisibleRectLocation(const RenderBox&, LayoutPoint& rectLocation) const;
     void verifyDefiniteHeightConsistencyIfEnabled(const RenderBox& containingBlock, bool hasDefiniteHeightByStyleOnly) const;
 
     // Swift retains, releases and receives one as it does a RenderObject.

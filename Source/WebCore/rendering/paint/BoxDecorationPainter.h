@@ -30,36 +30,66 @@
 #pragma once
 
 #include "RenderBoxModelObject.h"
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
 class GraphicsContext;
+class LentGraphicsContext;
+class PaintInfoView;
 class RenderBox;
 class RenderTable;
 class RenderTableCell;
 class RenderView;
 struct PaintInfo;
 
+namespace Style {
+enum class ShadowStyle : bool;
+}
+
 namespace Paint {
 
 class BoxDecorationPainter {
 public:
-    BoxDecorationPainter(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
+    SWIFT_UNAVAILABLE_IN_SWIFT BoxDecorationPainter(RenderBox&, PaintInfo&, const LayoutPoint& paintOffset);
 
     void paintBoxDecorations();
 
 private:
-    void paintTableDecorations(RenderTable&);
-    void paintTableCellDecorations(RenderTableCell&);
-    void paintViewBackground(RenderView&);
+    struct FirstBackgroundLayerInfo {
+        FillAttachment attachment;
+        bool hasImage;
+        bool hasOpaqueRepeatingRenderableImage;
+    };
 
-    BleedAvoidance determineBleedAvoidance() const;
-    bool backgroundHasOpaqueTopLayer() const;
+    struct TableDecorationInfo {
+        bool isHiddenEmptyCell;
+        bool collapseBorders;
+    };
 
-    const CheckedRef<RenderBox> m_renderer;
-    PaintInfo& m_paintInfo;
+    enum class ThemePaintKind : uint8_t {
+        Renderer,
+        Decorations,
+        BorderOnly,
+    };
+
+    static void paintBoxDecorationsImpl(RenderBox&, NOESCAPE PaintInfoView, LayoutPoint);
+
+    // FIXME: Remove these C++ style/table/theme helpers once RenderTable, RenderTableCell, RenderTheme, and Style::ComputedStyle are directly importable in Swift.
+    static TableDecorationInfo tableDecorationInfo(const RenderBox&);
+    static LayoutRect adjustedPaintRect(RenderBox&, LayoutRect, bool applyTheme);
+    static bool themeMayNeedBleedAvoidance(const RenderBox&);
+    static bool paintTheme(RenderBox&, NOESCAPE PaintInfoView, LayoutRect, ThemePaintKind);
+    static bool rendererHasVisibleOpaqueUntransformedStyle(const RenderElement&);
+    static FirstBackgroundLayerInfo firstBackgroundLayerInfo(const RenderBox&);
+    static void paintBoxShadow(RenderBox&, NOESCAPE PaintInfoView, LayoutRect, Style::ShadowStyle);
+    static void paintBorder(const RenderBox&, NOESCAPE PaintInfoView, LayoutRect, BleedAvoidance);
+    static void paintTableBackgroundsBehindCell(RenderBox&, NOESCAPE PaintInfoView, LayoutPoint);
+
+    SWIFT_UNAVAILABLE_IN_SWIFT const CheckedRef<RenderBox> m_renderer;
+    SWIFT_UNAVAILABLE_IN_SWIFT PaintInfo& m_paintInfo;
     const LayoutPoint m_paintOffset;
-};
+} SWIFT_PRIVATE_FILEID("WebCore/BoxDecorationPainter.swift");
 
 } // namespace Paint
 } // namespace WebCore

@@ -50,20 +50,20 @@ private func toFloatRect(_ rect: WebCore.LayoutRect) -> WebCore.FloatRect {
     WebCore.FloatRect(rect.x().toFloat(), rect.y().toFloat(), rect.width().toFloat(), rect.height().toFloat())
 }
 
-@inline(__always)
+@inline(always)
 private func saturatingAddInt32(_ a: Int32, _ b: Int32) -> Int32 {
     let (sum, overflow) = a.addingReportingOverflow(b)
     return overflow ? (a >= 0 ? Int32.max : Int32.min) : sum
 }
 
-@inline(__always)
+@inline(always)
 private func saturatingSubInt32(_ a: Int32, _ b: Int32) -> Int32 {
     let (diff, overflow) = a.subtractingReportingOverflow(b)
     return overflow ? (a >= 0 ? Int32.max : Int32.min) : diff
 }
 
 extension WebCore.LayoutRect {
-    @inline(__always)
+    @inline(always)
     mutating func intersectSwift(_ other: WebCore.LayoutRect) -> Bool {
         let ax = x().rawValue()
         let ay = y().rawValue()
@@ -90,7 +90,7 @@ extension WebCore.LayoutRect {
         return true
     }
 
-    @inline(__always)
+    @inline(always)
     mutating func edgeInclusiveIntersectSwift(_ other: WebCore.LayoutRect) -> Bool {
         let ax = x().rawValue()
         let ay = y().rawValue()
@@ -119,17 +119,17 @@ extension WebCore.LayoutRect {
 }
 
 extension WebCore.RenderObject.RepaintRects {
-    @inline(__always)
+    @inline(always)
     mutating func intersectSwift(_ clipRect: WebCore.LayoutRect) -> Bool {
         clippedOverflowRect.intersectSwift(clipRect)
     }
 
-    @inline(__always)
+    @inline(always)
     mutating func edgeInclusiveIntersectSwift(_ clipRect: WebCore.LayoutRect) -> Bool {
         clippedOverflowRect.edgeInclusiveIntersectSwift(clipRect)
     }
 
-    @inline(__always)
+    @inline(always)
     mutating func moveSwift(_ size: WebCore.LayoutSize) {
         if size.isZero() {
             return
@@ -141,7 +141,7 @@ extension WebCore.RenderObject.RepaintRects {
         }
     }
 
-    @inline(__always)
+    @inline(always)
     mutating func moveBySwift(_ offset: WebCore.LayoutPoint) {
         if offset.x().rawValue() == 0 && offset.y().rawValue() == 0 {
             return
@@ -163,7 +163,7 @@ extension WebCore.RenderObject {
         }
 
         if renderObject.isRenderTextControl(), let box = renderObject.asRenderBox() {
-            if !box.isFlexItem() && !box.isGridItem() && !renderObject.isFieldSizingContent() {
+            if !box.isFlexItem() && !box.isGridItem() && renderObject[.Style].fieldSizing() != .Content {
                 // Flexing type of layout systems may compute different size than what input's preferred width is which won't happen unless they run their layout as well.
                 return true
             }
@@ -183,7 +183,7 @@ extension WebCore.RenderObject {
             return false
         }
 
-        if renderObject.hasAutoOrPercentHeightOrAutoWidthForLayoutBoundary() {
+        if renderObject[.Style].hasAutoOrPercentHeightOrAutoWidth() {
             return false
         }
 
@@ -196,7 +196,7 @@ extension WebCore.RenderObject {
             return false
         }
 
-        if !renderObject.createsNewFormattingContextForLayoutBoundary() {
+        if !(renderObject.asRenderBlock()?.createsNewFormattingContext() ?? false) {
             return false
         }
 
@@ -344,7 +344,7 @@ extension WebCore.RenderObject {
         return nil
     }
 
-    @inline(__always)
+    @inline(always)
     func enclosingLayerSwift() -> WebCore.RenderLayer? {
         enclosingLayerModelObjectSwift()?.layer()
     }
@@ -676,7 +676,8 @@ extension WebCore.RenderObject {
         return result
     }
 
-    private func containerForRepaintSwift() -> (
+    @inline(always)
+    func containerForRepaintSwift() -> (
         fullRepaintIsScheduled: Bool,
         renderer: WebCore.RenderLayerModelObject?,
         usesCompositing: Bool,
@@ -753,7 +754,7 @@ extension WebCore.RenderObject {
             }
 
             let rendererHasOutlineAutoAncestor = current.hasOutlineAutoAncestor() || originalRenderer.hasOutlineAutoAncestor()
-            assert(rendererHasOutlineAutoAncestor || originalRenderer.isOutlineStyleAuto())
+            assert(rendererHasOutlineAutoAncestor || originalRenderer[.Style].outlineStyle() == .Auto)
             if WebCore.RenderObject.isSameRenderer(originalRenderer, repaintContainerRef) && rendererHasOutlineAutoAncestor {
                 repaintRectNeedsConverting = true
             }
@@ -792,12 +793,12 @@ extension WebCore.RenderObject {
         assertionFailure()
     }
 
-    @inline(__always)
-    private func repaintUsingContainerSwift(
+    @inline(always)
+    internal func repaintUsingContainerSwift(
         _ repaintContainerArg: borrowing WebCore.RenderLayerModelObject?,
         _ r: WebCore.LayoutRect,
-        _ clipRepaintToLayer: WebCore.RenderObject.ClipRepaintToLayer,
-        _ rectIsPartial: WebCore.RenderObject.RepaintRectIsPartial,
+        _ clipRepaintToLayer: WebCore.RenderObject.ClipRepaintToLayer = .Yes,
+        _ rectIsPartial: WebCore.RenderObject.RepaintRectIsPartial = .No,
         usesCompositing: Bool? = nil
     ) {
         if r.isEmpty() {
@@ -886,17 +887,17 @@ extension WebCore.RenderObject {
             | WebCore.VisibleRectContext.Option.ApplyCompositedContainerScrolls.rawValue
     }
 
-    @inline(__always)
+    @inline(always)
     func layoutDeltaSwift() -> WebCore.LayoutSize {
         layoutDelta()
     }
 
-    @inline(__always)
+    @inline(always)
     func setOutOfFlowChildNeedsLayoutSwift(_ value: Bool) {
         setStateFlagForSwift(.OutOfFlowChildNeedsLayout, value)
     }
 
-    @inline(__always)
+    @inline(always)
     func localRectsForRepaintSwift(_ repaintOutlineBounds: WebCore.RepaintOutlineBounds) -> WebCore.RenderObject.RepaintRects {
         if isRenderBox(), !isRenderReplaced(), !isRenderTableCell(), let box = asRenderBox() {
             return box.localRectsForRepaintBoxSwift(repaintOutlineBounds)
@@ -904,7 +905,7 @@ extension WebCore.RenderObject {
         return callLocalRectsForRepaint(repaintOutlineBounds)
     }
 
-    @inline(__always)
+    @inline(always)
     func computeRectForRepaintSwift(
         _ rect: WebCore.LayoutRect,
         _ repaintContainer: borrowing WebCore.RenderLayerModelObject?
@@ -920,7 +921,7 @@ extension WebCore.RenderObject {
         return result.value.clippedOverflowRect
     }
 
-    @inline(__always)
+    @inline(always)
     func clippedOverflowRectForRepaintSwift(
         _ repaintContainer: borrowing WebCore.RenderLayerModelObject?
     ) -> WebCore.LayoutRect {
@@ -1014,7 +1015,7 @@ extension WebCore.RenderObject {
         )
     }
 
-    private func repaintRectangleSwift(
+    fileprivate func repaintRectangleSwift(
         _ repaintRect: WebCore.LayoutRect,
         _ shouldClipToLayer: WebCore.RenderObject.ClipRepaintToLayer,
         _ forceRepaint: WebCore.RenderObject.ForceRepaint,
@@ -1584,7 +1585,7 @@ extension WebCore.RenderObject {
         mapAbsoluteToLocalPointSwift(mode, transformState, allowVirtualDispatch: false)
     }
 
-    @inline(__always)
+    @inline(always)
     func shouldUseTransformFromContainerSwift(_ containerObject: WebCore.RenderElement?) -> Bool {
         if isTransformed() {
             return true
@@ -1671,12 +1672,12 @@ extension WebCore.RenderObject {
         return transform
     }
 
-    @inline(__always)
+    @inline(always)
     func usedStyleOutlineSizeSwift() -> Float {
         usedStyleOutlineSize()
     }
 
-    @inline(__always)
+    @inline(always)
     func participatesInPreserve3DSwift() -> Bool {
         hasLayer() && (asRenderLayerModelObject()?.layer()?.participatesInPreserve3D() ?? false)
     }
@@ -1886,7 +1887,7 @@ extension WebCore.RenderObject {
         return currentParent
     }
 
-    @inline(__always)
+    @inline(always)
     func containerSwift(
         _ repaintContainer: borrowing WebCore.RenderLayerModelObject?,
         _ repaintContainerSkipped: inout Bool
@@ -1904,7 +1905,7 @@ extension WebCore.RenderObject {
         return containerSlowSwift(repaintContainer, &repaintContainerSkipped, position)
     }
 
-    @inline(__always)
+    @inline(always)
     func containerSwift() -> WebCore.RenderElement? {
         var skipped = false
         return containerSwift(nil, &skipped)
@@ -2183,7 +2184,7 @@ extension WebCore.RenderObject {
 }
 
 extension WebCore.RenderBox {
-    @inline(__always)
+    @inline(always)
     func localRectsForRepaintBoxSwift(_ repaintOutlineBounds: WebCore.RepaintOutlineBounds) -> WebCore.RenderObject.RepaintRects {
         if (self as WebCore.RenderElement).isInsideEntirelyHiddenLayer() {
             return WebCore.RenderObject.RepaintRects(WebCore.LayoutRect(), .init())
@@ -2201,7 +2202,7 @@ extension WebCore.RenderBox {
         return WebCore.RenderObject.RepaintRects(overflowRect, .init())
     }
 
-    @inline(__always)
+    @inline(always)
     func applyCachedClipAndScrollPositionSwift(
         _ rects: inout WebCore.RenderObject.RepaintRects,
         _ container: borrowing WebCore.RenderLayerModelObject?,
@@ -2281,5 +2282,1021 @@ extension WebCore.RenderBox {
             rects.blockStartRelativeToPhysical(borderBoxSize(), isHorizontalWritingMode())
         }
         return intersects
+    }
+}
+
+// MARK: - Selection Geometry Helpers
+
+@inline(always)
+private func intervalsSufficientlyOverlap(_ startA: Int32, _ endA: Int32, _ startB: Int32, _ endB: Int32) -> Bool {
+    if endA <= startA || endB <= startB {
+        return false
+    }
+
+    let sufficientOverlap: Float = 0.75
+
+    let lengthA = endA - startA
+    let lengthB = endB - startB
+
+    let maxStart = max(startA, startB)
+    let minEnd = min(endA, endB)
+
+    if maxStart > minEnd {
+        return false
+    }
+
+    return Float(minEnd - maxStart) >= sufficientOverlap * Float(min(lengthA, lengthB))
+}
+
+@inline(always)
+private func adjustLineHeightOfSelectionGeometries(
+    _ geometries: inout [WebCore.SelectionGeometry],
+    _ numberOfGeometries: Int,
+    _ lineNumber: Int32,
+    _ lineTop: Int32,
+    _ lineHeight: Int32
+) {
+    assert(geometries.count >= numberOfGeometries)
+    var i = numberOfGeometries
+    while i > 0 {
+        i -= 1
+        if geometries[i].lineNumber() != 0 {
+            break
+        }
+        if geometries[i].behavior() == .UseIndividualQuads {
+            continue
+        }
+        geometries[i].setLineNumber(lineNumber)
+        geometries[i].setLogicalTop(lineTop)
+        geometries[i].setLogicalHeight(lineHeight)
+    }
+}
+
+private func coalesceSelectionGeometries(
+    _ original: WebCore.SelectionGeometry,
+    _ previous: WebCore.SelectionGeometry
+) -> WebCore.SelectionGeometry {
+    var result = WebCore.SelectionGeometry(
+        WebCore.FloatQuad(WebCore.FloatRect(WebCore.unionRect(previous.rect(), original.rect()))),
+        .CoalesceBoundingRects,
+        original.isHorizontal(),
+        original.pageNumber()
+    )
+    result.setDirection(original.containsStart() || original.containsEnd() ? original.direction() : previous.direction())
+    result.setContainsStart(previous.containsStart() || original.containsStart())
+    result.setContainsEnd(previous.containsEnd() || original.containsEnd())
+    result.setIsFirstOnLine(previous.isFirstOnLine() || original.isFirstOnLine())
+    result.setIsLastOnLine(previous.isLastOnLine() || original.isLastOnLine())
+    return result
+}
+
+private func shouldRenderSelectionOnSeparateLineImpl(_ currentRenderer: WebCore.RenderObject?) -> Bool {
+    guard let currentRenderer else {
+        return false
+    }
+
+    if currentRenderer.isOutOfFlowPositioned() {
+        return true
+    }
+
+    if let blockFlow = currentRenderer.asRenderBlockFlow() {
+        return blockFlow.multiColumnFlow() != nil
+    }
+
+    return false
+}
+
+private func hasAncestorWithSelectionOnSeparateLineImpl(
+    _ descendant: WebCore.RenderObject?,
+    _ stayWithin: WebCore.RenderObject?
+) -> Bool {
+    var current = descendant
+    while let renderer = current {
+        if renderer.isOutOfFlowPositioned() {
+            return true
+        }
+        if renderer.isRenderMultiColumnFlow() {
+            return true
+        }
+        if let stayWithin, WebCore.RenderObject.isSameRenderer(renderer, stayWithin) {
+            break
+        }
+        current = renderer.parent()
+    }
+    return false
+}
+
+private func shouldRenderPreviousSelectionOnSeparateLineImpl(
+    _ previousRenderer: WebCore.RenderObject?,
+    _ stayWithin: WebCore.RenderObject?
+) -> Bool {
+    guard let previousRenderer, let stayWithin else {
+        return false
+    }
+    return hasAncestorWithSelectionOnSeparateLineImpl(previousRenderer, stayWithin)
+}
+
+@inline(always)
+private func areBoundaryPointsCloseEnoughToCoalesce(_ first: WebCore.FloatPoint, _ second: WebCore.FloatPoint) -> Bool {
+    let maxDistanceBetweenBoundaryPoints: Float = 8
+    let dx = first.x() - second.x()
+    let dy = first.y() - second.y()
+    return dx * dx + dy * dy <= maxDistanceBetweenBoundaryPoints * maxDistanceBetweenBoundaryPoints
+}
+
+private func coalesceSelectionGeometryWithAdjacentQuadsIfPossible(
+    _ current: inout WebCore.SelectionGeometry,
+    _ next: WebCore.SelectionGeometry
+) -> Bool {
+    let nextQuad = next.quad()
+    if nextQuad.isEmpty() {
+        return true
+    }
+
+    var currentQuad = current.quad()
+
+    let currentAngle = WebCore.rotatedBoundingRectWithMinimumAngleOfRotation(currentQuad, .init()).angleInRadians
+    let nextAngle = WebCore.rotatedBoundingRectWithMinimumAngleOfRotation(nextQuad, .init()).angleInRadians
+    let radiansPerDegree = Float.pi / 180.0
+    if abs(currentAngle - nextAngle) > radiansPerDegree {
+        return false
+    }
+
+    if !areBoundaryPointsCloseEnoughToCoalesce(currentQuad.p2Value(), nextQuad.p1Value())
+        || !areBoundaryPointsCloseEnoughToCoalesce(currentQuad.p3Value(), nextQuad.p4Value())
+    {
+        return false
+    }
+
+    currentQuad.setP2(nextQuad.p2Value())
+    currentQuad.setP3(nextQuad.p3Value())
+    current.setQuad(currentQuad)
+    current.setDirection(current.containsStart() || current.containsEnd() ? current.direction() : next.direction())
+    current.setContainsStart(current.containsStart() || next.containsStart())
+    current.setContainsEnd(current.containsEnd() || next.containsEnd())
+    current.setIsFirstOnLine(current.isFirstOnLine() || next.isFirstOnLine())
+    current.setIsLastOnLine(current.isLastOnLine() || next.isLastOnLine())
+    return true
+}
+
+private func canCoalesceGeometries(
+    _ visuallyContiguousBidiTextSelection: Bool,
+    _ first: WebCore.SelectionGeometry,
+    _ second: WebCore.SelectionGeometry
+) -> Bool {
+    let firstRect = first.rect()
+    let secondRect = second.rect()
+    if firstRect.intersects(secondRect) {
+        return true
+    }
+
+    if first.logicalTop() == second.logicalTop()
+        && first.isHorizontal() == second.isHorizontal()
+        && visuallyContiguousBidiTextSelection
+    {
+        if first.logicalLeftExtent() == second.logicalLeft() {
+            return true
+        }
+
+        if second.logicalLeftExtent() == first.logicalLeft() {
+            return true
+        }
+    }
+
+    return false
+}
+
+// MARK: - RepaintRects Transform Helpers
+
+extension WebCore.RenderObject.RepaintRects {
+    fileprivate mutating func transformImpl(_ matrix: WebCore.TransformationMatrix) {
+        clippedOverflowRect = matrix.mapRect(clippedOverflowRect)
+        if let outline = outlineBoundsRect.value {
+            outlineBoundsRect = .init(matrix.mapRect(outline))
+        }
+    }
+
+    fileprivate mutating func transformWithScaleImpl(_ matrix: WebCore.TransformationMatrix, _ deviceScaleFactor: Float) {
+        let identicalRects: Bool
+        if let outline = outlineBoundsRect.value {
+            identicalRects = outline == clippedOverflowRect
+        } else {
+            identicalRects = false
+        }
+
+        clippedOverflowRect = WebCore.LayoutRect(
+            WebCore.encloseRectToDevicePixels(matrix.mapRect(clippedOverflowRect), deviceScaleFactor)
+        )
+        if identicalRects {
+            outlineBoundsRect = .init(clippedOverflowRect)
+        } else if let outline = outlineBoundsRect.value {
+            outlineBoundsRect = .init(
+                WebCore.LayoutRect(WebCore.encloseRectToDevicePixels(matrix.mapRect(outline), deviceScaleFactor))
+            )
+        }
+    }
+}
+
+// MARK: - RenderObject Tree Traversal, Hit Testing, Positioning & Selection Geometries
+
+extension WebCore.RenderObject {
+    fileprivate func firstNonAnonymousAncestorImpl() -> WebCore.RenderElement? {
+        var ancestor = parent()
+        while let current = ancestor, (current as WebCore.RenderObject).isAnonymous() {
+            ancestor = (current as WebCore.RenderObject).parent()
+        }
+        return ancestor
+    }
+
+    /// C++ `RenderObject::firstNonAnonymousAncestorBody` implementation.
+    @cxx
+    @implementation
+    public func firstNonAnonymousAncestorBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(firstNonAnonymousAncestorImpl().map { $0 as WebCore.RenderObject }, false)
+    }
+
+    fileprivate func nextInPreOrderAfterChildrenImpl() -> WebCore.RenderObject? {
+        if let sibling = nextSibling() {
+            return sibling
+        }
+        var current: WebCore.RenderObject? = parent()
+        while let ancestor = current, ancestor.nextSibling() == nil {
+            current = ancestor.parent()
+        }
+        return current?.nextSibling()
+    }
+
+    /// C++ `RenderObject::nextInPreOrderAfterChildrenBody` implementation.
+    @cxx
+    @implementation
+    public func nextInPreOrderAfterChildrenBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(nextInPreOrderAfterChildrenImpl(), false)
+    }
+
+    fileprivate func nextInPreOrderImpl() -> WebCore.RenderObject? {
+        if let child = firstChildSlow() {
+            return child
+        }
+        return nextInPreOrderAfterChildrenImpl()
+    }
+
+    /// C++ `RenderObject::nextInPreOrderBody` implementation.
+    @cxx
+    @implementation
+    public func nextInPreOrderBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(nextInPreOrderImpl(), false)
+    }
+
+    fileprivate func nextInPreOrderAfterChildrenImpl(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject? {
+        if let stayWithin, WebCore.RenderObject.isSameRenderer(self, stayWithin) {
+            return nil
+        }
+
+        var current: WebCore.RenderObject = self
+        while true {
+            if let next = current.nextSibling() {
+                return next
+            }
+            guard let parentObj = current.parent() else {
+                return nil
+            }
+            if let stayWithin, WebCore.RenderObject.isSameRenderer(parentObj, stayWithin) {
+                return nil
+            }
+            current = parentObj
+        }
+    }
+
+    /// C++ `RenderObject::nextInPreOrderAfterChildrenWithStopBody` implementation.
+    @cxx
+    @implementation
+    public func nextInPreOrderAfterChildrenWithStopBody(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(nextInPreOrderAfterChildrenImpl(stayWithin), false)
+    }
+
+    fileprivate func nextInPreOrderImpl(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject? {
+        if let child = firstChildSlow() {
+            return child
+        }
+        return nextInPreOrderAfterChildrenImpl(stayWithin)
+    }
+
+    /// C++ `RenderObject::nextInPreOrderWithStopBody` implementation.
+    @cxx
+    @implementation
+    public func nextInPreOrderWithStopBody(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(nextInPreOrderImpl(stayWithin), false)
+    }
+
+    fileprivate func previousInPreOrderImpl() -> WebCore.RenderObject? {
+        if var sibling = previousSibling() {
+            while let last = sibling.lastChildSlow() {
+                sibling = last
+            }
+            return sibling
+        }
+        return parent()
+    }
+
+    /// C++ `RenderObject::previousInPreOrderBody` implementation.
+    @cxx
+    @implementation
+    public func previousInPreOrderBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(previousInPreOrderImpl(), false)
+    }
+
+    fileprivate func previousInPreOrderImpl(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject? {
+        if let stayWithin, WebCore.RenderObject.isSameRenderer(self, stayWithin) {
+            return nil
+        }
+        return previousInPreOrderImpl()
+    }
+
+    /// C++ `RenderObject::previousInPreOrderWithStopBody` implementation.
+    @cxx
+    @implementation
+    public func previousInPreOrderWithStopBody(_ stayWithin: WebCore.RenderObject?) -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(previousInPreOrderImpl(stayWithin), false)
+    }
+
+    fileprivate func childAtImpl(_ index: UInt32) -> WebCore.RenderObject? {
+        var child = firstChildSlow()
+        var i: UInt32 = 0
+        while let current = child, i < index {
+            child = current.nextSibling()
+            i += 1
+        }
+        return child
+    }
+
+    /// C++ `RenderObject::childAtBody` implementation.
+    @cxx
+    @implementation
+    public func childAtBody(_ index: UInt32) -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(childAtImpl(index), false)
+    }
+
+    fileprivate func firstLeafChildImpl() -> WebCore.RenderObject? {
+        var renderer = firstChildSlow()
+        while let current = renderer {
+            guard let next = current.firstChildSlow() else {
+                break
+            }
+            renderer = next
+        }
+        return renderer
+    }
+
+    /// C++ `RenderObject::firstLeafChildBody` implementation.
+    @cxx
+    @implementation
+    public func firstLeafChildBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(firstLeafChildImpl(), false)
+    }
+
+    fileprivate func lastLeafChildImpl() -> WebCore.RenderObject? {
+        var renderer = lastChildSlow()
+        while let current = renderer {
+            guard let next = current.lastChildSlow() else {
+                break
+            }
+            renderer = next
+        }
+        return renderer
+    }
+
+    /// C++ `RenderObject::lastLeafChildBody` implementation.
+    @cxx
+    @implementation
+    public func lastLeafChildBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(lastLeafChildImpl(), false)
+    }
+
+    /// C++ `RenderObject::enclosingLayerOwnerBody` implementation.
+    @cxx
+    @implementation
+    public func enclosingLayerOwnerBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(enclosingLayerSwift().map { $0.renderer() as WebCore.RenderObject }, false)
+    }
+
+    fileprivate func enclosingScrollableContainerImpl() -> WebCore.RenderBox? {
+        // Walk up the container chain to find the scrollable container that contains
+        // this RenderObject. The important thing here is that `container()` respects
+        // the containing block chain for positioned elements. This is important because
+        // scrollable overflow does not establish a new containing block for children.
+        // Walk up the container chain to find the scrollable container that contains
+        // this RenderObject. The important thing here is that `container()` respects
+        // the containing block chain for positioned elements. This is important because
+        // scrollable overflow does not establish a new containing block for children.
+        var candidate = containerSwift()
+        while let current = candidate {
+            // Currently the RenderView can look like it has scrollable overflow, but we never
+            // want to return this as our container. Instead we should use the root element.
+            // Currently the RenderView can look like it has scrollable overflow, but we never
+            // want to return this as our container. Instead we should use the root element.
+            if (current as WebCore.RenderObject).isRenderView() {
+                break
+            }
+            if current.hasPotentiallyScrollableOverflow() {
+                return (current as WebCore.RenderObject).asRenderBox()
+            }
+            candidate = (current as WebCore.RenderObject).containerSwift()
+        }
+
+        // If we reach the root, then the root element is the scrolling container.
+        return document().documentElement()?.renderBox()
+    }
+
+    /// C++ `RenderObject::enclosingScrollableContainerBody` implementation.
+    @cxx
+    @implementation
+    public func enclosingScrollableContainerBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(enclosingScrollableContainerImpl().map { $0 as WebCore.RenderObject }, false)
+    }
+
+    /// C++ `RenderObject::repaintRectangleBoolSwift` implementation.
+    @cxx
+    @implementation
+    public func repaintRectangleBoolSwift(_ repaintRect: WebCore.LayoutRect, _ shouldClipToLayer: Bool) {
+        assert(isDescendantOf(view()) || isRenderScrollbarPart())
+        repaintRectangleSwift(
+            repaintRect,
+            shouldClipToLayer ? .Yes : .No,
+            .No,
+            WebCore.RenderObject.OptionalLayoutBoxExtent()
+        )
+    }
+
+    fileprivate func isOutsideListMarkerImpl() -> Bool {
+        // An inside marker is an inline box, so a block with the ::marker style can only be an outside one.
+        isRenderBlockFlow() && self[.Style].isListMarkerStyle()
+    }
+
+    /// C++ `RenderObject::isOutsideListMarker` implementation.
+    @cxx
+    @implementation
+    public func isOutsideListMarker() -> Bool {
+        isOutsideListMarkerImpl()
+    }
+
+    /// C++ `RenderObject::positionForPointSimpleSwift` implementation.
+    @cxx
+    @implementation
+    public func positionForPointSimpleSwift(_ point: WebCore.LayoutPoint, _ source: WebCore.HitTestSource) -> WebCore.Position {
+        callPositionForPoint(point, source, nil).positionValue()
+    }
+
+    /// C++ `RenderObject::positionForPointSwift` implementation.
+    @cxx
+    @implementation
+    public func positionForPointSwift(
+        _ point: WebCore.LayoutPoint,
+        _ source: WebCore.HitTestSource,
+        _ fragment: WebCore.RenderFragmentContainer?
+    ) -> WebCore.PositionWithAffinity {
+        createPositionWithAffinityImpl(callCaretMinOffset(), .Downstream)
+    }
+
+    /// C++ `RenderObject::visiblePositionForPointSwift` implementation.
+    @cxx
+    @implementation
+    public func visiblePositionForPointSwift(
+        _ point: WebCore.LayoutPoint,
+        _ source: WebCore.HitTestSource,
+        _ allowUserSelectNone: WebCore.AllowUserSelectNone
+    ) -> WebCore.VisiblePosition {
+        let positionWithAffinity = callPositionForPoint(point, source, nil)
+        return WebCore.VisiblePosition(positionWithAffinity.positionValue(), positionWithAffinity.affinity(), allowUserSelectNone)
+    }
+
+    fileprivate func hitTestImpl(
+        _ request: borrowing WebCore.HitTestRequest,
+        _ result: inout WebCore.HitTestResult,
+        _ locationInContainer: borrowing WebCore.HitTestLocation,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ hitTestFilter: WebCore.HitTestFilter
+    ) -> Bool {
+        var inside = false
+        if hitTestFilter != .Self {
+            // First test the foreground layer (lines and inlines).
+            inside = nodeAtPoint(request, &result, locationInContainer, accumulatedOffset, .Foreground)
+
+            // Test floats next.
+            if !inside {
+                inside = nodeAtPoint(request, &result, locationInContainer, accumulatedOffset, .Float)
+            }
+
+            // Finally test to see if the mouse is in the background (within a child block's background).
+            if !inside {
+                inside = nodeAtPoint(request, &result, locationInContainer, accumulatedOffset, .ChildBlockBackgrounds)
+            }
+        }
+
+        // See if the mouse is inside us but not any of our descendants
+        if hitTestFilter != .Descendants && !inside {
+            inside = nodeAtPoint(request, &result, locationInContainer, accumulatedOffset, .BlockBackground)
+        }
+
+        return inside
+    }
+
+    /// C++ `RenderObject::hitTestSwift` implementation.
+    @cxx
+    @implementation
+    public func hitTestSwift(
+        _ request: WebCore.HitTestRequest,
+        _ result: WebCore.HitTestResultView,
+        _ locationInContainer: WebCore.HitTestLocation,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ hitTestFilter: WebCore.HitTestFilter
+    ) -> Bool {
+        hitTestImpl(request, &result.pointee, locationInContainer, accumulatedOffset, hitTestFilter)
+    }
+
+    /// C++ `RenderObject::nodeForHitTestBody` implementation.
+    @cxx
+    @implementation
+    public func nodeForHitTestBody() -> WebCore.RenderObject.RendererSlot {
+        if node() != nil {
+            return WebCore.RenderObject.RendererSlot(self, false)
+        }
+        // If we hit the anonymous renderers inside generated content we should
+        // actually hit the generated content so walk up to the PseudoElement.
+        // A marker has no element of its own, so hitting it or its content is hitting the list item.
+        let parentObj = parent()
+        let parentIsGeneratedOrMarker: Bool
+        if let parentObj {
+            parentIsGeneratedOrMarker =
+                parentObj.isBeforeOrAfterContent()
+                || (parentObj as WebCore.RenderObject)[.Style].isListMarkerStyle()
+        } else {
+            parentIsGeneratedOrMarker = false
+        }
+        if isOutsideListMarkerImpl() || parentIsGeneratedOrMarker {
+            var renderer = parentObj
+            while let current = renderer {
+                if current.element() != nil {
+                    return WebCore.RenderObject.RendererSlot(current, true)
+                }
+                renderer = (current as WebCore.RenderObject).parent()
+            }
+        }
+        return WebCore.RenderObject.RendererSlot()
+    }
+
+    fileprivate func updateHitTestResultImpl(_ result: inout WebCore.HitTestResult, _ point: WebCore.LayoutPoint) {
+        if result.innerNode() != nil {
+            return
+        }
+
+        guard let targetNode = callNodeForHitTest() else {
+            return
+        }
+
+        result.setInnerNode(targetNode)
+        if result.innerNonSharedNode() == nil {
+            result.setInnerNonSharedNode(targetNode)
+        }
+        // Text in generated content like ::before or ::marker reports the pseudo-element of its parent.
+        let pseudoOwner: WebCore.RenderObject = isRenderText() ? (parent() ?? self) : self
+        result.setPseudoElementIdentifier(pseudoOwner[.Style].pseudoElementIdentifier())
+        result.setLocalPoint(point)
+    }
+
+    /// C++ `RenderObject::updateHitTestResultSwift` implementation.
+    @cxx
+    @implementation
+    public func updateHitTestResultSwift(_ result: WebCore.HitTestResultView, _ point: WebCore.LayoutPoint) {
+        updateHitTestResultImpl(&result.pointee, point)
+    }
+
+    fileprivate func createPositionWithAffinityImpl(
+        _ offset: Int32,
+        _ affinity: WebCore.Affinity
+    ) -> WebCore.PositionWithAffinity {
+        // If this is a non-anonymous renderer in an editable area, then it's simple.
+        if let targetNode = nonPseudoNode() {
+            let nodeOffset = WebCore.convertOffsetInTextFragmentToNodeOffset(self, UInt32(bitPattern: offset))
+            if !targetNode.hasEditableStyle(.NotEditable) {
+                // If it can be found, we prefer a visually equivalent position that is editable.
+                let position = WebCore.makeDeprecatedLegacyPositionForSwift(targetNode, nodeOffset)
+                var candidate = position.downstream(.CanCross)
+                if let candidateNode = candidate.deprecatedNode(), candidateNode.hasEditableStyle(.NotEditable) {
+                    return WebCore.PositionWithAffinity(candidate, affinity)
+                }
+                candidate = position.upstream(.CanCross)
+                if let candidateNode = candidate.deprecatedNode(), candidateNode.hasEditableStyle(.NotEditable) {
+                    return WebCore.PositionWithAffinity(candidate, affinity)
+                }
+            }
+            // FIXME: Eliminate legacy editing positions
+            return WebCore.PositionWithAffinity(
+                WebCore.makeDeprecatedLegacyPositionForSwift(targetNode, nodeOffset),
+                affinity
+            )
+        }
+
+        // We don't want to cross the boundary between editable and non-editable
+        // regions of the document, but that is either impossible or at least
+        // extremely unlikely in any normal case because we stop as soon as we
+        // find a single non-anonymous renderer.
+        // We don't want to cross the boundary between editable and non-editable
+        // regions of the document, but that is either impossible or at least
+        // extremely unlikely in any normal case because we stop as soon as we
+        // find a single non-anonymous renderer.
+
+        // Find a nearby non-anonymous renderer.
+        var child: WebCore.RenderObject = self
+        while let parentElement = child.parent() {
+            let parentObj: WebCore.RenderObject = parentElement
+
+            // Find non-anonymous content after.
+            var renderer: WebCore.RenderObject? = child
+            while let next = renderer?.nextInPreOrderImpl(parentObj) {
+                if let node = next.nonPseudoNode() {
+                    return WebCore.PositionWithAffinity(WebCore.firstPositionInOrBeforeNode(node), .Downstream)
+                }
+                renderer = next
+            }
+
+            // Find non-anonymous content before.
+            renderer = child
+            while let prev = renderer?.previousInPreOrderImpl() {
+                if WebCore.RenderObject.isSameRenderer(prev, parentObj) {
+                    break
+                }
+                if let node = prev.nonPseudoNode() {
+                    return WebCore.PositionWithAffinity(WebCore.lastPositionInOrAfterNode(node), .Downstream)
+                }
+                renderer = prev
+            }
+
+            // Use the parent itself unless it too is anonymous.
+            if let element = parentElement.nonPseudoElement() {
+                return WebCore.PositionWithAffinity(WebCore.firstPositionInOrBeforeNode(element), .Downstream)
+            }
+
+            // Repeat at the next level up.
+            child = parentObj
+        }
+
+        // Everything was anonymous. Give up.
+        return WebCore.PositionWithAffinity()
+    }
+
+    /// C++ `RenderObject::createPositionWithAffinity` implementation.
+    @cxx
+    @implementation
+    public func createPositionWithAffinity(
+        _ offset: Int32,
+        _ affinity: WebCore.Affinity
+    ) -> WebCore.PositionWithAffinity {
+        createPositionWithAffinityImpl(offset, affinity)
+    }
+
+    /// C++ `RenderObject::createPositionWithAffinitySwift` implementation.
+    @cxx
+    @implementation
+    public func createPositionWithAffinitySwift(_ position: WebCore.Position) -> WebCore.PositionWithAffinity {
+        if position.isNotNull() {
+            return WebCore.PositionWithAffinity(position, .Downstream)
+        }
+
+        assert(node() == nil)
+        return createPositionWithAffinityImpl(0, .Downstream)
+    }
+
+    /// C++ `RenderObject::locateEnclosingFragmentedFlowBody` implementation.
+    @cxx
+    @implementation
+    public func locateEnclosingFragmentedFlowBody() -> WebCore.RenderObject.RendererSlot {
+        guard let block = containingBlockSwift() else {
+            return WebCore.RenderObject.RendererSlot()
+        }
+        return WebCore.RenderObject.RendererSlot(
+            (block as WebCore.RenderObject).enclosingFragmentedFlow().map { $0 as WebCore.RenderObject },
+            false
+        )
+    }
+
+    /// C++ `RenderObject::transformRepaintRectsSwift` implementation.
+    @cxx
+    @implementation
+    public static func transformRepaintRectsSwift(
+        _ rects: WebCore.RenderObject.RepaintRects,
+        _ matrix: WebCore.TransformationMatrix
+    ) -> WebCore.RenderObject.RepaintRects {
+        var result = rects
+        result.transformImpl(matrix)
+        return result
+    }
+
+    /// C++ `RenderObject::transformRepaintRectsWithScaleSwift` implementation.
+    @cxx
+    @implementation
+    public static func transformRepaintRectsWithScaleSwift(
+        _ rects: WebCore.RenderObject.RepaintRects,
+        _ matrix: WebCore.TransformationMatrix,
+        _ deviceScaleFactor: Float
+    ) -> WebCore.RenderObject.RepaintRects {
+        var result = rects
+        result.transformWithScaleImpl(matrix, deviceScaleFactor)
+        return result
+    }
+
+    /// C++ `RenderObject::shouldRenderSelectionOnSeparateLineSwift` implementation.
+    @cxx
+    @implementation
+    public static func shouldRenderSelectionOnSeparateLineSwift(_ currentRenderer: WebCore.RenderObject?) -> Bool {
+        shouldRenderSelectionOnSeparateLineImpl(currentRenderer)
+    }
+
+    /// C++ `RenderObject::shouldRenderPreviousSelectionOnSeparateLineSwift` implementation.
+    @cxx
+    @implementation
+    public static func shouldRenderPreviousSelectionOnSeparateLineSwift(
+        _ previousRenderer: WebCore.RenderObject?,
+        _ stayWithin: WebCore.RenderObject?
+    ) -> Bool {
+        shouldRenderPreviousSelectionOnSeparateLineImpl(previousRenderer, stayWithin)
+    }
+
+    private static func copySelectionGeometries(
+        _ geometries: borrowing WebCore.RenderObject.SelectionGeometryVector
+    ) -> [WebCore.SelectionGeometry] {
+        let inputSpan: Span<WebCore.SelectionGeometry> = geometries.span()
+        var items: [WebCore.SelectionGeometry] = []
+        items.reserveCapacity(inputSpan.count)
+        for index in 0..<inputSpan.count {
+            items.append(inputSpan[index])
+        }
+        return items
+    }
+
+    /// C++ `RenderObject::finalizeSelectionGeometriesSwift` implementation.
+    @cxx
+    @implementation
+    public static func finalizeSelectionGeometriesSwift(
+        _ geometries: WebCore.RenderObject.SelectionGeometryVector,
+        _ hasFlippedWritingMode: Bool,
+        _ visuallyContiguousBidiTextSelection: Bool
+    ) -> WebCore.RenderObject.FinalizedSelectionGeometries {
+        var items = copySelectionGeometries(geometries)
+        let numberOfGeometries = items.count
+
+        var lineTop = Int32.max
+        var lineBottom = Int32.min
+        var lastLineTop = lineTop
+        var lastLineBottom = lineBottom
+        var lineNumber: Int32 = 0
+
+        for i in 0..<numberOfGeometries {
+            let currentRectTop = items[i].logicalTop()
+            let currentRectBottom = currentRectTop + items[i].logicalHeight()
+
+            if intervalsSufficientlyOverlap(currentRectTop, currentRectBottom, lineTop, lineBottom) {
+                // Grow the current line bounds.
+                lineTop = min(lineTop, currentRectTop)
+                lineBottom = max(lineBottom, currentRectBottom)
+                // Avoid overlap with the previous line.
+                if !hasFlippedWritingMode {
+                    lineTop = max(lastLineBottom, lineTop)
+                } else {
+                    lineBottom = min(lastLineTop, lineBottom)
+                }
+            } else {
+                if i > 0 {
+                    adjustLineHeightOfSelectionGeometries(&items, i, lineNumber, lineTop, lineBottom &- lineTop)
+                }
+                if items[i].separateFromPreviousLine() {
+                    lastLineTop = Int32.max
+                    lastLineBottom = Int32.min
+                    lineTop = currentRectTop
+                    lineBottom = currentRectBottom
+                } else if !hasFlippedWritingMode {
+                    lastLineTop = lineTop
+                    if currentRectBottom >= lastLineTop {
+                        lastLineBottom = lineBottom
+                        lineTop = lastLineBottom
+                    } else {
+                        lineTop = currentRectTop
+                        lastLineBottom = Int32.min
+                    }
+                    lineBottom = currentRectBottom
+                } else {
+                    lastLineBottom = lineBottom
+                    if currentRectTop <= lastLineBottom && i > 0 && items[i].pageNumber() == items[i - 1].pageNumber() {
+                        lastLineTop = lineTop
+                        lineBottom = lastLineTop
+                    } else {
+                        lastLineTop = Int32.max
+                        lineBottom = currentRectBottom
+                    }
+                    lineTop = currentRectTop
+                }
+                lineNumber += 1
+            }
+        }
+
+        if numberOfGeometries > 0 {
+            adjustLineHeightOfSelectionGeometries(&items, numberOfGeometries, lineNumber, lineTop, lineBottom &- lineTop)
+        }
+
+        // When using SelectionRenderingBehavior::CoalesceBoundingRects, sort the rectangles and make sure there are no gaps.
+        //
+        // Note that for selection geometries with SelectionRenderingBehavior::UseIndividualQuads, we avoid sorting in order to
+        // preserve the fact that the resulting geometries correspond to the order in which the quads are discovered during DOM
+        // traversal. This allows us to efficiently coalesce adjacent selection quads.
+        // When using SelectionRenderingBehavior::CoalesceBoundingRects, sort the rectangles and make sure there are no gaps.
+        //
+        // Note that for selection geometries with SelectionRenderingBehavior::UseIndividualQuads, we avoid sorting in order to
+        // preserve the fact that the resulting geometries correspond to the order in which the quads are discovered during DOM
+        // traversal. This allows us to efficiently coalesce adjacent selection quads.
+        var firstRectWithCurrentLineNumber = 0
+        if numberOfGeometries > 1 {
+            for currentRect in 1..<numberOfGeometries {
+                if items[currentRect].lineNumber() != items[currentRect - 1].lineNumber() {
+                    firstRectWithCurrentLineNumber = currentRect
+                    continue
+                }
+                if items[currentRect].logicalLeft() >= items[currentRect - 1].logicalLeft() {
+                    continue
+                }
+                if items[currentRect].behavior() != .CoalesceBoundingRects {
+                    continue
+                }
+
+                let selectionRect = items[currentRect]
+                var i = currentRect
+                while i > firstRectWithCurrentLineNumber && selectionRect.logicalLeft() < items[i - 1].logicalLeft() {
+                    items[i] = items[i - 1]
+                    i -= 1
+                }
+                items[i] = selectionRect
+            }
+
+            for j in 1..<numberOfGeometries {
+                if items[j].lineNumber() != items[j - 1].lineNumber() {
+                    continue
+                }
+                if items[j].behavior() == .UseIndividualQuads {
+                    continue
+                }
+                let previousRect = items[j - 1]
+                let previousRectMayNotReachRightEdge =
+                    (previousRect.direction() == .LTR && previousRect.containsEnd())
+                    || (previousRect.direction() == .RTL && previousRect.containsStart())
+                if previousRectMayNotReachRightEdge {
+                    continue
+                }
+
+                let adjustedWidth = items[j].logicalLeft() - previousRect.logicalLeft()
+                if adjustedWidth > previousRect.logicalWidth()
+                    && (!visuallyContiguousBidiTextSelection || previousRect.direction() == items[j].direction())
+                {
+                    items[j - 1].setLogicalWidth(adjustedWidth)
+                }
+            }
+        }
+
+        let maxLineNumber = lineNumber
+
+        // Extend rects out to edges as needed.
+        for i in 0..<numberOfGeometries {
+            if !items[i].isLineBreak() && items[i].lineNumber() >= maxLineNumber {
+                continue
+            }
+            if items[i].behavior() == .UseIndividualQuads {
+                continue
+            }
+            if items[i].direction() == .RTL && items[i].isFirstOnLine() {
+                let minX = items[i].minX()
+                items[i].setLogicalWidth(items[i].logicalWidth() + items[i].logicalLeft() - minX)
+                items[i].setLogicalLeft(minX)
+            } else if items[i].direction() == .LTR && items[i].isLastOnLine() {
+                items[i].setLogicalWidth(items[i].maxX() - items[i].logicalLeft())
+            }
+        }
+
+        var output = WebCore.RenderObject.SelectionGeometryVector()
+        output.reserveInitialCapacity(numberOfGeometries)
+        for item in items {
+            output.append(consuming: item)
+        }
+        var result = WebCore.RenderObject.FinalizedSelectionGeometries()
+        result.geometries = output
+        result.maxLineNumber = maxLineNumber
+        return result
+    }
+
+    /// C++ `RenderObject::coalesceCollectedSelectionGeometriesSwift` implementation.
+    @cxx
+    @implementation
+    public static func coalesceCollectedSelectionGeometriesSwift(
+        _ geometries: WebCore.RenderObject.SelectionGeometryVector,
+        _ maxLineNumber: Int32,
+        _ visuallyContiguousBidiTextSelection: Bool
+    ) -> WebCore.RenderObject.SelectionGeometryVector {
+        let items = copySelectionGeometries(geometries)
+        let numberOfGeometries = items.count
+
+        // Union all the rectangles on interior lines (i.e. not first or last).
+        // On first and last lines, just avoid having overlaps by merging intersecting rectangles.
+        var coalesced: [WebCore.SelectionGeometry] = []
+        var interiorUnionRect = WebCore.IntRect()
+
+        for i in 0..<numberOfGeometries {
+            let currentGeometry = items[i]
+            if currentGeometry.behavior() == .UseIndividualQuads {
+                if currentGeometry.quad().isEmpty() {
+                    continue
+                }
+
+                if coalesced.isEmpty {
+                    coalesced.append(currentGeometry)
+                } else {
+                    let lastIndex = coalesced.count - 1
+                    if !coalesceSelectionGeometryWithAdjacentQuadsIfPossible(&coalesced[lastIndex], currentGeometry) {
+                        coalesced.append(currentGeometry)
+                    }
+                }
+                continue
+            }
+
+            if currentGeometry.lineNumber() == 1 {
+                assert(interiorUnionRect.isEmpty())
+                if !coalesced.isEmpty {
+                    let lastIndex = coalesced.count - 1
+                    let previousGeometry = coalesced[lastIndex]
+                    if canCoalesceGeometries(visuallyContiguousBidiTextSelection, previousGeometry, currentGeometry) {
+                        coalesced[lastIndex] = coalesceSelectionGeometries(currentGeometry, previousGeometry)
+                        continue
+                    }
+                }
+                // Couldn't merge with previous rect, so just appending.
+                coalesced.append(currentGeometry)
+            } else if currentGeometry.lineNumber() < maxLineNumber {
+                let currentRect = currentGeometry.rect()
+                if interiorUnionRect.isEmpty() {
+                    // Start collecting interior rects.
+                    interiorUnionRect = currentRect
+                } else if !currentGeometry.separateFromPreviousLine()
+                    && (interiorUnionRect.intersects(currentRect)
+                        || interiorUnionRect.maxX() == currentRect.x()
+                        || interiorUnionRect.maxY() == currentRect.y()
+                        || interiorUnionRect.x() == currentRect.maxX()
+                        || interiorUnionRect.y() == currentRect.maxY())
+                {
+                    // Only union the lines that are attached.
+                    // For Apple Books, the interior lines may cross multiple horizontal pages.
+                    // Only union the lines that are attached.
+                    // For Apple Books, the interior lines may cross multiple horizontal pages.
+                    interiorUnionRect.unite(currentRect)
+                } else {
+                    coalesced.append(
+                        WebCore.SelectionGeometry(
+                            WebCore.FloatQuad(WebCore.FloatRect(interiorUnionRect)),
+                            .CoalesceBoundingRects,
+                            currentGeometry.isHorizontal(),
+                            currentGeometry.pageNumber()
+                        )
+                    )
+                    interiorUnionRect = currentRect
+                }
+            } else {
+                // Processing last line.
+                if !interiorUnionRect.isEmpty() {
+                    coalesced.append(
+                        WebCore.SelectionGeometry(
+                            WebCore.FloatQuad(WebCore.FloatRect(interiorUnionRect)),
+                            .CoalesceBoundingRects,
+                            currentGeometry.isHorizontal(),
+                            currentGeometry.pageNumber()
+                        )
+                    )
+                    interiorUnionRect = WebCore.IntRect()
+                }
+
+                assert(!coalesced.isEmpty)
+                let lastIndex = coalesced.count - 1
+                let previousGeometry = coalesced[lastIndex]
+                if previousGeometry.logicalTop() == currentGeometry.logicalTop()
+                    && canCoalesceGeometries(visuallyContiguousBidiTextSelection, previousGeometry, currentGeometry)
+                {
+                    // previousRect is also on the last line, and intersects the current one.
+                    coalesced[lastIndex] = coalesceSelectionGeometries(currentGeometry, previousGeometry)
+                    continue
+                }
+                // Couldn't merge with previous rect, so just appending.
+                coalesced.append(currentGeometry)
+            }
+        }
+
+        var output = WebCore.RenderObject.SelectionGeometryVector()
+        output.reserveInitialCapacity(coalesced.count)
+        for item in coalesced {
+            output.append(consuming: item)
+        }
+        return output
     }
 }

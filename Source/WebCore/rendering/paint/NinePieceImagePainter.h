@@ -24,7 +24,12 @@
 
 #pragma once
 
+#include "LayoutRect.h"
+#include "LayoutSize.h"
+#include "NinePieceGeometry.h"
+#include "RectEdges.h"
 #include <wtf/Forward.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -49,9 +54,31 @@ namespace Paint {
 
 class NinePieceImagePainter {
 public:
+    struct NinePieceImageSpec {
+        RectEdges<LayoutUnit> destinationSlices;
+        RectEdges<LayoutUnit> sourceSlices;
+        NinePieceImageRule horizontalRule { NinePieceImageRule::Stretch };
+        NinePieceImageRule verticalRule { NinePieceImageRule::Stretch };
+        bool hasFill { false };
+    };
+
     static void paint(const Style::BorderImage&, GraphicsContext&, const RenderElement&, const UsedStyle&, const LayoutRect& destination, const LayoutSize& source, float deviceScaleFactor, const ImageDrawDescriptor&);
     static void paint(const Style::MaskBorder&, GraphicsContext&, const RenderElement&, const UsedStyle&, const LayoutRect& destination, const LayoutSize& source, float deviceScaleFactor, const ImageDrawDescriptor&);
-};
+
+private:
+    // FIXME: Remove setPiece once Swift C++ interop supports EnumeratedArray subscripting directly.
+    static void setPiece(NinePieceGeometry& geometry, ImagePiece piece, FloatRect destinationRect, FloatRect sourceRect, FloatSize tileScale)
+    {
+        geometry.destinationRects[piece] = destinationRect;
+        geometry.sourceRects[piece] = sourceRect;
+        geometry.tileScales[piece] = tileScale;
+    }
+
+    template<typename T>
+    SWIFT_UNAVAILABLE_IN_SWIFT static void paintImpl(const T&, GraphicsContext&, const RenderElement&, const UsedStyle&, const LayoutRect& destination, const LayoutSize& source, float deviceScaleFactor, ImageDrawDescriptor);
+
+    static NinePieceGeometry computeNinePieceGeometryImpl(NinePieceImageSpec, LayoutRect destination, LayoutSize source, float deviceScaleFactor);
+} SWIFT_PRIVATE_FILEID("WebCore/NinePieceImagePainter.swift");
 
 } // namespace Paint
 } // namespace WebCore

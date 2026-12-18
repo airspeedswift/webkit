@@ -30,8 +30,12 @@
 namespace WebCore {
 
 class FloatingObject;
+class FloatingObjectView;
 class FloatingObjects;
+class RenderGrid;
 class RenderMultiColumnFlow;
+class RenderMultiColumnSet;
+class RenderMultiColumnSpannerPlaceholder;
 enum FloatingObjectType : uint8_t;
 struct FloatingObjectHashFunctions;
 
@@ -164,7 +168,7 @@ protected:
 
 public:
     MarginValues marginValuesForChild(RenderBox& child) const;
-    inline bool shouldTrimChildMargin(Style::MarginTrimSide, const RenderBox&) const;
+    bool shouldTrimChildMargin(Style::MarginTrimSide, const RenderBox&) const;
     void dirtyForLayoutFromPercentageHeightDescendant(RenderBox&);
 
     class MarginInfo {
@@ -445,12 +449,14 @@ protected:
     
     LayoutOptionalOutsets allowedLayoutOverflow() const override;
 
+public:
     virtual void computeColumnCountAndWidth();
 
     // Called to lay out the legend for a fieldset or the ruby text of a ruby run. Also used by multi-column layout to handle
     // the flow thread child.
     void layoutExcludedChildren(RelayoutChildren) override;
 
+protected:
     LayoutIntegration::LineLayout& ensureInlineLayout();
 
 private:
@@ -501,11 +507,13 @@ private:
     PositionWithAffinity positionForPointWithInlineChildren(const LayoutPoint& pointInLogicalContents, HitTestSource) override;
 
     void layoutInlineContent(RelayoutChildren, LayoutUnit previousHeight, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom);
+public:
     struct InlineContentStatus {
         bool hasSimpleOutOfFlowContentOnly { false };
         bool hasDirtyInFlowBlockLevelElement { false };
         std::optional<bool> onlyBlockContentNeedsLayout { };
     };
+private:
     InlineContentStatus markInlineContentDirtyForLayout(RelayoutChildren);
     bool layoutSimpleBlockContentInInline(MarginInfo&);
     void updateRepaintTopAndBottomAfterLayout(RelayoutChildren, std::optional<LayoutRect> partialRepaintRect, std::pair<float, float> oldContentTopAndBottomIncludingInkOverflow, LayoutUnit& repaintLogicalTop, LayoutUnit& repaintLogicalBottom);
@@ -513,7 +521,7 @@ private:
     void setStaticPositionsForSimpleOutOfFlowContent();
 
     void adjustIntrinsicLogicalWidthsForColumns(LayoutUnit& minLogicalWidth, LayoutUnit& maxLogicalWidth) const;
-    std::pair<LayoutUnit, LayoutUnit> computeInlineIntrinsicLogicalWidths() const;
+    std::pair<LayoutUnit, LayoutUnit> computeInlineIntrinsicLogicalWidths();
     void adjustInitialLetterPosition(RenderBox& childBox, LayoutUnit& logicalTopOffset, LayoutUnit& marginBeforeOffset);
 
     void setTextBoxTrimForSubtree(const RenderBlockFlow* inlineFormattingContextRootForTextBoxTrimEnd = nullptr);
@@ -553,6 +561,307 @@ public:
         m_lineCountForTextAutosizing = NOT_SET;
     }
 
+    using LayoutUnitPair = std::pair<LayoutUnit, LayoutUnit>;
+    using OptionalLayoutUnit = std::optional<LayoutUnit>;
+    using OptionalLayoutUnitPair = std::pair<OptionalLayoutUnit, OptionalLayoutUnit>;
+    using FloatPair = std::pair<float, float>;
+    using OptionalBool = std::optional<bool>;
+    using OptionalAtomString = std::optional<AtomString>;
+
+    struct LayoutUnitAndMarginInfo {
+        LayoutUnit value;
+        MarginInfo marginInfo;
+    };
+    struct BoolAndMarginInfo {
+        bool value { false };
+        MarginInfo marginInfo;
+    };
+    struct LayoutBlockSetupResult {
+        RelayoutChildren relayoutChildren { RelayoutChildren::No };
+        LayoutUnit previousHeight;
+        LayoutUnit pageLogicalHeight;
+        bool pageLogicalHeightChanged { false };
+    };
+    struct LayoutBlockIterationResult {
+        RelayoutChildren relayoutChildren { RelayoutChildren::No };
+        LayoutUnit repaintLogicalTop;
+        LayoutUnit repaintLogicalBottom;
+        LayoutUnit maxFloatLogicalBottom;
+        LayoutUnit pageRemaining;
+        bool shouldContinue { false };
+    };
+    struct LayoutBlockPostLoopResult {
+        LayoutUnit oldHeight;
+        LayoutUnit newHeight;
+        LayoutUnit afterPaddingEdge;
+        LayoutUnit alignContentShift;
+        LayoutUnit repaintLogicalTop;
+        LayoutUnit repaintLogicalBottom;
+    };
+    struct LayoutBlockChildResult {
+        MarginInfo marginInfo;
+        LayoutUnit previousFloatLogicalBottom;
+        LayoutUnit maxFloatLogicalBottom;
+    };
+    struct LayoutInFlowChildrenScopedResult {
+        LayoutUnit repaintLogicalTop;
+        LayoutUnit repaintLogicalBottom;
+        LayoutUnit maxFloatLogicalBottom;
+        bool didTrimEndAtClampPoint { false };
+    };
+    struct ShiftAlignContentResult {
+        LayoutUnit shift;
+        LayoutUnit repaintLogicalTop;
+        LayoutUnit repaintLogicalBottom;
+    };
+    struct PushToNextPageResult {
+        bool didPush { false };
+        LayoutUnit adjustment;
+    };
+    struct FloatPositioningOffsetResult {
+        LayoutUnit offset;
+        LayoutUnit heightRemaining;
+    };
+    struct ResolvedAlignContentInfo {
+        bool isNormal { true };
+        bool isNormalOrStartward { true };
+        bool isCentered { false };
+        bool isSafe { false };
+        bool isDefaultOverflow { true };
+        bool isOverflowSafe(bool isScrollContainer) const { return isSafe || (isDefaultOverflow && !isScrollContainer); }
+    };
+    struct InitialLetterFontMetrics {
+        bool hasCapHeight { false };
+        int intAscent { 0 };
+        int intHeight { 0 };
+        int intCapHeight { 0 };
+    };
+    struct LastLineSelectionInfo {
+        bool applies { false };
+        float logicalBottom { 0 };
+    };
+    struct InlineLayoutRunResult {
+        MarginInfo marginInfo;
+        bool hasPartialRepaintRect { false };
+        LayoutRect partialRepaintRect;
+    };
+    struct LineBoxPaginationInfo {
+        bool isBlockInInline { false };
+        float inkOverflowLogicalTop { 0 };
+        float inkOverflowLogicalBottom { 0 };
+        float logicalTop { 0 };
+        float logicalBottom { 0 };
+        int32_t lineIndex { 0 };
+        bool isFirst { false };
+        bool hasMinimumLineTopOverPreviousLines { false };
+        LayoutUnit minimumLineTopOverPreviousLines;
+        LayoutUnit leafBoxTop;
+        LayoutUnit leafBoxBottom;
+    };
+
+    using RenderBlock::offsetFromLogicalTopOfFirstPage;
+    using RenderBlock::recomputeLogicalWidth;
+    using RenderBlock::addVisualOverflowFromTheme;
+    using RenderBlock::resetLogicalHeightBeforeLayoutIfNeeded;
+    using RenderBlock::preparePaginationBeforeBlockLayout;
+    using RenderBlock::setEverHadLayout;
+    using RenderBlock::layoutDelta;
+
+    LayoutUnit offsetFromLogicalTopOfFirstPageForSwift() const { return offsetFromLogicalTopOfFirstPage(); }
+    bool hasLineIfEmptyForSwift() const { return hasLineIfEmpty(); }
+    void computeColumnCountAndWidthForSwift() { computeColumnCountAndWidth(); }
+    void layoutExcludedChildrenForSwift(RelayoutChildren relayoutChildren) { layoutExcludedChildren(relayoutChildren); }
+    void addOverflowFromOutOfFlowBoxesForSwift() { addOverflowFromOutOfFlowBoxes(); }
+    void updateBlockChildDirtyBitsBeforeLayoutForSwift(RelayoutChildren relayoutChildren, RenderBox& child) { updateBlockChildDirtyBitsBeforeLayout(relayoutChildren, child); }
+    int horizontalScrollbarHeightForSwift() const { return horizontalScrollbarHeight(); }
+    bool childBoxIsUnsplittableForFragmentationForSwift(const RenderBox& child) const { return childBoxIsUnsplittableForFragmentation(child); }
+    static void setBlockHasMarginBeforeQuirkForSwift(RenderBlock& block, bool v) { block.setHasMarginBeforeQuirk(v); }
+    static void setBlockHasMarginAfterQuirkForSwift(RenderBlock& block, bool v) { block.setHasMarginAfterQuirk(v); }
+    LayoutUnit adjustLogicalLeftOffsetForLineForSwift(LayoutUnit offsetFromFloats) const { return adjustLogicalLeftOffsetForLine(offsetFromFloats); }
+    LayoutUnit adjustLogicalRightOffsetForLineForSwift(LayoutUnit offsetFromFloats) const { return adjustLogicalRightOffsetForLine(offsetFromFloats); }
+    LayoutSize scrollPositionForSwift() const;
+
+    void adjustOutOfFlowBlockBody(RenderBox&, MarginInfo);
+    void adjustFloatingBlockBody(MarginInfo);
+    void setCollapsedBottomMarginBody(MarginInfo);
+    void setHasMarginBeforeQuirkForSwift(bool v) { setHasMarginBeforeQuirk(v); }
+    void setHasMarginAfterQuirkForSwift(bool v) { setHasMarginAfterQuirk(v); }
+    static bool flexBoxIntrinsicLogicalWidthsDependOnOwnHeight(const RenderObject&);
+    static bool isNonImplFlexibleBox(const RenderBox&);
+
+    // Swift @cxx @implementation bodies.
+    MarginInfo computeMarginInfo(MarginInfo::IgnoreScrollbarForAfterMargin) const;
+    LayoutUnitPair adjustIntrinsicLogicalWidthsForColumnsBody(LayoutUnit, LayoutUnit) const;
+    LayoutUnitPair computeIntrinsicLogicalWidthContributionsBody();
+    LayoutUnitPair computeIntrinsicLogicalWidthsBody() const;
+    void updateColumnProgressionFromStyleBody(bool isInline, bool isReversed);
+    void layoutBlockWithNoChildrenBody();
+    LayoutBlockSetupResult layoutBlockSetup(RelayoutChildren, LayoutUnit pageLogicalHeight);
+    LayoutBlockIterationResult layoutBlockIterationBody(RelayoutChildren, bool isPaginated, LayoutUnit previousHeight);
+    LayoutBlockPostLoopResult layoutBlockAfterLoopBeforeSecondStatePush(bool isPaginated, LayoutUnit pageRemaining, LayoutUnit repaintLogicalTop, LayoutUnit repaintLogicalBottom);
+    void layoutBlockOverflowAndOutOfFlow(RelayoutChildren, LayoutUnit previousHeight, LayoutUnit oldHeight, LayoutUnit newHeight, LayoutUnit maxFloatLogicalBottom, LayoutUnit afterPaddingEdge, LayoutUnit alignContentShift);
+    void layoutBlockFinishAndPartialRepaint(bool didFullRepaint, LayoutUnit repaintLogicalTop, LayoutUnit repaintLogicalBottom);
+    ShiftAlignContentResult shiftForAlignContentBody(LayoutUnit intrinsicLogicalHeight, LayoutUnit repaintLogicalTop, LayoutUnit repaintLogicalBottom);
+    LayoutInFlowChildrenScopedResult layoutInFlowChildrenOnce(RelayoutChildren, LayoutUnit previousHeight);
+    void prepareRelayoutForLineClamp();
+    bool contentFitsWithinMaximumLinesForSwift() const;
+    LayoutUnit layoutBlockChildrenBody(RelayoutChildren);
+    LayoutUnitPair layoutInlineChildrenBody(RelayoutChildren, LayoutUnit previousHeight);
+    LayoutBlockChildResult layoutBlockChildBody(RenderBox&, MarginInfo, LayoutUnit previousFloatLogicalBottom, LayoutUnit maxFloatLogicalBottom);
+    LayoutUnitAndMarginInfo collapseMarginsBody(RenderBox&, MarginInfo);
+    OptionalLayoutUnit selfCollapsingMarginBeforeWithClearBody(RenderObject*);
+    LayoutUnitAndMarginInfo collapseMarginsWithChildInfoBody(RenderBox*, MarginInfo);
+    LayoutUnitAndMarginInfo clearFloatsIfNeededBody(RenderBox&, MarginInfo, LayoutUnit oldTopPosMargin, LayoutUnit oldTopNegMargin, LayoutUnit yPos);
+    LayoutUnitPair marginBeforeEstimateForChildBody(RenderBox&, LayoutUnit pos, LayoutUnit neg) const;
+    LayoutUnitPair estimateLogicalTopPositionBody(RenderBox&, MarginInfo);
+    LayoutUnitAndMarginInfo handleAfterSideOfBlockBody(MarginInfo, LayoutUnit contentBoxLogicalHeight);
+    LayoutUnitAndMarginInfo applyAfterBreakBody(RenderBox&, LayoutUnit logicalOffset, MarginInfo);
+    LinePaginationAdjustment computeLineAdjustmentForPaginationBody(LineBoxPaginationInfo, LayoutUnit delta, LayoutUnit floatMinimumBottom);
+    PushToNextPageResult pushToNextPageWithMinimumLogicalHeightBody(LayoutUnit adjustment, LayoutUnit logicalOffset, LayoutUnit minimumLogicalHeight) const;
+    void styleDidChangeAfterBase(bool isLayoutDiff, bool columnsNeedLayout);
+    void updateStylesForColumnChildrenBody(bool columnsNeedLayout);
+    void styleWillChangeBeforeBase(bool isLayoutDiff, bool positionChangedToOutOfFlow);
+    void computeInFlowOverflowBody(LayoutRect contentArea, bool recomputeFloats, bool marginsExtendX, bool marginsExtendY);
+    void clipOutFloatingBoxesBody(RenderBlock&, NOESCAPE ConstPaintInfoView, LayoutPoint, LayoutSize);
+    void addOverflowFromInFlowChildrenBody(bool recomputeFloats, bool marginsExtendX, bool marginsExtendY);
+    OptionalLayoutUnit firstLineBaselineBody() const;
+    OptionalLayoutUnit lastLineBaselineBody() const;
+    BoolAndMarginInfo layoutSimpleBlockContentInInlineBody(MarginInfo);
+    LayoutUnitPair updateRepaintTopAndBottomAfterLayoutBody(RelayoutChildren, bool hasPartialRepaintRect, LayoutRect partialRepaintRect, FloatPair oldContentTopAndBottom);
+    LayoutUnitPair layoutInlineContentBody(RelayoutChildren, LayoutUnit previousHeight);
+
+    // O(1) scoped queries & cold helpers for RenderBlockFlow.swift.
+    uint8_t columnStyleFlags() const;
+    uint8_t paginationAndLayoutContextFlags() const;
+    uint8_t floatingObjectsFlags() const;
+    uint16_t inlineLayoutFlags() const;
+    bool hasBidiLineBox() const;
+    bool isAppleBooksOrMailPaginationQuirk(bool mail) const;
+    bool shouldDiscardOverflowForLineClamp() const;
+    bool styleLogicalMinHeightIsAutoOrPossiblyZero() const;
+    bool hasRarePercentageBasisForDescendants() const;
+    bool elementIsHTMLInput() const;
+    bool hasHorizontalMarquee() const;
+    bool hasSimpleOOFChildLayout() const;
+    static bool hasParentRelativeHeightOrTopForSimpleOOF(const RenderObject&);
+    static bool isInitialLetterBox(const RenderObject&);
+    static RenderFragmentedFlow* toRenderFragmentedFlow(RenderObject&);
+    static RenderBox* spannerOfMultiColumnPlaceholder(const RenderObject&);
+    static bool childMarginStartIsAutoForWritingMode(const RenderBlockFlow&, const RenderBox&);
+    static bool childMarginEndIsAutoForWritingMode(const RenderBlockFlow&, const RenderBox&);
+    static bool isInsideLineClampContainer(const RenderObject&);
+    static OptionalAtomString stylePageNameValue(const RenderObject&);
+    static int initialLetterDropHeightDelta(const RenderBox&);
+    static bool flexBoxIsMultiline(const RenderFlexibleBox&);
+    static bool flexBoxHasStretchedItemWithAspectRatio(const RenderFlexibleBox&);
+    static bool gridIntrinsicLogicalWidthsDependOnLogicalHeight(const RenderObject&);
+    static OptionalLayoutUnit addForcedFragmentBreakForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutUnit, RenderBox&, bool isBefore);
+    static void addFragmentsVisualOverflowForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutRect);
+    static RenderFragmentContainer* fragmentAtBlockOffsetForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutUnit, bool extendLastFragment);
+    static bool hasNextFragmentAfter(RenderFragmentedFlow&, const RenderBlockFlow&, const RenderFragmentContainer&);
+    static void invalidateFragmentsOnlyThis(RenderFragmentedFlow&);
+    static void setPageBreakForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutUnit, LayoutUnit);
+    static void updateMinimumPageHeightForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutUnit, LayoutUnit);
+    static void updateSpaceShortageForSizeContainmentForSwift(RenderFragmentedFlow&, const RenderBlockFlow&, LayoutUnit, LayoutUnit);
+    static bool previousCanPropagateFloatIntoSibling();
+    static void setPreviousCanPropagateFloatIntoSibling(bool);
+
+    // Instance helpers on RenderBlockFlow.
+    LayoutUnitPair computeBlockIntrinsicLogicalWidthContributionsBase();
+    LayoutOptionalOutsets allowedLayoutOverflowBase() const;
+    void setBlockChildrenInlineBase(bool);
+    void computeInFlowOverflowForBlockLayout(LayoutRect, bool isHorizontal);
+    void addOverflowFromInFlowChildrenBase(bool recomputeFloats, bool marginsExtendX, bool marginsExtendY);
+    OptionalLayoutUnit firstLineBaselineBase() const;
+    OptionalLayoutUnit lastLineBaselineBase() const;
+    LayoutInFlowChildrenScopedResult layoutInFlowChildrenWrapper(RelayoutChildren, LayoutUnit previousHeight);
+    OptionalLayoutUnit adjustedFixedTableCellIntrinsicLogicalWidth() const;
+    OptionalLayoutUnit evaluateStyleColumnWidthIfLength() const;
+    LayoutUnit evaluateStyleColumnGap(LayoutUnit) const;
+    unsigned styleColumnCountOrDefault(unsigned) const;
+    float styleFontUsedSize() const;
+    uint32_t styleOrphansValueIfSpecified() const;
+    bool styleMarginTrimContains(Style::MarginTrimSide) const;
+    void resetInlineIntrinsicWidthConstraintsIfNeeded();
+    LayoutUnit rareAlignContentShift() const;
+    void setRareAlignContentShift(LayoutUnit);
+    OptionalLayoutUnit rarePercentageBasisForDescendants() const;
+    void setRarePercentageBasisForDescendants(OptionalLayoutUnit);
+    void setRareHasPercentageBasisForDescendants(bool);
+    void setRareLineBreakToAvoidWidow(int);
+    void setRareDidBreakAtLineToAvoidWidow(bool);
+    void setRareMarginValues(bool isBefore, LayoutUnit, LayoutUnit);
+    void setRareMultiColumnFlow(RenderMultiColumnFlow&);
+    void clearRareMultiColumnFlow();
+    size_t percentHeightDescendantCount() const;
+    RenderBox* percentHeightDescendantAt(size_t) const;
+    ResolvedAlignContentInfo resolvedAlignContentInfo() const;
+    void shiftInlineLayoutLinesByInBlockDirection(LayoutUnit);
+    void shiftFloatingObjectsBy(LayoutUnit);
+    void setLayoutStateMarginTrimBlockStart(bool);
+    void resetFloatingContextAndEnsurePlacedFloats();
+    void resetFloatingObjects();
+    void clearFloatingObjects();
+    void clearFloatingObjectsPlacedFloats();
+    void ensureFloatingObjects();
+    void setFloatingObjectsHorizontalWritingMode(bool);
+    size_t floatingObjectCount() const;
+    FloatingObjectView floatingObjectViewAt(size_t) const;
+    std::optional<FloatingObjectView> floatingObjectViewForRenderer(const RenderBox&) const;
+    bool hasFloatingObjectForRenderer(const RenderBox&) const;
+    void addOverflowFromFloatBoxAt(size_t);
+    void cloneFloatingObjectToNewParentAt(size_t, RenderBlockFlow&) const;
+    void copyFloatingObjectFromContainerAt(const RenderBlockFlow&, size_t, LayoutSize, bool isDescendant);
+    void insertFloatingBoxAndSetLogicalWidth(RenderBox&, LayoutUnit);
+    void setFloatGeometryAt(size_t, LayoutUnit left, LayoutUnit top, LayoutUnit leftMargin, LayoutUnit beforeMargin);
+    void finalizePlacedFloatAt(size_t, RenderBox&, LayoutUnit);
+    LayoutPoint positionFloatFromFloatingContext(const RenderBox&, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit, LayoutUnit);
+    FloatPositioningOffsetResult floatingObjectsLogicalOffsetForPositioningFloat(bool isLeft, LayoutUnit, LayoutUnit, OptionalLayoutUnit) const;
+    LayoutUnit floatingObjectsLogicalOffset(bool isLeft, LayoutUnit, LayoutUnit, LayoutUnit) const;
+    OptionalLayoutUnitPair floatingContextConstraintsForRange(LayoutUnit, LayoutUnit) const;
+    LayoutUnit nextPlacedFloatBottomBelow(LayoutUnit) const;
+    OptionalLayoutUnit keptPlacedFloatsLowestPositionOnBlockAxis(Clear) const;
+    void setChildForcedHiddenByLineClampIfAfterClampPoint(RenderBox&);
+    void skipLayoutForForcedHiddenByLineClamp(RenderBox&);
+    void advanceLineClampIfAfterBox(RenderBox&);
+    void clearElementForcedHiddenByLineClamp(RenderElement&);
+    bool isSkippedContentForLayout(const RenderBox&) const;
+    bool positionedAlignmentDependsOnStaticPositionRectangleSize(const RenderBox&) const;
+    OptionalLayoutUnit evaluatedChildBlockStepSize(const RenderBox&) const;
+    void performBlockStepSizingHelper(RenderBox&, LayoutUnit, LayoutUnit) const;
+    LayoutUnit inlineOffsetForChildJustifySelf(const RenderBox&, LayoutUnit) const;
+    void setLogicalLeftForChildWithMode(RenderBox&, LayoutUnit, ApplyLayoutDeltaMode);
+    void setLogicalTopForChildWithDelta(RenderBox&, LayoutUnit);
+    LayoutUnit logicalLeftOffsetForLineForSwift(LayoutUnit) const;
+    LayoutUnit logicalRightOffsetForLineForSwift(LayoutUnit) const;
+    LayoutUnit lineHeightForSwift() const;
+    float lineHeightForEmptyContent(bool firstLine) const;
+    void applyAnonymousBlockFlowStyleToColumnChild(RenderBox&);
+    InitialLetterFontMetrics firstLinePrimaryFontMetricsForInitialLetter() const;
+    float firstLineBoxInkOverflowLogicalTop() const;
+    LastLineSelectionInfo lastLineBoxSelectionBottomIfInsideOrStart() const;
+    void clearInlineLayout();
+    void setLineLayoutPathForSwift(LineLayoutPath);
+    void deferAXRecomputeIsIgnoredForElement();
+    bool inlineLayoutContainsElement(const RenderElement&) const;
+    void collectInlineLayoutOverflow();
+    std::optional<LayoutRect> updateInlineLayoutOverflow();
+    OptionalLayoutUnit inlineLayoutFirstLineBaseline() const;
+    OptionalLayoutUnit inlineLayoutLastLineBaseline() const;
+    int inlineLayoutLineCount() const;
+    LayoutUnit inlineLayoutContentLogicalHeight() const;
+    bool hasInlineIteratorBoxFor(const RenderBox&) const;
+    FloatPair previousInlineLayoutContentTopAndBottomAsFloatPair() const;
+    void setPreviousInlineLayoutContentTopAndBottom(LayoutUnit, LayoutUnit);
+    void clearPreviousInlineLayoutContentTopAndBottom();
+    FloatPair computeInlineContentTopAndBottomFromLineBoxes() const;
+    void notifyInlineLayoutBoxContentWillChange(const RenderBox&);
+    void notifyAXTextRunsChangedIfEnabled(const RenderObject&);
+    void notifyAXLaidOutInlineContent();
+    OptionalLayoutUnit updateLegacyLineClampAfterInlineLayout();
+    InlineLayoutRunResult runInlineLayout(LayoutUnit, MarginInfo, bool);
+    LayoutUnitPair computeInlineLayoutIntrinsicWidthConstraints();
+
 protected:
     std::unique_ptr<FloatingObjects> m_floatingObjects;
     const std::unique_ptr<RenderBlockFlowRareData> m_rareBlockFlowData;
@@ -564,7 +873,7 @@ private:
     std::unique_ptr<LayoutIntegration::LineLayout> m_lineLayout;
 
     // Swift retains, releases and receives one as it does a RenderObject.
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_PRIVATE_FILEID("WebCore/RenderBlockFlow.swift");
 
 } // namespace WebCore
 

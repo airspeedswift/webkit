@@ -31,11 +31,17 @@
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/OptionSet.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
+class ConstPaintInfoView;
+class LentGraphicsContext;
+class PaintInfoView;
+class RenderBlockFlow;
 class RenderBox;
+struct GraphicsDropShadow;
 struct PaintInfo;
 
 namespace LayoutIntegration {
@@ -76,55 +82,36 @@ public:
     static void paintOverflowControls(const RenderBlock&, const PaintInfo&, PaintPhase, const LayoutPoint& adjustedPaintOffset);
 
 private:
-    BlockPainter(RenderBlock& root, PaintInfo&, const LayoutPoint& paintOffset);
+    static void adjustPaintInfoForBlockChildrenImpl(const RenderBlock&, NOESCAPE PaintInfoView);
+    static bool isVisualContentClippedOutImpl(const RenderBlock&, NOESCAPE ConstPaintInfoView, LayoutPoint);
+    static void paintOverflowControlsImpl(const RenderBlock&, NOESCAPE ConstPaintInfoView, PaintPhase, LayoutPoint);
+    static void paintImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintObjectImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static ContentsAction paintBeforeContentsImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintAfterContentsImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintInlineChildrenImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintChildrenImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint, NOESCAPE PaintInfoView);
+    static void paintChildImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint, RenderBox&, NOESCAPE PaintInfoView, PaintBlockType);
+    static void paintFloatImpl(NOESCAPE PaintInfoView, RenderBox&, LayoutPoint);
+    static void paintBlockLevelContentInInlineImpl(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
 
-    void paintSubtree();
-
-    static LayoutPoint scrolledPaintOffset(const RenderBlock&, const LayoutPoint& paintOffset);
-    static void paintContents(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
-    static void paintFloatsAndBlockLevelContentInInline(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, const LayoutIntegration::LineLayout&);
-    static void paintColumnRules(RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset);
-    static void paintExcludedChildrenInBorder(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintCarets(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
-    static void paintCaret(RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset, CaretType);
-
-    // The parts of the paint info that adjustPaintInfoForBlockChildren() changes.
-    struct PaintInfoState {
-        PaintPhase phase;
-        CheckedPtr<RenderObject> subtreePaintRoot;
-        OptionSet<PaintBehavior> paintBehavior;
-    };
-    struct Parent {
-        // The paint info state before adjusting it for the enclosing block's children, restored by
-        // popParent(). Unset for the root and for stacking containers, which save it themselves.
-        std::optional<PaintInfoState> savedPaintInfoState;
-        // pushContentsClip() can change the phase, so remember the one the block started with.
-        PaintPhase phase;
-        bool pushedClip { false };
-    };
-
-    // Adjusts the paint info for the children of the enclosing block, if there is one.
-    void pushParent(const RenderBlock* enclosingBlock);
-    void popParent();
-    Parent& parent() LIFETIME_BOUND { return m_parentStack.last(); }
-
-    // A stacking container being painted, one walk per phase.
-    struct StackingContainer {
-        size_t depth;
-        PaintInfoState savedPaintInfoState;
-        // Unset when the walk keeps the phase it started with.
-        std::optional<uint8_t> phaseIndex;
-        bool savedContext { false };
-    };
-    bool beginStackingContainer(RenderBlock&, const RenderBlock& enclosingBlock, const LayoutPoint& paintOffset, size_t depth);
-    void endStackingContainer();
-
-    const CheckedRef<RenderBlock> m_root;
-    PaintInfo& m_paintInfo;
-    const LayoutPoint m_paintOffset;
-    Vector<Parent, 16> m_parentStack;
-    Vector<StackingContainer, 4> m_stackingContainerStack;
-};
+    // FIXME: Remove these C++ helpers once RenderFlexibleBox, LineLayout, Caret, and event-region logging are directly importable in Swift.
+    static RenderBlockFlow* listItemMarkerBox(const RenderBlock&);
+    static void paintBox(RenderBox&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintMask(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint, bool isClippingMask);
+    static void paintMultiColumnSetRules(RenderBox&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void paintSVGTextInlineChildren(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void takeAccessibilityBounds(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static size_t flexItemCount(const RenderBlock&);
+    static RenderBox* flexItemAt(const RenderBlock&, size_t);
+    static bool shouldSkipPaintingMathMLChildren(const RenderBlock&);
+    static void paintInlineLayout(RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint, bool isNonPaintingTraversal);
+    static void paintCaretIfNeeded(const RenderBlock&, NOESCAPE LentGraphicsContext, LayoutPoint, CaretType);
+    static bool isAXCustomColorPhase(PaintPhase);
+    static void recordAXCustomColorBackdropIfNeeded(const RenderBlock&, NOESCAPE PaintInfoView, LayoutPoint);
+    static void uniteBlockEventRegion(const RenderBlock&, NOESCAPE PaintInfoView, LayoutRect);
+    static bool needsTraverseDescendantsForEventRegion(const RenderBlock&, NOESCAPE PaintInfoView, LayoutRect, bool alreadyNeedsTraverse);
+} SWIFT_PRIVATE_FILEID("WebCore/BlockPainter.swift");
 
 } // namespace Paint
 } // namespace WebCore

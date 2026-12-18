@@ -23,20 +23,27 @@
 
 #pragma once
 
+#include "BorderShape.h"
 #include "GraphicsTypes.h"
 #include "RenderBoxModelObject.h"
+#include "StyleShadow.h"
 #include "StyleZoomPrimitives.h"
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
-class GraphicsContext;
+class ConstPaintInfoView;
+class FillLayerView;
 class FloatRoundedRect;
-
+class GraphicsContext;
+class LentGraphicsContext;
+class LocalFrameView;
+class Path;
+class RenderBox;
+class RenderView;
 class UsedStyle;
-
-namespace Style {
-enum class ShadowStyle : bool;
-}
+class WritingMode;
+struct GraphicsDropShadow;
 
 namespace Paint {
 
@@ -76,7 +83,56 @@ struct FillLayerToPaint {
 
 class BackgroundPainter {
 public:
-    BackgroundPainter(RenderBoxModelObject&, const PaintInfo&);
+    using OptionalFillBox = std::optional<FillBox>;
+
+    enum class MaskingClipPaintKind : uint8_t {
+        Text,
+        BorderArea,
+        BorderAreaText,
+    };
+
+    enum class BorderShapeClipKind : uint8_t {
+        Outer,
+        Inner,
+        OutOuter,
+    };
+
+    struct BackgroundStyleInfo {
+        FillBox lastLayerClip;
+        FillAttachment lastLayerAttachment;
+        bool hasSingleNonInsetZeroSpreadBoxShadow;
+        bool lastLayerHasImage;
+        bool firstLayerSizeIsEmpty;
+        bool usesEconomyPrintColorAdjust;
+    };
+
+    struct ActiveUsedStyleInfo {
+        size_t boxShadowCount;
+        bool hasBorderRadiusOrBorderShape;
+        bool hasOpaqueBackground;
+    };
+
+    struct InlineBoxInfo {
+        bool hasValue { false };
+        RectEdges<bool> closedEdges { true };
+        bool isFirstLine { false };
+        bool isRootInlineBox { false };
+        bool hasAdjacentInlineBoxes { false };
+        bool inlineRendererHasBorderRadius { false };
+        bool lastBackgroundLayerCanRenderForInlineRenderer { false };
+    };
+
+    struct ResolvedBoxShadow {
+        LayoutSize offset;
+        LayoutUnit paintingExtent;
+        LayoutUnit spread;
+        float blurRadius { 0 };
+        Color color;
+        Style::ShadowStyle shadowStyle;
+        bool isWebkitBoxShadow { false };
+    };
+
+    SWIFT_UNAVAILABLE_IN_SWIFT BackgroundPainter(RenderBoxModelObject&, const PaintInfo&);
 
     void setOverrideClip(FillBox overrideClip) { m_overrideClip = overrideClip; }
     void setOverrideOrigin(FillBox overrideOrigin) { m_overrideOrigin = overrideOrigin; }
@@ -98,21 +154,43 @@ public:
     static bool boxShadowShouldBeAppliedToBackground(const RenderBoxModelObject&, const LayoutPoint& paintOffset, BleedAvoidance, const InlineIterator::InlineBoxIterator&);
 
 private:
-    void paintRootBoxFillLayers() const;
-
     template<typename LayerList> void paintFillLayersImpl(const Color&, const LayerList&, Style::ZoomFactor, const LayoutRect&, BleedAvoidance, CompositeOperator, RenderElement* backgroundObject = nullptr) const;
     template<typename Layer> void paintFillLayerImpl(const Color&, const FillLayerToPaint<Layer>&, const LayoutRect&, BleedAvoidance, const InlineIterator::InlineBoxIterator&, const LayoutRect& backgroundImageStrip = { }, CompositeOperator = CompositeOperator::SourceOver, RenderElement* backgroundObject = nullptr, BaseBackgroundColorUsage = BaseBackgroundColorUse) const;
     template<typename Layer> static BackgroundImageGeometry calculateFillLayerImageGeometryImpl(const RenderBoxModelObject&, const RenderLayerModelObject* paintContainer, const Layer&, Style::ZoomFactor, const LayoutPoint& paintOffset, const LayoutRect& borderBoxRect, std::optional<FillBox> overrideOrigin = std::nullopt);
-    template<typename Layer> static LayoutSize calculateFillTileSize(const RenderBoxModelObject&, const Layer&, Style::ZoomFactor, const LayoutSize& positioningAreaSize);
+
+    static void paintBackgroundImpl(RenderBoxModelObject&, NOESCAPE ConstPaintInfoView, OptionalFillBox, OptionalFillBox, LayoutRect, BleedAvoidance);
+    static bool paintsOwnBackgroundImpl(const RenderBoxModelObject&);
+    static void paintFillLayerSwiftImpl(RenderBoxModelObject&, NOESCAPE ConstPaintInfoView, OptionalFillBox, OptionalFillBox, Color, NOESCAPE FillLayerView, bool isLast, Style::ZoomFactor, LayoutRect, BleedAvoidance, InlineBoxInfo, LayoutRect backgroundImageStrip, CompositeOperator, RenderElement* backgroundObject, BaseBackgroundColorUsage);
+    static void clipRoundedInnerRectImpl(NOESCAPE LentGraphicsContext, FloatRoundedRect);
+    static BackgroundImageGeometry calculateFillLayerImageGeometrySwiftImpl(const RenderBoxModelObject&, const RenderLayerModelObject* paintContainer, NOESCAPE FillLayerView, Style::ZoomFactor, LayoutPoint paintOffset, LayoutRect borderBoxRect, OptionalFillBox overrideOrigin);
+    static void paintBoxShadowImpl(RenderBoxModelObject&, NOESCAPE ConstPaintInfoView, LayoutRect, Style::ShadowStyle, BorderShape::BoolEdges);
+    static bool boxShadowShouldBeAppliedToBackgroundImpl(const RenderBoxModelObject&, LayoutPoint, BleedAvoidance, InlineBoxInfo);
+
+    // FIXME: Remove these C++ style/border/masking helpers once UsedStyle, Style::ComputedStyle, and BorderPainter callers are directly importable in Swift.
+    static BackgroundStyleInfo backgroundStyleInfo(const RenderBoxModelObject&);
+    static void paintBackgroundLayersForStyleOwner(RenderBoxModelObject&, NOESCAPE ConstPaintInfoView, OptionalFillBox, OptionalFillBox, Color, const RenderElement& styleOwner, LayoutRect, BleedAvoidance, CompositeOperator, RenderElement* backgroundObject);
+    static std::optional<GraphicsDropShadow> firstNonInsetBoxShadowForBackground(const RenderBoxModelObject&);
+    static BorderShape shapeForBorderRect(const RenderBoxModelObject&, LayoutRect, BorderShape::BoolEdges);
+    static std::optional<Path> pathForBorderArea(const RenderBoxModelObject&, LayoutRect, float, BorderShape::BoolEdges);
+    static void fillBorderShape(const BorderShape&, NOESCAPE LentGraphicsContext, Color, float, bool isInner);
+    static void clipBorderShape(const BorderShape&, NOESCAPE LentGraphicsContext, float, BorderShapeClipKind);
+    static void fillRectWithInnerHoleShape(const BorderShape&, NOESCAPE LentGraphicsContext, LayoutRect, Color, float);
+    static void paintAXSurfaceHairlineIfNecessary(NOESCAPE LentGraphicsContext, const RenderBoxModelObject&, LayoutRect);
+    static void paintMaskingClipContent(RenderBoxModelObject&, NOESCAPE LentGraphicsContext, LayoutRect borderRect, FloatRect paintRect, LayoutRect scrolledPaintRect, MaskingClipPaintKind);
+    static bool paintAndClipMaskBufferForPDF(RenderBoxModelObject&, NOESCAPE LentGraphicsContext, LayoutRect borderRect, FloatRect transparencyLayerBounds, float printBufferResolution, LayoutRect scrolledPaintRect, MaskingClipPaintKind);
+    static ActiveUsedStyleInfo activeUsedStyleInfo(OptionSet<PaintBehavior>);
+    static ResolvedBoxShadow activeUsedStyleResolvedBoxShadowAt(size_t);
+    static BorderShape activeUsedStyleShapeForBorderRect(LayoutRect, BorderShape::BoolEdges);
+    static BorderShape activeUsedStyleShapeForOffsetRect(LayoutRect borderRect, LayoutRect offsetRect, BorderShape::LayoutUnitEdges, BorderShape::BoolEdges);
 
     NODELETE const Document& document() const;
     NODELETE const RenderView& view() const;
 
-    RenderBoxModelObject& m_renderer;
-    const PaintInfo& m_paintInfo;
+    SWIFT_UNAVAILABLE_IN_SWIFT RenderBoxModelObject& m_renderer;
+    SWIFT_UNAVAILABLE_IN_SWIFT const PaintInfo& m_paintInfo;
     std::optional<FillBox> m_overrideClip;
     std::optional<FillBox> m_overrideOrigin;
-};
+} SWIFT_PRIVATE_FILEID("WebCore/BackgroundPainter.swift");
 
 } // namespace Paint
 

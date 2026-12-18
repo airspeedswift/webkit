@@ -83,6 +83,7 @@ func parentRendererOfRenderObject(_ renderer: WebCore.RenderObject) -> WebCore.R
 }
 
 extension WebCore.RenderElement {
+    /// C++ `RenderElement::setMayHaveLayerInSubtreeIncludingAncestors` implementation.
     @cxx
     @implementation
     public func setMayHaveLayerInSubtreeIncludingAncestors() {
@@ -157,12 +158,14 @@ extension WebCore.RenderElement {
         return parentRendererOfRenderObject(self)!.enclosingLayer()
     }
 
+    /// C++ `RenderElement::linkLayerParent` implementation.
     @cxx
     @implementation
     public func linkLayerParent() -> UInt64 {
         parentLayerRespectingTopLayer()?.ownerHandleValue ?? 0
     }
 
+    /// C++ `RenderElement::addLayers` implementation.
     @cxx
     @implementation
     public func addLayers(_ insertedRenderer: borrowing WebCore.RenderElement, _ parentLayer: WebCore.RenderLayer) {
@@ -196,6 +199,7 @@ extension WebCore.RenderElement {
         }
     }
 
+    /// C++ `RenderElement::removeLayers` implementation.
     @cxx
     @implementation
     public func removeLayers() {
@@ -239,6 +243,7 @@ extension WebCore.RenderElement {
         }
     }
 
+    /// C++ `RenderElement::layerCreationAllowedForSubtree` implementation.
     @cxx
     @implementation
     public func layerCreationAllowedForSubtree() -> Bool {
@@ -271,6 +276,7 @@ extension WebCore.RenderElement {
         return true
     }
 
+    /// C++ `RenderElement::hasSelfPaintingLayer` implementation.
     @cxx
     @implementation
     public func hasSelfPaintingLayer() -> Bool {
@@ -280,6 +286,7 @@ extension WebCore.RenderElement {
         return asRenderLayerModelObject()!.layer()?.isSelfPaintingLayer() ?? false
     }
 
+    /// C++ `RenderElement::setMayHaveNonScalingStrokeInSubtreeIncludingAncestors` implementation.
     @cxx
     @implementation
     public func setMayHaveNonScalingStrokeInSubtreeIncludingAncestors() {
@@ -294,6 +301,7 @@ extension WebCore.RenderElement {
 
     // MARK: Top layer
 
+    /// C++ `RenderElement::establishesTopLayerWillChange` implementation.
     @cxx
     @implementation
     public func establishesTopLayerWillChange() {
@@ -316,6 +324,7 @@ extension WebCore.RenderElement {
         renderBox.setNeedsLayout()
     }
 
+    /// C++ `RenderElement::establishesTopLayerDidChange` implementation.
     @cxx
     @implementation
     public func establishesTopLayerDidChange() {
@@ -324,6 +333,7 @@ extension WebCore.RenderElement {
         }
     }
 
+    /// C++ `RenderElement::markRendererDirtyAfterTopLayerChange` implementation.
     @cxx
     @implementation
     public static func markRendererDirtyAfterTopLayerChange(
@@ -439,7 +449,9 @@ extension WebCore.RenderElement {
     @implementation
     public override func willBeRemovedFromTree() {
         if isLegend() {
-            clearIntrinsicBorderForFieldsetParent()
+            if let fieldset = parentRendererOfRenderObject(self)?.asRenderBlock(), fieldset.isFieldset() {
+                fieldset.setIntrinsicBorderForFieldset(WebCore.LayoutUnit())
+            }
         }
 
         // If we remove a visible child from an invisible parent, we don't know the layer visibility any more.
@@ -492,11 +504,7 @@ extension WebCore.RenderElement {
 
     // MARK: Layout invalidation and execution
 
-    // Recomputes the scrollable overflow this box contributes to, without laying out or repainting the box itself.
-    /// C++ `RenderElement::setContainingBlockNeedsLayoutForOverflowChange` implementation.
-    @cxx
-    @implementation
-    public func setContainingBlockNeedsLayoutForOverflowChange() {
+    fileprivate func setContainingBlockNeedsLayoutForOverflowChangeImpl() {
         if !isRenderBox() || isRenderSVGBlock() {
             return
         }
@@ -521,10 +529,15 @@ extension WebCore.RenderElement {
         scheduleLayoutHelper(containingBlock.markContainingBlocksForLayoutHelper())
     }
 
-    /// C++ `RenderElement::setNeedsLayoutForOverflowChange` implementation.
+    // Recomputes the scrollable overflow this box contributes to, without laying out or repainting the box itself.
+    /// C++ `RenderElement::setContainingBlockNeedsLayoutForOverflowChange` implementation.
     @cxx
     @implementation
-    public func setNeedsLayoutForOverflowChange() {
+    public func setContainingBlockNeedsLayoutForOverflowChange() {
+        setContainingBlockNeedsLayoutForOverflowChangeImpl()
+    }
+
+    fileprivate func setNeedsLayoutForOverflowChangeImpl() {
         assert(!isSetNeedsLayoutForbiddenHelper())
         // FIXME: Eagerly preventing simplified layout due to the (unlikely) possibility of a size change
         // is possibly wasteful. We could in theory detect an actual change during layout, and
@@ -544,10 +557,14 @@ extension WebCore.RenderElement {
         }
     }
 
-    /// C++ `RenderElement::setOutOfFlowChildNeedsStaticPositionLayout` implementation.
+    /// C++ `RenderElement::setNeedsLayoutForOverflowChange` implementation.
     @cxx
     @implementation
-    public func setOutOfFlowChildNeedsStaticPositionLayout() {
+    public func setNeedsLayoutForOverflowChange() {
+        setNeedsLayoutForOverflowChangeImpl()
+    }
+
+    fileprivate func setOutOfFlowChildNeedsStaticPositionLayoutImpl() {
         // FIXME: Currently this dirty bit has a very limited useage but should be expanded to
         // optimize all kinds of out-of-flow cases.
         // It's also assumed that regular, positioned child related bits are already set.
@@ -558,6 +575,13 @@ extension WebCore.RenderElement {
         )
         willInvalidateLayoutForInspector()
         setOutOfFlowChildNeedsStaticPositionLayoutBitHelper(true)
+    }
+
+    /// C++ `RenderElement::setOutOfFlowChildNeedsStaticPositionLayout` implementation.
+    @cxx
+    @implementation
+    public func setOutOfFlowChildNeedsStaticPositionLayout() {
+        setOutOfFlowChildNeedsStaticPositionLayoutImpl()
     }
 
     /// C++ `RenderElement::layout` implementation.
@@ -690,7 +714,7 @@ extension WebCore.RenderElement {
     @implementation
     public func isInsideEntirelyHiddenLayer() -> Bool {
         if isSVGLayerAwareRenderer() && document().settings().layerBasedSVGEngineEnabled()
-            && hasEnclosingHiddenOrResourceContainerForSVG()
+            && enclosingLayer()?.enclosingHiddenOrResourceContainerForSVG() != nil
         {
             return true
         }
@@ -830,7 +854,7 @@ extension WebCore.RenderElement {
         return true
     }
 
-    @inline(__always)
+    @inline(always)
     func effectiveOverflowXSwift() -> WebCore.Overflow {
         let overflowX = self[.Style].overflowX()
         if paintContainmentApplies() && overflowX == .Visible {
@@ -846,7 +870,7 @@ extension WebCore.RenderElement {
         effectiveOverflowXSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func effectiveOverflowYSwift() -> WebCore.Overflow {
         let overflowY = self[.Style].overflowY()
         if paintContainmentApplies() && overflowY == .Visible {
@@ -874,14 +898,18 @@ extension WebCore.RenderElement {
         repaintAllClientsOfEnclosingSVGResourceContainer()
     }
 
-    /// C++ `RenderElement::repaintClientsOfReferencedSVGResources` implementation.
-    @cxx
-    @implementation
-    public func repaintClientsOfReferencedSVGResources() {
+    fileprivate func repaintClientsOfReferencedSVGResourcesImpl() {
         if !document().settings().layerBasedSVGEngineEnabled() {
             return
         }
         repaintAllClientsOfEnclosingSVGResourceContainer()
+    }
+
+    /// C++ `RenderElement::repaintClientsOfReferencedSVGResources` implementation.
+    @cxx
+    @implementation
+    public func repaintClientsOfReferencedSVGResources() {
+        repaintClientsOfReferencedSVGResourcesImpl()
     }
 
     /// C++ `RenderElement::repaintOldAndNewPositionsForSVGRenderer` implementation.
@@ -990,7 +1018,7 @@ extension WebCore.RenderElement {
         }
 
         if diff.contextSensitiveProperties.contains(.WillChange) {
-            if willChangeCanTriggerCompositingHelper() {
+            if self[.Style].willChangeCanTriggerCompositing() {
                 diff.result = maxStyleDifferenceResult(diff.result, .RecompositeLayer)
             }
         }
@@ -1026,22 +1054,19 @@ extension WebCore.RenderElement {
         return diff
     }
 
-    /// C++ `RenderElement::shouldRepaintForStyleDifference` implementation.
-    @cxx
-    @implementation
-    public func shouldRepaintForStyleDifference(_ diff: WebCore.Style.Difference) -> Bool {
+    fileprivate func shouldRepaintForStyleDifferenceImpl(_ diff: WebCore.Style.Difference) -> Bool {
         if diff.result == .Repaint {
             return true
         }
 
         if diff.result == .RepaintIfText {
-            if hasNonWhitespaceTextContentHelper() {
+            if hasNonWhitespaceTextContent() {
                 return true
             }
             var child = firstChild()
             while let current = child {
                 if let blockChild = current.asRenderBlock(), blockChild.isAnonymousBlock(),
-                    blockChild.hasNonWhitespaceTextContentHelper()
+                    blockChild.hasNonWhitespaceTextContent()
                 {
                     return true
                 }
@@ -1050,6 +1075,13 @@ extension WebCore.RenderElement {
         }
 
         return false
+    }
+
+    /// C++ `RenderElement::shouldRepaintForStyleDifference` implementation.
+    @cxx
+    @implementation
+    public func shouldRepaintForStyleDifference(_ diff: WebCore.Style.Difference) -> Bool {
+        shouldRepaintForStyleDifferenceImpl(diff)
     }
 
     /// C++ `RenderElement::repaintAfterLayoutIfNeededBody` implementation.
@@ -1076,7 +1108,7 @@ extension WebCore.RenderElement {
         }
 
         func mustFullRepaintOnSizeChange(_ oldOutlineBounds: WebCore.LayoutRect, _ newOutlineBounds: WebCore.LayoutRect) -> Bool {
-            if hasFilter() && !computeFilterOutsets().isZero() {
+            if hasFilter() && !computeFilterOutsetsImpl().isZero() {
                 return true
             }
             return mustFullRepaintOnSizeChangeHelper(oldOutlineBounds, newOutlineBounds)
@@ -1119,12 +1151,12 @@ extension WebCore.RenderElement {
 
         if fullRepaint {
             if newClippedOverflowRect.contains(oldClippedOverflowRect) {
-                repaintUsingContainerForSwift(repaintContainer, newClippedOverflowRect)
+                repaintUsingContainerSwift(repaintContainer, newClippedOverflowRect)
             } else if oldClippedOverflowRect.contains(newClippedOverflowRect) {
-                repaintUsingContainerForSwift(repaintContainer, oldClippedOverflowRect)
+                repaintUsingContainerSwift(repaintContainer, oldClippedOverflowRect)
             } else {
-                repaintUsingContainerForSwift(repaintContainer, oldClippedOverflowRect)
-                repaintUsingContainerForSwift(repaintContainer, newClippedOverflowRect)
+                repaintUsingContainerSwift(repaintContainer, oldClippedOverflowRect)
+                repaintUsingContainerSwift(repaintContainer, newClippedOverflowRect)
             }
             return true
         }
@@ -1137,7 +1169,7 @@ extension WebCore.RenderElement {
 
         let deltaLeft = newClippedOverflowRect.x() - oldClippedOverflowRect.x()
         if deltaLeft.rawValue() > 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     oldClippedOverflowRect.x(),
@@ -1147,7 +1179,7 @@ extension WebCore.RenderElement {
                 )
             )
         } else if deltaLeft.rawValue() < 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     newClippedOverflowRect.x(),
@@ -1160,7 +1192,7 @@ extension WebCore.RenderElement {
 
         let deltaRight = newClippedOverflowRect.maxX() - oldClippedOverflowRect.maxX()
         if deltaRight.rawValue() > 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     oldClippedOverflowRect.maxX(),
@@ -1170,7 +1202,7 @@ extension WebCore.RenderElement {
                 )
             )
         } else if deltaRight.rawValue() < 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     newClippedOverflowRect.maxX(),
@@ -1183,7 +1215,7 @@ extension WebCore.RenderElement {
 
         let deltaTop = newClippedOverflowRect.y() - oldClippedOverflowRect.y()
         if deltaTop.rawValue() > 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     oldClippedOverflowRect.x(),
@@ -1193,7 +1225,7 @@ extension WebCore.RenderElement {
                 )
             )
         } else if deltaTop.rawValue() < 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     newClippedOverflowRect.x(),
@@ -1206,7 +1238,7 @@ extension WebCore.RenderElement {
 
         let deltaBottom = newClippedOverflowRect.maxY() - oldClippedOverflowRect.maxY()
         if deltaBottom.rawValue() > 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     newClippedOverflowRect.x(),
@@ -1216,7 +1248,7 @@ extension WebCore.RenderElement {
                 )
             )
         } else if deltaBottom.rawValue() < 0 {
-            repaintUsingContainerForSwift(
+            repaintUsingContainerSwift(
                 repaintContainer,
                 WebCore.LayoutRect(
                     oldClippedOverflowRect.x(),
@@ -1274,7 +1306,7 @@ extension WebCore.RenderElement {
                     damageExtentWithinClippedOverflow,
                     layoutMax(newOutlineBoundsRect.height(), oldOutlineBoundsRect.height())
                 )
-                repaintUsingContainerForSwift(repaintContainer, damagedRect)
+                repaintUsingContainerSwift(repaintContainer, damagedRect)
             }
         }
 
@@ -1310,34 +1342,38 @@ extension WebCore.RenderElement {
                     layoutMax(newOutlineBoundsRect.width(), oldOutlineBoundsRect.width()),
                     damageExtentWithinClippedOverflow
                 )
-                repaintUsingContainerForSwift(repaintContainer, damagedRect)
+                repaintUsingContainerSwift(repaintContainer, damagedRect)
             }
         }
 
         return false
     }
 
-    /// C++ `RenderElement::updateOutlineAutoAncestor` implementation.
-    @cxx
-    @implementation
-    public func updateOutlineAutoAncestor(_ hasOutlineAuto: Bool) {
+    fileprivate func updateOutlineAutoAncestorImpl(_ hasOutlineAuto: Bool) {
         if let spanner = multiColumnSpannerIfPlaceholderHelper() {
-            WebCore.RenderElement.setHasOutlineAutoAncestorHelper(spanner, hasOutlineAuto)
-            spanner.updateOutlineAutoAncestor(hasOutlineAuto)
+            (spanner as WebCore.RenderObject).setHasOutlineAutoAncestor(hasOutlineAuto)
+            spanner.updateOutlineAutoAncestorImpl(hasOutlineAuto)
         }
 
         var child = firstChild()
         while let current = child {
             if hasOutlineAuto != current.hasOutlineAutoAncestor() {
-                WebCore.RenderElement.setHasOutlineAutoAncestorHelper(current, hasOutlineAuto)
+                current.setHasOutlineAutoAncestor(hasOutlineAuto)
                 if let element = current.asRenderElement() {
-                    if !element.hasOutlineAutoStyleHelper() {
-                        element.updateOutlineAutoAncestor(hasOutlineAuto)
+                    if element[.Style].outlineStyle() != .Auto {
+                        element.updateOutlineAutoAncestorImpl(hasOutlineAuto)
                     }
                 }
             }
             child = current.nextSibling()
         }
+    }
+
+    /// C++ `RenderElement::updateOutlineAutoAncestor` implementation.
+    @cxx
+    @implementation
+    public func updateOutlineAutoAncestor(_ hasOutlineAuto: Bool) {
+        updateOutlineAutoAncestorImpl(hasOutlineAuto)
     }
 
     /// C++ `RenderElement::strokeBoundingBoxInLocalCoordinates` implementation.
@@ -1496,10 +1532,7 @@ extension WebCore.RenderElement {
         return WebCore.RenderElement.AnchorPointResult(point: WebCore.FloatPoint(), insideFixed: false, found: true)
     }
 
-    /// C++ `RenderElement::absoluteAnchorRectBody` implementation.
-    @cxx
-    @implementation
-    public func absoluteAnchorRectBody() -> WebCore.RenderElement.AnchorRectResult {
+    fileprivate func absoluteAnchorRectBodyImpl() -> WebCore.RenderElement.AnchorRectResult {
         let leadingResult = computeLeadingCorner()
         let trailingResult = computeTrailingCorner()
         let leading = leadingResult.point
@@ -1522,6 +1555,13 @@ extension WebCore.RenderElement {
             )
         )
         return WebCore.RenderElement.AnchorRectResult(rect: rect, insideFixed: leadingResult.insideFixed)
+    }
+
+    /// C++ `RenderElement::absoluteAnchorRectBody` implementation.
+    @cxx
+    @implementation
+    public func absoluteAnchorRectBody() -> WebCore.RenderElement.AnchorRectResult {
+        absoluteAnchorRectBodyImpl()
     }
 
     /// C++ `RenderElement::referenceBoxRect` implementation.
@@ -1575,5 +1615,1305 @@ extension WebCore.RenderElement {
             assertionFailure()
             return WebCore.FloatRect()
         }
+    }
+}
+
+// MARK: - Stage 4 Private Style & Traversal Helpers
+
+private enum AutosizingHeightKind {
+    case fixed
+    case overflow
+    case flexible
+}
+
+@inline(always)
+private func rendererHasBackground(_ renderer: WebCore.RenderElement?) -> Bool {
+    renderer?.hasBackground() ?? false
+}
+
+@inline(always)
+private func isLayoutStyleDiff(_ diff: WebCore.Style.Difference) -> Bool {
+    switch diff.result {
+    case .Equal, .Repaint, .RepaintIfText, .RepaintLayer, .NewStyle:
+        return false
+    case .Overflow, .RecompositeLayer:
+        return diff.contextSensitiveProperties.contains(.Transform)
+    case .LayoutOutOfFlowMovementOnly, .OverflowAndOutOfFlowMovement, .Layout:
+        return true
+    @unknown default:
+        return false
+    }
+}
+
+private func nextInInlineWalker(
+    root: WebCore.RenderElement,
+    current: WebCore.RenderObject
+) -> WebCore.RenderObject? {
+    if current.isInlineBox(), let first = current.asRenderElement()?.firstChild() {
+        return first
+    }
+    var node: WebCore.RenderObject? = current
+    while let candidate = node, !WebCore.RenderObject.isSameRenderer(candidate, root) {
+        if let sibling = candidate.nextSibling() {
+            return sibling
+        }
+        node = candidate.parent()
+    }
+    return nil
+}
+
+private func nextDescendant(
+    of root: WebCore.RenderObject,
+    after current: WebCore.RenderObject
+) -> WebCore.RenderObject? {
+    if let first = current.asRenderElement()?.firstChild() {
+        return first
+    }
+    var walk: WebCore.RenderObject? = current
+    while let node = walk, !WebCore.RenderObject.isSameRenderer(node, root) {
+        if let sibling = node.nextSibling() {
+            return sibling
+        }
+        walk = node.parent()
+    }
+    return nil
+}
+
+private func forEachDescendant(
+    of root: WebCore.RenderElement,
+    _ body: (WebCore.RenderObject) -> Void
+) {
+    var current = root.firstChild()
+    while let node = current {
+        body(node)
+        current = nextDescendant(of: root, after: node)
+    }
+}
+
+private func findNearestScrollAnchoringAncestor(
+    for renderer: WebCore.RenderElement
+) -> WebCore.RenderLayerModelObject? {
+    // At this point we can't find the appropriate enclosing ScrollAnchoringController, because we haven't done layout.
+    // We will, however, have created a ScrollAnchoringController for potentially scrollable ancestors, so store
+    // the bit there. It will be propagated later. FIXME: Propagation not implemented yet.
+    // Note that this doesn't do a containing block walk; the spec talks about "element within the scrollable element".
+    var ancestor = parentRendererOfRenderObject(renderer)
+    while let current = ancestor {
+        if current.hasLayer(),
+            let modelObject = current.asRenderLayerModelObject(),
+            modelObject.layer()?.scrollableArea() != nil
+        {
+            return modelObject
+        }
+        ancestor = parentRendererOfRenderObject(current)
+    }
+    return nil
+}
+
+private enum RequiredPreStyleChangeRepaint {
+    case none
+    case rendererOnly
+    case rendererAndDescendantsRenderersWithLayers
+}
+
+// MARK: - RenderElement Stage 4 Implementation
+
+extension WebCore.RenderElement {
+    private static func includeNonFixedHeight(_ renderer: WebCore.RenderObject) -> AutosizingHeightKind {
+        if let resolvedHeight = resolvedFixedStyleHeightForAutosizingForSwift(renderer).value {
+            if let block = renderer.asRenderBlock() {
+                // For fixed height styles, if the overflow size of the element spills out of the specified
+                // height, assume we can apply text auto-sizing.
+                if block.effectiveOverflowY() == .Visible
+                    && WebCore.LayoutUnit(Double(resolvedHeight)).rawValue() < block.layoutOverflowRect().maxY().rawValue()
+                {
+                    return .overflow
+                }
+            }
+            return .fixed
+        }
+        return .flexible
+    }
+
+    private static func traverseNextForTextAutosizing(
+        from start: WebCore.RenderObject,
+        stayWithin: WebCore.RenderObject,
+        currentDepth: inout Int,
+        newFixedDepth: inout Int
+    ) -> WebCore.RenderObject? {
+        var child = start.firstChildSlow()
+        while let current = child {
+            let overflowType = includeNonFixedHeight(current)
+            if overflowType != .fixed {
+                currentDepth += 1
+                if overflowType == .overflow {
+                    newFixedDepth = currentDepth
+                }
+                assert(current.isDescendantOf(stayWithin))
+                return current
+            }
+            child = current.nextSibling()
+        }
+
+        if WebCore.RenderObject.isSameRenderer(start, stayWithin) {
+            return nil
+        }
+
+        var node: WebCore.RenderObject? = start
+        while let current = node {
+            var walk: WebCore.RenderObject? = current
+            while let candidate = walk,
+                candidate.nextSibling() == nil,
+                !WebCore.RenderObject.isSameRenderer(candidate.parent(), stayWithin)
+            {
+                walk = candidate.parent()
+                currentDepth -= 1
+            }
+            guard let candidate = walk else {
+                return nil
+            }
+
+            var sibling = candidate.nextSibling()
+            while let next = sibling {
+                let overflowType = includeNonFixedHeight(next)
+                if overflowType != .fixed {
+                    if overflowType == .overflow {
+                        newFixedDepth = currentDepth
+                    }
+                    assert(candidate.nextSibling().map { $0.isDescendantOf(stayWithin) } ?? true)
+                    return next
+                }
+                sibling = next.nextSibling()
+            }
+
+            guard !WebCore.RenderObject.isSameRenderer(candidate.parent(), stayWithin) else {
+                return nil
+            }
+            node = candidate.parent()
+            currentDepth -= 1
+        }
+        return nil
+    }
+
+    fileprivate func hasNonWhitespaceTextContent() -> Bool {
+        if !childrenInline() {
+            return false
+        }
+
+        if let blockContainer = asRenderBlockFlow() {
+            var current = blockContainer.firstChild()
+            while let node = current {
+                if let textRenderer = node.asRenderText(), !textRenderer.containsOnlyCollapsibleWhitespace() {
+                    return true
+                }
+                current = nextInInlineWalker(root: blockContainer, current: node)
+            }
+            return false
+        }
+
+        var child = firstChild()
+        while let current = child {
+            if let textRenderer = current.asRenderText(), !textRenderer.containsOnlyCollapsibleWhitespace() {
+                return true
+            }
+            child = current.nextSibling()
+        }
+        return false
+    }
+
+    private func computeRequiredRepaintBeforeStyleChange(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.RepaintBeforeStyleChangeInfo
+    ) -> RequiredPreStyleChangeRepaint {
+        guard let parentRenderer = parentRendererOfRenderObject(self) else {
+            // Can't resolve absolute coordinates.
+            return .none
+        }
+
+        if isRenderLayerModelObject() && hasLayer() {
+            if diff.result == .RepaintLayer {
+                return .rendererAndDescendantsRenderersWithLayers
+            }
+
+            if diff.result == .Layout || diff.result == .Overflow {
+                // Certain style changes require layer repaint, since the layer could end up being destroyed.
+                if info.layerMayGetDestroyed {
+                    return .rendererAndDescendantsRenderersWithLayers
+                }
+            }
+        }
+
+        if shouldRepaintForStyleDifferenceImpl(diff) {
+            return .rendererOnly
+        }
+
+        if diff.result == .Overflow && !diff.contextSensitiveProperties.contains(.Transform) {
+            return .rendererOnly
+        }
+
+        if info.outlineSizeDecreased {
+            return .rendererOnly
+        }
+
+        if let modelObject = asRenderLayerModelObject() {
+            // If we don't have a layer yet, but we are going to get one because of transform or opacity, then we need to repaint the old position of the object.
+            if !modelObject.hasLayer() && info.willHaveLayer {
+                return .rendererOnly
+            }
+        }
+
+        // Note that RenderObject::setNeedsLayout issues setLayerNeedsFullRepaint on renderers with layers.
+        if isRenderBox() {
+            if info.oldPositionWasStaticAndChanged {
+                assert(diff.result == .Layout)
+                return .rendererOnly
+            }
+
+            if info.willBecomeHiddenSkippedContent {
+                assert(diff.result == .Layout)
+                return .rendererOnly
+            }
+        }
+
+        if diff.result.rawValue > WebCore.Style.DifferenceResult.RepaintLayer.rawValue && info.visibilityChanged {
+            if let enclosing = enclosingLayer() {
+                let rendererWillBeHidden = !info.newVisibilityIsVisible
+                let isLayerRenderer = WebCore.RenderObject.isSameRenderer(self, enclosing.renderer())
+                if rendererWillBeHidden && enclosing.hasVisibleContent()
+                    && (isLayerRenderer
+                        || !(!enclosing.renderer().isForceHiddenByLineClamp()
+                            && !enclosing.renderer()[.Style].isForceHidden()
+                            && enclosing.renderer()[.Style].visibility() == .Visible))
+                {
+                    return .rendererOnly
+                }
+            }
+        }
+
+        if diff.result == .Layout && parentRenderer.writingMode().isBlockFlipped() {
+            // FIXME: Repaint during (after) layout is currently broken for flipped writing modes in block direction (mostly affecting vertical-rl) (see webkit.org/b/70762)
+            // This repaint call here ensures we invalidate at least the current rect which should cover the non-moving type of cases.
+            return .rendererOnly
+        }
+
+        return .none
+    }
+
+    fileprivate func repaintBeforeStyleChangeImpl(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.RepaintBeforeStyleChangeInfo
+    ) -> Bool {
+        let required = computeRequiredRepaintBeforeStyleChange(diff, info)
+
+        if required == .rendererAndDescendantsRenderersWithLayers {
+            assert(hasLayer())
+            asRenderLayerModelObject()?.layer()?.repaintIncludingDescendants()
+            return true
+        }
+
+        if required == .rendererOnly {
+            if (self as WebCore.RenderObject).isOutOfFlowPositioned(),
+                let layer = asRenderLayerModelObject()?.layer(),
+                layer.isSelfPaintingLayer()
+            {
+                if info.oldVisibilityWasHidden {
+                    // Repaint on hidden renderer is a no-op.
+                    return false
+                }
+                if let cachedRect = layer.cachedClippedOverflowRect().value {
+                    repaintUsingContainerSwift(containerForRepaintSwift().renderer, cachedRect)
+                    return true
+                }
+            }
+            repaint()
+            return true
+        }
+
+        return false
+    }
+
+    /// C++ `RenderElement::repaintBeforeStyleChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func repaintBeforeStyleChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.RepaintBeforeStyleChangeInfo
+    ) -> Bool {
+        repaintBeforeStyleChangeImpl(diff, info)
+    }
+
+    private func invalidateEnclosingFragmentedFlowInfoIfNeeded(_ info: WebCore.RenderElement.StyleWillChangeInfo) {
+        if fragmentedFlowState() == .NotInsideFlow {
+            return
+        }
+        assert(locateEnclosingFragmentedFlow() != nil)
+        if !info.positionChanged {
+            return
+        }
+        let newContainingBlock = WebCore.RenderObject.containingBlockForPositionType(info.newPosition, self)
+        let currentContainingBlock = containingBlock()
+        assert(currentContainingBlock != nil && newContainingBlock != nil)
+        guard let newContainingBlock,
+            !WebCore.RenderObject.isSameRenderer(currentContainingBlock, newContainingBlock)
+        else {
+            return
+        }
+        if let enclosingFlow = locateEnclosingFragmentedFlow(),
+            !(newContainingBlock as WebCore.RenderObject).isDescendantOf(enclosingFlow)
+        {
+            enclosingFlow.removeFlowChildInfo(self)
+        }
+    }
+
+    fileprivate func styleWillChangeImpl(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.StyleWillChangeInfo
+    ) {
+        assert(info.allowsUserInstalledFonts)
+
+        if info.hasOldStyle {
+            // If our z-index changes value or our visibility changes,
+            // we need to dirty our stacking context's z-order list.
+            if info.visibilityChanged {
+                document().invalidateRenderingDependentRegions()
+            }
+
+            if info.visibilityChanged || info.inertChanged {
+                notifyAXObjectCacheInertOrVisibilityChangeForSwift()
+            }
+
+            // Keep layer hierarchy visibility bits up to date if visibility or skipped content state changes.
+            if info.visibilityOnlyChanged {
+                enclosingLayer()?.dirtyVisibleContentStatusIncludingAncestors()
+            }
+
+            if info.usedContentVisibilityChanged {
+                enclosingLayer()?.dirtyVisibleContentStatus()
+            }
+
+            if info.needsEventRegionInvalidation {
+                // Usually the event region gets updated as a result of paint invalidation. Here we need to request an update explicitly.
+                enclosingLayer()?.invalidateEventRegion(.Style)
+            }
+
+            let selfObject = self as WebCore.RenderObject
+            if selfObject.isFloating() && info.floatingChanged {
+                // For changes in float styles, we need to conceivably remove ourselves
+                // from the floating objects list.
+                asRenderBox()?.removeFloatingOrOutOfFlowChildFromBlockLists()
+            } else if selfObject.isOutOfFlowPositioned() && info.positionChanged {
+                // For changes in positioning styles, we need to conceivably remove ourselves
+                // from the positioned objects list.
+                asRenderBox()?.removeFloatingOrOutOfFlowChildFromBlockLists()
+            }
+
+            invalidateEnclosingFragmentedFlowInfoIfNeeded(info)
+
+            // reset style flags
+            if diff.result == .Layout || diff.result == .LayoutOutOfFlowMovementOnly {
+                selfObject.setFloating(false)
+                selfObject.clearPositionedState()
+            }
+
+            selfObject.setHorizontalWritingMode(true)
+            selfObject.setHasVisibleBoxDecorations(false)
+            selfObject.setHasNonVisibleOverflow(false)
+            selfObject.setHasTransformRelatedProperty(false)
+            selfObject.setHasReflection(false)
+        }
+
+        if info.hadOutline != info.hasOutline {
+            if info.hasOutline {
+                view().incrementRendersWithOutline()
+            } else {
+                view().decrementRendersWithOutline()
+            }
+        }
+
+        if info.hadNamedPage != info.hasNamedPage {
+            updateNamedPageRendererCountForSwift(info.hasNamedPage)
+        }
+
+        if info.hadPixelMovingFilter != info.hasPixelMovingFilter {
+            if info.hasPixelMovingFilter {
+                view().incrementRenderersWithPixelMovingFilter()
+            } else {
+                view().decrementRenderersWithPixelMovingFilter()
+            }
+        }
+
+        var newStyleSlowScroll = false
+        if info.hasFixedBackgroundImage && !document().settings().fixedBackgroundsPaintRelativeToDocument() {
+            newStyleSlowScroll = true
+            let drawsRootBackground =
+                isDocumentElementRenderer()
+                || (isBody() && !rendererHasBackground(document().documentElement()?.renderer()))
+            if drawsRootBackground && info.hasEntirelyFixedBackground
+                && view().compositor().supportsFixedRootBackgroundCompositing()
+            {
+                newStyleSlowScroll = false
+            }
+        }
+
+        let frameView = view().frameView()
+        if frameView.hasSlowRepaintObject(self) {
+            if !newStyleSlowScroll {
+                frameView.removeSlowRepaintObject(self)
+            }
+        } else if newStyleSlowScroll {
+            frameView.addSlowRepaintObject(self)
+        }
+
+        if isDocumentElementRenderer() || isBody() {
+            frameView.updateExtendBackgroundIfNecessary()
+        }
+    }
+
+    /// C++ `RenderElement::styleWillChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func styleWillChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.StyleWillChangeInfo
+    ) {
+        styleWillChangeImpl(diff, info)
+    }
+
+    fileprivate func styleDidChangeImpl(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.StyleDidChangeInfo
+    ) {
+        if diff.result.rawValue >= WebCore.Style.DifferenceResult.Repaint.rawValue {
+            updateReferencedSVGResources()
+            if info.hasOldStyle && diff.result.rawValue <= WebCore.Style.DifferenceResult.RepaintLayer.rawValue {
+                repaintClientsOfReferencedSVGResourcesImpl()
+            }
+        }
+
+        if parentRendererOfRenderObject(self) == nil {
+            return
+        }
+
+        // When effective style containment changes, quote and counter scoping
+        // boundaries change, so all quotes and the counter tree need to be recalculated.
+        if info.hasOldStyle && element() != nil {
+            if info.oldAppliesStyleContainment != shouldApplyStyleContainment() {
+                view().setHasQuotesNeedingUpdate(true)
+                view().setHasCounterTreeNeedingUpdate(true)
+            }
+        }
+
+        if diff.result == .Layout || diff.result == .Overflow {
+            // If the object already needs layout, then setNeedsLayout won't do
+            // any work. But if the containing block has changed, then we may need
+            // to mark the new containing blocks for layout. The change that can
+            // directly affect the containing block of this object is a change to
+            // the position style.
+            if needsLayout() && info.positionChanged {
+                scheduleLayoutHelper(markContainingBlocksForLayoutHelper())
+            }
+        }
+
+        setNeedsLayoutForStyleDifferenceImpl(diff, info.requiresLayerRepaintForOutOfFlowMovement)
+
+        // In paginated layout, descendants with page auto use this page value, and their break points are checked when their parent lays out.
+        if info.pageNameChanged && document().paginated() {
+            forEachDescendant(of: self) { descendant in
+                if let box = descendant.asRenderBox() {
+                    box.setNeedsLayout(.OnlyThis)
+                }
+            }
+        }
+
+        if (self as WebCore.RenderObject).isOutOfFlowPositioned() && info.originalDisplayIsBlockTypeChanged {
+            if let ancestor = WebCore.RenderObject.containingBlockForPositionType(.Static, self) {
+                ancestor.setNeedsLayout(.ContainingBlockChain)
+                ancestor.setOutOfFlowChildNeedsStaticPositionLayoutImpl()
+            }
+        }
+
+        // Don't check for repaint here; we need to wait until the layer has been
+        // updated by subclasses before we know if we have to repaint (in setStyle()).
+        if info.cursorChanged {
+            scheduleCursorUpdateIfNeededForSwift()
+        }
+
+        let hasOutlineAuto = self[.Style].outlineStyle() == .Auto
+        if hasOutlineAuto != info.hadOutlineAuto {
+            updateOutlineAutoAncestorImpl(hasOutlineAuto)
+            let outlineSize = hasOutlineAuto ? usedStyleOutlineSize() : info.oldEffectiveOutlineSize
+            issueRepaintForOutlineAutoImpl(outlineSize)
+        }
+
+        if document().settings().cssScrollAnchoringEnabled() && isLayoutStyleDiff(diff) && info.scrollAnchoringSuppressionChanged {
+            // https://drafts.csswg.org/css-scroll-anchoring/#suppression-triggers
+            // Any change to the computed value of the position property...
+            if info.outOfFlowPositionChanged {
+                notifyScrollAnchoringControllerForSwift(findNearestScrollAnchoringAncestor(for: self))
+            }
+
+            logScrollAnchoringSuppressionStyleChangeForSwift()
+            setScrollAnchoringSuppressionStyleChanged(true)
+        }
+    }
+
+    /// C++ `RenderElement::styleDidChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func styleDidChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderElement.StyleDidChangeInfo
+    ) {
+        styleDidChangeImpl(diff, info)
+    }
+
+    fileprivate func setNeedsOutOfFlowMovementLayoutImpl(_ requiresLayerRepaint: Bool) {
+        assert(!isSetNeedsLayoutForbiddenHelper())
+        if needsOutOfFlowMovementLayout() {
+            return
+        }
+        willInvalidateLayoutForInspector()
+        setNeedsOutOfFlowMovementLayoutBit(true)
+        scheduleLayoutHelper(markContainingBlocksForLayoutHelper())
+        if hasLayer() {
+            if requiresLayerRepaint {
+                setLayerNeedsFullRepaintHelper()
+            } else {
+                setLayerNeedsFullRepaintForOutOfFlowMovementLayout()
+            }
+        }
+    }
+
+    /// C++ `RenderElement::setNeedsOutOfFlowMovementLayoutSwift` implementation.
+    @cxx
+    @implementation
+    public func setNeedsOutOfFlowMovementLayoutSwift(_ requiresLayerRepaint: Bool) {
+        setNeedsOutOfFlowMovementLayoutImpl(requiresLayerRepaint)
+    }
+
+    fileprivate func clearChildNeedsLayoutImpl() {
+        setNormalChildNeedsLayoutBit(false)
+        setOutOfFlowChildNeedsLayoutBit(false)
+        setNeedsSimplifiedNormalFlowLayoutBitHelper(false)
+        setNeedsOutOfFlowMovementLayoutBit(false)
+        setOutOfFlowChildNeedsStaticPositionLayoutBitHelper(false)
+    }
+
+    /// C++ `RenderElement::clearChildNeedsLayout` implementation.
+    @cxx
+    @implementation
+    public func clearChildNeedsLayout() {
+        clearChildNeedsLayoutImpl()
+    }
+
+    fileprivate func setNeedsLayoutForStyleDifferenceImpl(
+        _ diff: WebCore.Style.Difference,
+        _ requiresLayerRepaint: Bool
+    ) {
+        if diff.result == .Layout {
+            setNeedsLayoutAndInvalidateContentLogicalWidths()
+        } else if diff.result == .LayoutOutOfFlowMovementOnly {
+            setNeedsOutOfFlowMovementLayoutImpl(requiresLayerRepaint)
+        } else if diff.result == .OverflowAndOutOfFlowMovement {
+            setNeedsOutOfFlowMovementLayoutImpl(requiresLayerRepaint)
+            setNeedsLayoutForOverflowChangeImpl()
+        } else if diff.result == .Overflow {
+            setNeedsLayoutForOverflowChangeImpl()
+        } else if diff.result.rawValue < WebCore.Style.DifferenceResult.LayoutOutOfFlowMovementOnly.rawValue
+            && diff.contextSensitiveProperties.contains(.Transform)
+        {
+            setContainingBlockNeedsLayoutForOverflowChangeImpl()
+        }
+    }
+
+    /// C++ `RenderElement::setNeedsLayoutForStyleDifferenceSwift` implementation.
+    @cxx
+    @implementation
+    public func setNeedsLayoutForStyleDifferenceSwift(
+        _ diff: WebCore.Style.Difference,
+        _ requiresLayerRepaint: Bool
+    ) {
+        setNeedsLayoutForStyleDifferenceImpl(diff, requiresLayerRepaint)
+    }
+
+    @inline(always)
+    private func paintSinglePhase(
+        _ phase: WebCore.PaintPhase,
+        _ paintInfo: WebCore.PaintInfoView,
+        _ childPoint: WebCore.LayoutPoint
+    ) {
+        paintInfo.setPhase(phase)
+        paintWithViewForSwift(paintInfo, childPoint)
+    }
+
+    internal func paintAsInlineBlockImpl(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ childPoint: WebCore.LayoutPoint
+    ) {
+        // Paint all phases atomically, as though the element established its own stacking context.
+        // (See Appendix E.2, section 6.4 on inline block/table/replaced elements in the CSS2.1 specification.)
+        // This is also used by other elements (e.g. flex items and grid items).
+        let currentPhase = paintInfo.phase()
+        let paintPhaseToUse: WebCore.PaintPhase = isExcludedAndPlacedInBorder() ? currentPhase : .Foreground
+        let paintsAllPhasesAtomically =
+            currentPhase == .Selection
+            || currentPhase == .TextClip
+            || currentPhase == .EventRegion
+            || currentPhase == .Accessibility
+            || WebCore.RenderElement.isAXCustomColorPaintPhaseForSwift(currentPhase)
+        if paintsAllPhasesAtomically {
+            paintWithViewForSwift(paintInfo, childPoint)
+        } else if currentPhase == paintPhaseToUse {
+            paintSinglePhase(.BlockBackground, paintInfo, childPoint)
+            paintSinglePhase(.ChildBlockBackgrounds, paintInfo, childPoint)
+            paintSinglePhase(.Float, paintInfo, childPoint)
+            paintSinglePhase(.Foreground, paintInfo, childPoint)
+            paintSinglePhase(.Outline, paintInfo, childPoint)
+
+            // Reset |paintInfo| to the original phase.
+            paintInfo.setPhase(paintPhaseToUse)
+        }
+    }
+
+    /// C++ `RenderElement::paintAsInlineBlockSwift` implementation.
+    @cxx
+    @implementation
+    public func paintAsInlineBlockSwift(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ childPoint: WebCore.LayoutPoint
+    ) {
+        paintAsInlineBlockImpl(paintInfo, childPoint)
+    }
+
+    fileprivate func computeFilterOutsetsImpl() -> WebCore.IntBoxExtent {
+        if !hasFilter() {
+            return WebCore.IntBoxExtent()
+        }
+
+        if let outsets = calculateStyleFilterOutsetsForSwift().value {
+            return outsets
+        }
+
+        // FIXME: Need to compute outsets for reference filters: webkit.org/b/237538.
+        return WebCore.IntBoxExtent()
+    }
+
+    /// C++ `RenderElement::computeFilterOutsets` implementation.
+    @cxx
+    @implementation
+    public func computeFilterOutsets() -> WebCore.IntBoxExtent {
+        computeFilterOutsetsImpl()
+    }
+
+    fileprivate func borderImageIsLoadedAndCanBeRenderedImpl() -> Bool {
+        assert(self[.Style].borderHasBorder())
+        return borderImageCanRenderAndIsLoadedForSwift()
+    }
+
+    /// C++ `RenderElement::borderImageIsLoadedAndCanBeRendered` implementation.
+    @cxx
+    @implementation
+    public func borderImageIsLoadedAndCanBeRendered() -> Bool {
+        borderImageIsLoadedAndCanBeRenderedImpl()
+    }
+
+    fileprivate func allowsAnimationImpl() -> Bool {
+        if let imageAllowed = htmlImageElementAllowsAnimationForSwift().value {
+            return imageAllowed
+        }
+        return page().imageAnimationEnabled()
+    }
+
+    /// C++ `RenderElement::allowsAnimation` implementation.
+    @cxx
+    @implementation
+    override public func allowsAnimation() -> Bool {
+        allowsAnimationImpl()
+    }
+
+    fileprivate func selectionBackgroundColorImpl() -> WebCore.Color {
+        if self[.Style].usedUserSelect() == .None {
+            return WebCore.Color()
+        }
+
+        let colorOptions = styleColorOptions(.Rendering)
+
+        if selectionShouldShowBlockCursorAndIsCaretForSwift() {
+            return transformSelectionBackgroundColorForSwift(.init(), colorOptions)
+        }
+
+        var pseudoStyleCandidate: WebCore.RenderElement? = self
+        if (self as WebCore.RenderObject).isAnonymous() {
+            pseudoStyleCandidate = firstNonAnonymousAncestor()
+        }
+
+        if let candidate = pseudoStyleCandidate,
+            let authorColor = candidate.authorSelectionBackgroundColorForSwift().value
+        {
+            return transformSelectionBackgroundColorForSwift(.init(authorColor), colorOptions)
+        }
+
+        return selectionBackgroundColorForSwift(frameSelectionIsFocusedAndActiveForSwift(), colorOptions)
+    }
+
+    /// C++ `RenderElement::selectionBackgroundColor` implementation.
+    @cxx
+    @implementation
+    public func selectionBackgroundColor() -> WebCore.Color {
+        selectionBackgroundColorImpl()
+    }
+
+    fileprivate func absoluteAnchorRectWithScrollMarginImpl() -> WebCore.RenderElement.MarginRectResult {
+        let anchorResult = absoluteAnchorRectBodyImpl()
+        let anchorRect = anchorResult.rect
+
+        if scrollMarginBoxIsZeroForSwift() {
+            return WebCore.RenderElement.MarginRectResult(
+                marginRect: anchorRect,
+                anchorRect: anchorRect,
+                insideFixed: anchorResult.insideFixed
+            )
+        }
+
+        // The scroll snap specification says that the scroll-margin should be applied in the
+        // coordinate system of the scroll container and applied to the rectangular bounding
+        // box of the transformed border box of the target element.
+        // See https://www.w3.org/TR/css-scroll-snap-1/#scroll-margin.
+        var marginRect = anchorRect
+        marginRect.expand(scrollMarginExtentForRectForSwift(anchorRect))
+        return WebCore.RenderElement.MarginRectResult(
+            marginRect: marginRect,
+            anchorRect: anchorRect,
+            insideFixed: anchorResult.insideFixed
+        )
+    }
+
+    /// C++ `RenderElement::absoluteAnchorRectWithScrollMarginBody` implementation.
+    @cxx
+    @implementation
+    public func absoluteAnchorRectWithScrollMarginBody() -> WebCore.RenderElement.MarginRectResult {
+        absoluteAnchorRectWithScrollMarginImpl()
+    }
+
+    internal func paintOutlineImpl(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ paintRect: WebCore.LayoutRect
+    ) {
+        if paintInfo.paintingDisabled() {
+            return
+        }
+
+        if !hasOutline() {
+            return
+        }
+
+        paintOutlineWithOutlinePainterForSwift(paintInfo, paintRect)
+    }
+
+    /// C++ `RenderElement::paintOutlineSwift` implementation.
+    @cxx
+    @implementation
+    public func paintOutlineSwift(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ paintRect: WebCore.LayoutRect
+    ) {
+        paintOutlineImpl(paintInfo, paintRect)
+    }
+
+    fileprivate func issueRepaintForOutlineAutoImpl(_ outlineSize: Float) {
+        collectAndIssueRepaintForOutlineAutoForSwift(outlineSize)
+    }
+
+    /// C++ `RenderElement::issueRepaintForOutlineAuto` implementation.
+    @cxx
+    @implementation
+    public func issueRepaintForOutlineAuto(_ outlineSize: Float) {
+        issueRepaintForOutlineAutoImpl(outlineSize)
+    }
+
+    @MainActor
+    fileprivate func pushOntoGeometryMapImpl(
+        _ geometryMapHandle: UInt64,
+        _ repaintContainer: WebCore.RenderLayerModelObject?,
+        _ container: WebCore.RenderElement?,
+        _ containerSkipped: Bool
+    ) {
+        guard let container else {
+            return
+        }
+        let isFixedPos = isFixedPositioned()
+        var adjustmentForSkippedAncestor = WebCore.LayoutSize()
+        if containerSkipped, let repaintContainer {
+            // There can't be a transform between repaintContainer and container, because transforms create containers, so it should be safe
+            // to just subtract the delta between the ancestor and container.
+            let delta = repaintContainer.offsetFromAncestorContainer(container)
+            adjustmentForSkippedAncestor = WebCore.LayoutSize(WebCore.LayoutUnit() - delta.width(), WebCore.LayoutUnit() - delta.height())
+        }
+
+        let offsetDependsOnPoint =
+            (container.isRenderBox() && container.writingMode().isBlockFlipped())
+            || container.isRenderFragmentedFlow()
+        var containerOffset = offsetFromContainerWithPointForSwift(container, WebCore.LayoutPoint())
+
+        let preserve3D = participatesInPreserve3DSwift()
+        let flags = RenderGeometryMapRegistry.shared.mapCoordinatesFlags(geometryMapHandle)
+        let useTransforms = (flags & WebCore.MapCoordinatesMode.UseTransforms.rawValue) != 0
+        if shouldUseTransformFromContainerSwift(container) && useTransforms {
+            var transform = WebCore.TransformationMatrix()
+            computeTransformFromContainerSwift(containerOffset, into: &transform)
+            transform.translateRightBy(
+                adjustmentForSkippedAncestor.width().toDouble(),
+                adjustmentForSkippedAncestor.height().toDouble()
+            )
+            RenderGeometryMapRegistry.shared.pushTransform(
+                geometryMapHandle,
+                self,
+                transform,
+                preserve3D,
+                offsetDependsOnPoint,
+                isFixedPos,
+                isTransformed()
+            )
+        } else {
+            containerOffset = WebCore.LayoutSize(
+                containerOffset.width() + adjustmentForSkippedAncestor.width(),
+                containerOffset.height() + adjustmentForSkippedAncestor.height()
+            )
+            RenderGeometryMapRegistry.shared.pushOffset(
+                geometryMapHandle,
+                self,
+                containerOffset,
+                preserve3D,
+                offsetDependsOnPoint,
+                isFixedPos,
+                isTransformed()
+            )
+        }
+    }
+
+    /// C++ `RenderElement::pushOntoGeometryMapSwift` implementation.
+    @cxx
+    @implementation
+    @MainActor
+    public func pushOntoGeometryMapSwift(
+        _ geometryMapHandle: UInt64,
+        _ repaintContainer: WebCore.RenderLayerModelObject?,
+        _ container: WebCore.RenderElement?,
+        _ containerSkipped: Bool
+    ) {
+        pushOntoGeometryMapImpl(geometryMapHandle, repaintContainer, container, containerSkipped)
+    }
+
+    @MainActor
+    fileprivate func pushMappingToContainerImpl(
+        _ ancestorToStopAt: WebCore.RenderLayerModelObject?,
+        _ geometryMapHandle: UInt64
+    ) -> WebCore.RenderElement? {
+        assert(!WebCore.RenderObject.isSameRenderer(ancestorToStopAt, self))
+
+        guard let container = parentRendererOfRenderObject(self) else {
+            return nil
+        }
+
+        // FIXME: this should call offsetFromContainer to share code, but I'm not sure it's ever called.
+        var offset = WebCore.LayoutSize()
+        if let box = container.asRenderBox() {
+            let scrollPos = box.layer()?.scrollableArea()?.scrollPosition() ?? WebCore.ScrollPosition()
+            offset = WebCore.LayoutSize(WebCore.LayoutUnit(-scrollPos.x()), WebCore.LayoutUnit(-scrollPos.y()))
+        }
+
+        RenderGeometryMapRegistry.shared.pushOffset(
+            geometryMapHandle,
+            self,
+            offset,
+            false,
+            false,
+            false,
+            false
+        )
+
+        return container
+    }
+
+    /// C++ `RenderElement::pushMappingToContainerSwift` implementation.
+    @cxx
+    @implementation
+    @MainActor
+    public func pushMappingToContainerSwift(
+        _ ancestorToStopAt: WebCore.RenderLayerModelObject?,
+        _ geometryMapHandle: UInt64
+    ) -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(pushMappingToContainerImpl(ancestorToStopAt, geometryMapHandle))
+    }
+
+    fileprivate func offsetParentImpl() -> WebCore.RenderBoxModelObject? {
+        // If any of the following holds true return null and stop this algorithm:
+        // A is the root element.
+        // A is the HTML body element.
+        // The computed value of the position property for element A is fixed.
+        if isDocumentElementRenderer() || isBody() || (isFixedPositioned() && (container()?.isRenderView() ?? false)) {
+            return nil
+        }
+
+        // If A is an area HTML element which has a map HTML element somewhere in the ancestor
+        // chain return the nearest ancestor map HTML element and stop this algorithm.
+        // FIXME: Implement!
+
+        // Return the nearest ancestor element of A for which at least one of the following is
+        // true and stop this algorithm if such an ancestor is found:
+        //     * The element is a containing block of absolutely-positioned descendants (regardless
+        //       of whether there are any absolutely-positioned descendants).
+        //     * The element is a containing block of fixed-positioned descendants.
+        //     * It is the HTML body element.
+        //     * The computed value of the position property of A is static and the ancestor
+        //       is one of the following HTML elements: td, th, or table.
+        //     * Our own extension: if there is a difference in the effective zoom
+        let skipTables = (self as WebCore.RenderObject).isPositioned()
+        let isFixed = isFixedPositioned()
+        var currZoom = self[.Style].usedZoom()
+        var current = parentRendererOfRenderObject(self)
+        while let candidate = current {
+            if candidate.element() != nil {
+                if candidate.isBody() {
+                    break
+                }
+                let canContain =
+                    isFixed
+                    ? candidate.canContainFixedPositionObjectsForSwift()
+                    : candidate.canContainAbsolutelyPositionedObjectsForSwift()
+                if canContain {
+                    break
+                }
+            }
+
+            if !skipTables && candidate.isHTMLTableOrTableCellElementForSwift() {
+                break
+            }
+
+            let newZoom = candidate[.Style].usedZoom()
+            if currZoom != newZoom {
+                break
+            }
+            currZoom = newZoom
+            current = parentRendererOfRenderObject(candidate)
+        }
+
+        return current?.asRenderBoxModelObject()
+    }
+
+    /// C++ `RenderElement::offsetParentBody` implementation.
+    @cxx
+    @implementation
+    public func offsetParentBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(offsetParentImpl())
+    }
+
+    fileprivate func nearestNonAnonymousContainingBlockIncludingSelfImpl() -> WebCore.RenderBlock? {
+        var renderer: WebCore.RenderElement? = self
+        while let current = renderer {
+            if let block = current.asRenderBlock(), !block.isAnonymousBlock() {
+                return block
+            }
+            renderer = current.containingBlock()
+        }
+        return nil
+    }
+
+    /// C++ `RenderElement::nearestNonAnonymousContainingBlockIncludingSelfBody` implementation.
+    @cxx
+    @implementation
+    public func nearestNonAnonymousContainingBlockIncludingSelfBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(nearestNonAnonymousContainingBlockIncludingSelfImpl())
+    }
+
+    fileprivate func hasViewTransitionNameImpl() -> Bool {
+        !self[.Style].viewTransitionNameIsNone()
+    }
+
+    /// C++ `RenderElement::hasViewTransitionName` implementation.
+    @cxx
+    @implementation
+    public func hasViewTransitionName() -> Bool {
+        hasViewTransitionNameImpl()
+    }
+
+    fileprivate func imageOrientationImpl() -> WebCore.ImageOrientation {
+        if htmlImageElementDisallowsOrientationOverrideForSwift() {
+            return WebCore.ImageOrientation(.FromImage)
+        }
+        return WebCore.ImageOrientation(self[.Style].imageOrientationIsFromImage() ? .FromImage : .None)
+    }
+
+    /// C++ `RenderElement::imageOrientation` implementation.
+    @cxx
+    @implementation
+    public func imageOrientation() -> WebCore.ImageOrientation {
+        imageOrientationImpl()
+    }
+
+    fileprivate func adjustFragmentedFlowStateOnContainingBlockChangeIfNeededImpl(
+        _ mayNotBeContainingBlockAnymore: Bool
+    ) {
+        if !mayNotBeContainingBlockAnymore {
+            return
+        }
+
+        // Invalidate the containing block caches.
+        if let block = asRenderBlock() {
+            block.callResetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsForSwift(nil)
+        } else {
+            // Relatively positioned inline boxes can have absolutely positioned block descendants. We need to reset them as well.
+            forEachDescendant(of: self) { descendant in
+                if let block = descendant.asRenderBlock() {
+                    block.callResetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsForSwift(nil)
+                }
+            }
+        }
+
+        // Adjust the flow tread state on the subtree.
+        setFragmentedFlowState(WebCore.RenderElement.computedFragmentedFlowState(self))
+        forEachDescendant(of: self) { descendant in
+            descendant.setFragmentedFlowState(WebCore.RenderElement.computedFragmentedFlowState(descendant))
+        }
+    }
+
+    /// C++ `RenderElement::adjustFragmentedFlowStateOnContainingBlockChangeIfNeededSwift` implementation.
+    @cxx
+    @implementation
+    public func adjustFragmentedFlowStateOnContainingBlockChangeIfNeededSwift(
+        _ mayNotBeContainingBlockAnymore: Bool
+    ) {
+        adjustFragmentedFlowStateOnContainingBlockChangeIfNeededImpl(mayNotBeContainingBlockAnymore)
+    }
+
+    fileprivate func removeFromRenderFragmentedFlowImpl() {
+        assert(fragmentedFlowState() != .NotInsideFlow)
+        // Sometimes we remove the element from the flow, but it's not destroyed at that time.
+        // It's only until later when we actually destroy it and remove all the children from it.
+        // Currently, that happens for firstLetter elements and list markers.
+        // Pass in the flow thread so that we don't have to look it up for all the children.
+        removeFromRenderFragmentedFlowIncludingDescendantsImpl(true)
+    }
+
+    /// C++ `RenderElement::removeFromRenderFragmentedFlow` implementation.
+    @cxx
+    @implementation
+    public func removeFromRenderFragmentedFlow() {
+        removeFromRenderFragmentedFlowImpl()
+    }
+
+    fileprivate func removeFromRenderFragmentedFlowIncludingDescendantsImpl(_ shouldUpdateStateArg: Bool) {
+        // Once we reach another flow thread we don't need to update the flow thread state
+        // but we have to continue cleanup the flow thread info.
+        var shouldUpdateState = shouldUpdateStateArg
+        if isRenderFragmentedFlow() {
+            shouldUpdateState = false
+        }
+
+        var child = firstChild()
+        while let current = child {
+            if let element = current.asRenderElement() {
+                element.removeFromRenderFragmentedFlowIncludingDescendantsImpl(shouldUpdateState)
+            } else if shouldUpdateState {
+                current.setFragmentedFlowState(.NotInsideFlow)
+            }
+            child = current.nextSibling()
+        }
+
+        // We have to ask for our containing flow thread as it may be above the removed sub-tree.
+        var enclosingFlow = enclosingFragmentedFlow()
+        while let flow = enclosingFlow {
+            flow.removeFlowChildInfo(self)
+
+            if flow.fragmentedFlowState() == .NotInsideFlow {
+                break
+            }
+            guard let flowParent = parentRendererOfRenderObject(flow) else {
+                break
+            }
+            enclosingFlow = flowParent.enclosingFragmentedFlow()
+        }
+
+        if let block = asRenderBlock() {
+            block.setCachedEnclosingFragmentedFlowNeedsUpdate()
+        }
+
+        if shouldUpdateState {
+            setFragmentedFlowState(.NotInsideFlow)
+        }
+    }
+
+    /// C++ `RenderElement::removeFromRenderFragmentedFlowIncludingDescendants` implementation.
+    @cxx
+    @implementation
+    public func removeFromRenderFragmentedFlowIncludingDescendants(_ shouldUpdateState: Bool) {
+        removeFromRenderFragmentedFlowIncludingDescendantsImpl(shouldUpdateState)
+    }
+
+    fileprivate func resetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsImpl(
+        _ fragmentedFlow: WebCore.RenderFragmentedFlow?
+    ) {
+        if let fragmentedFlow {
+            fragmentedFlow.removeFlowChildInfo(self)
+        }
+
+        var child = firstChild()
+        while let current = child {
+            if let element = current.asRenderElement() {
+                element.callResetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsForSwift(fragmentedFlow)
+            }
+            child = current.nextSibling()
+        }
+    }
+
+    /// C++ `RenderElement::resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants` implementation.
+    @cxx
+    @implementation
+    public func resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(
+        _ fragmentedFlow: WebCore.RenderFragmentedFlow?
+    ) {
+        resetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsImpl(fragmentedFlow)
+    }
+
+    fileprivate func adjustFontSizesOnBlocksImpl(_ size: Float, _ visibleWidth: Float) {
+        if !updateOrResetTextAutoSizingForSwift(false) {
+            return
+        }
+
+        let fixedHeightDepth = Int(WebCore.RenderElement.textAutoSizingFixedHeightDepthForSwift())
+        var depthStack: [Int] = []
+        var currentDepth = 0
+        var newFixedDepth = 0
+
+        // We don't apply autosizing to nodes with fixed height normally.
+        // But we apply it to nodes which are located deep enough
+        // (nesting depth is greater than some const) inside of a parent block
+        // which has fixed height but its content overflows intentionally.
+        var descendant = Self.traverseNextForTextAutosizing(
+            from: self,
+            stayWithin: self,
+            currentDepth: &currentDepth,
+            newFixedDepth: &newFixedDepth
+        )
+        while let current = descendant {
+            while let last = depthStack.last, currentDepth <= last {
+                depthStack.removeLast()
+            }
+            if newFixedDepth != 0 {
+                depthStack.append(newFixedDepth)
+            }
+
+            if let blockFlow = current.asRenderBlockFlow(),
+                !blockFlow.isRenderListItem(),
+                depthStack.isEmpty || currentDepth - depthStack[depthStack.count - 1] > fixedHeightDepth
+            {
+                blockFlow.adjustFontSizes(size, visibleWidth)
+            }
+            newFixedDepth = 0
+            descendant = Self.traverseNextForTextAutosizing(
+                from: current,
+                stayWithin: self,
+                currentDepth: &currentDepth,
+                newFixedDepth: &newFixedDepth
+            )
+        }
+
+        // Remove style from auto-sizing table that are no longer valid.
+        _ = updateOrResetTextAutoSizingForSwift(false)
+    }
+
+    /// C++ `RenderElement::adjustFontSizesOnBlocks` implementation.
+    @cxx
+    @implementation
+    public func adjustFontSizesOnBlocks(_ size: Float, _ visibleWidth: Float) {
+        adjustFontSizesOnBlocksImpl(size, visibleWidth)
+    }
+
+    fileprivate func resetTextAutosizingImpl() {
+        if !updateOrResetTextAutoSizingForSwift(true) {
+            return
+        }
+
+        let fixedHeightDepth = Int(WebCore.RenderElement.textAutoSizingFixedHeightDepthForSwift())
+        var depthStack: [Int] = []
+        var currentDepth = 0
+        var newFixedDepth = 0
+
+        var descendant = Self.traverseNextForTextAutosizing(
+            from: self,
+            stayWithin: self,
+            currentDepth: &currentDepth,
+            newFixedDepth: &newFixedDepth
+        )
+        while let current = descendant {
+            while let last = depthStack.last, currentDepth <= last {
+                depthStack.removeLast()
+            }
+            if newFixedDepth != 0 {
+                depthStack.append(newFixedDepth)
+            }
+
+            if let blockFlow = current.asRenderBlockFlow(),
+                !blockFlow.isRenderListItem(),
+                depthStack.isEmpty || currentDepth - depthStack[depthStack.count - 1] > fixedHeightDepth
+            {
+                blockFlow.resetFontSize()
+            }
+            newFixedDepth = 0
+            descendant = Self.traverseNextForTextAutosizing(
+                from: current,
+                stayWithin: self,
+                currentDepth: &currentDepth,
+                newFixedDepth: &newFixedDepth
+            )
+        }
+    }
+
+    /// C++ `RenderElement::resetTextAutosizing` implementation.
+    @cxx
+    @implementation
+    public func resetTextAutosizing() {
+        resetTextAutosizingImpl()
+    }
+
+    fileprivate func hasEligibleContainmentForSizeQueryImpl() -> Bool {
+        let containerType = self[.Style].containerType()
+        if containerType.hasSize() {
+            return shouldApplySizeContainment()
+        }
+        if containerType.hasInlineSize() {
+            return shouldApplyInlineSizeContainment()
+        }
+        // `scroll-state` (without a size axis) establishes no size containment, same as `normal`.
+        if containerType.isNormal() || containerType.hasScrollState() {
+            return true
+        }
+        assertionFailure()
+        return false
+    }
+
+    /// C++ `RenderElement::hasEligibleContainmentForSizeQuery` implementation.
+    @cxx
+    @implementation
+    public func hasEligibleContainmentForSizeQuery() -> Bool {
+        hasEligibleContainmentForSizeQueryImpl()
+    }
+
+    fileprivate func drawableCanvasImpl() -> WebCore.RenderHTMLCanvas? {
+        var ancestor = parentRendererOfRenderObject(self)
+        while let current = ancestor {
+            if let canvas = current.asRenderHTMLCanvasForSwift() {
+                return canvas.hasDrawableContent() ? canvas : nil
+            }
+            ancestor = parentRendererOfRenderObject(current)
+        }
+        return nil
+    }
+
+    /// C++ `RenderElement::drawableCanvasBody` implementation.
+    @cxx
+    @implementation
+    public func drawableCanvasBody() -> WebCore.RenderObject.RendererSlot {
+        WebCore.RenderObject.RendererSlot(drawableCanvasImpl())
     }
 }

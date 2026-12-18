@@ -101,6 +101,7 @@ public:
     // RenderView gets special treatment, because it applies the scroll offset only for elements inside in fixed position.
     void pushView(const RenderView*, const LayoutSize& scrollOffset, const TransformationMatrix* = nullptr);
     void pushRenderFragmentedFlow(const RenderFragmentedFlow*);
+    uint64_t handleForSwift() const { return m_handle; }
 
 private:
     friend class RenderGeometryMapBridge;

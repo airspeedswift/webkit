@@ -97,74 +97,112 @@ NODELETE static FirstLetterRemainingTextMap& firstLetterRemainingTextMap()
     return map;
 }
 
-NODELETE static RenderObject* firstContentfulChildImpl(const RenderBoxModelObject& renderer)
-{
-    auto* current = renderer.firstChild();
-    for (; current; current = current->nextSibling()) {
-        if (current->isFloatingOrOutOfFlowPositioned())
-            continue;
-        if (auto* text = dynamicDowncast<RenderText>(*current); text && text->containsOnlyCollapsibleWhitespace())
-            continue;
-        if (current->isInlineBox()) {
-            if (auto* nested = firstContentfulChildImpl(downcast<RenderBoxModelObject>(*current)))
-                return nested;
-            continue;
-        }
-        return current;
-    }
-    return { };
-}
-
 bool isEmptyInline(const RenderBoxModelObject& renderer)
 {
-    return !firstContentfulChildImpl(renderer);
+    return !renderer.firstContentfulChildSwift().renderer();
 }
 
 RenderObject* firstContentfulChild(RenderBoxModelObject& renderer)
 {
-    return firstContentfulChildImpl(renderer);
+    return renderer.firstContentfulChildSwift().renderer();
 }
 
 void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
 {
-    const Style::ComputedStyle* oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    if (oldStyle)
-        removeOutOfFlowBoxesIfNeededOnStyleChange(*oldStyle, newStyle);
-
-    if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
-        view().registerAnchor(*this);
-    else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
-        view().unregisterAnchor(*this);
-
+    const auto* oldStyle = hasInitializedStyle() ? &style() : nullptr;
+    styleWillChangeSwift(
+        diff,
+        oldStyle != nullptr,
+        oldStyle && canContainFixedPositionObjects(oldStyle),
+        oldStyle && canContainAbsolutelyPositionedObjects(oldStyle),
+        canContainFixedPositionObjects(&newStyle),
+        canContainAbsolutelyPositionedObjects(&newStyle),
+        oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle),
+        Style::AnchorPositionEvaluator::isAnchor(newStyle)
+    );
     RenderLayerModelObject::styleWillChange(diff, newStyle);
 }
 
 void RenderBoxModelObject::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
     RenderLayerModelObject::styleDidChange(diff, oldStyle);
-
     if (isInlineBox())
         propagateStyleToAnonymousChildren(StylePropagationType::BlockAndRubyChildren);
 }
 
 void RenderBoxModelObject::setSelectionState(HighlightState state)
 {
-    if (state == HighlightState::Inside && selectionState() != HighlightState::None)
-        return;
+    setSelectionStateSwift(state);
+}
 
-    if ((state == HighlightState::Start && selectionState() == HighlightState::End)
-        || (state == HighlightState::End && selectionState() == HighlightState::Start))
-        RenderLayerModelObject::setSelectionState(HighlightState::Both);
-    else
-        RenderLayerModelObject::setSelectionState(state);
+LayoutUnit RenderBoxModelObject::paddingBoxLogicalHeight() const
+{
+    return paddingBoxLogicalHeightSwift();
+}
 
-    // FIXME: We should consider whether it is OK propagating to ancestor inline boxes.
-    // This is a workaround for http://webkit.org/b/32123
-    // The containing block can be null in case of an orphaned tree.
-    CheckedPtr<RenderBoxModelObject> containingBlock = this->containingBlock();
-    if (containingBlock && !containingBlock->isRenderView())
-        containingBlock->setSelectionState(state);
+bool RenderBoxModelObject::borderObscuresBackgroundEdge(const FloatSize& contextScale) const
+{
+    return borderObscuresBackgroundEdgeSwift(contextScale);
+}
+
+BorderShape RenderBoxModelObject::borderShapeForContentClipping(const LayoutRect& borderBoxRect, BorderShape::BoolEdges closedEdges) const
+{
+    return borderShapeForContentClippingSwift(borderBoxRect, closedEdges);
+}
+
+PositionWithAffinity RenderBoxModelObject::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment)
+{
+    return positionForPointSwift(point, source, fragment);
+}
+
+void RenderBoxModelObject::callRenderLayerModelObjectSetSelectionState(HighlightState state)
+{
+    RenderLayerModelObject::setSelectionState(state);
+}
+
+void RenderBoxModelObject::callSetSelectionState(HighlightState state)
+{
+    setSelectionState(state);
+}
+
+void RenderBoxModelObject::callRenderLayerModelObjectUpdateFromStyle()
+{
+    RenderLayerModelObject::updateFromStyle();
+}
+
+BorderEdges RenderBoxModelObject::borderEdgesForSwift() const
+{
+    return borderEdges(usedStyle(), document().deviceScaleFactor());
+}
+
+BorderShape RenderBoxModelObject::shapeForBorderRectForSwift(LayoutRect rect, RectEdges<LayoutUnit> insets, RectEdges<bool> closedEdges) const
+{
+    return BorderShape::shapeForBorderRect(usedStyle(), rect, insets, closedEdges);
+}
+
+size_t RenderBoxModelObject::outOfFlowBoxCount() const
+{
+    auto* boxes = outOfFlowBoxes();
+    return boxes ? boxes->computeSize() : 0;
+}
+
+RenderBox* RenderBoxModelObject::outOfFlowBoxAt(size_t index) const
+{
+    auto* boxes = outOfFlowBoxes();
+    if (!boxes)
+        return nullptr;
+    size_t i = 0;
+    for (auto& box : *boxes) {
+        if (i == index)
+            return &box;
+        ++i;
+    }
+    return nullptr;
+}
+
+bool RenderBoxModelObject::hasContainingLineLayout() const
+{
+    return !!LayoutIntegration::LineLayout::containing(*this);
 }
 
 RenderBoxModelObject::RenderBoxModelObject(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> baseTypeFlags, TypeSpecificFlags typeSpecificFlags)
@@ -220,15 +258,6 @@ void RenderBoxModelObject::willBeDestroyed()
     RenderLayerModelObject::willBeDestroyed();
 }
 
-bool RenderBoxModelObject::hasVisibleBoxDecorationStyle() const
-{
-    return hasBackground()
-        || style().border().hasVisibleBorderDecoration()
-        || style().hasBorderShape()
-        || style().hasUsedAppearance()
-        || !style().boxShadow().isNone();
-}
-
 // Most boxes have no border and no padding. Checking the style flags first avoids constructing a UsedStyle.
 RectEdges<LayoutUnit> RenderBoxModelObject::borderWidths() const { return style().hasZeroEffectiveBorderWidths() ? RectEdges<LayoutUnit> { } : usedStyle().borderWidths(); }
 
@@ -249,27 +278,6 @@ LayoutUnit RenderBoxModelObject::computedCSSPaddingBefore() const { return style
 LayoutUnit RenderBoxModelObject::computedCSSPaddingAfter() const { return style().hasZeroPadding() ? 0_lu : usedStyle().paddingAfter(ReferenceSize::ContainingBlockLogicalWidth); }
 LayoutUnit RenderBoxModelObject::computedCSSPaddingStart() const { return style().hasZeroPadding() ? 0_lu : usedStyle().paddingStart(ReferenceSize::ContainingBlockLogicalWidth); }
 LayoutUnit RenderBoxModelObject::computedCSSPaddingEnd() const { return style().hasZeroPadding() ? 0_lu : usedStyle().paddingEnd(ReferenceSize::ContainingBlockLogicalWidth); }
-
-void RenderBoxModelObject::updateFromStyle()
-{
-    RenderLayerModelObject::updateFromStyle();
-
-    // Set the appropriate bits for a box model object. Since all bits are cleared in styleWillChange,
-    // we only check for bits that could possibly be set to true.
-    const auto& styleToUse = style();
-    setHasVisibleBoxDecorations(hasVisibleBoxDecorationStyle());
-    setInline(styleToUse.display().isInlineType());
-    setPositionState(styleToUse.position());
-    setHorizontalWritingMode(styleToUse.writingMode().isHorizontal());
-    setPaintContainmentApplies(shouldApplyPaintContainment());
-    if (writingMode().isBlockFlipped())
-        view().frameView().setHasFlippedBlockRenderers(true);
-}
-
-bool RenderBoxModelObject::isOutOfFlowWithImplicitHeight(const RenderBoxModelObject& child)
-{
-    return child.isOutOfFlowPositioned() && !child.style().logicalTop().isAuto() && !child.style().logicalBottom().isAuto();
-}
 
 RenderBlock* RenderBoxModelObject::containingBlockForAutoHeightDetection(const Style::PreferredSize& logicalHeight) const
 {
@@ -372,32 +380,6 @@ LayoutBoxExtent RenderBoxModelObject::stickyMinMargin(LayoutUnit maxWidth) const
     };
 }
 
-LayoutUnit RenderBoxModelObject::gridAreaContentDimensionForRelativeOffset(const RenderBox& renderBox, bool isWidth, LayoutUnit fallback) const
-{
-    auto* containingBlock = this->containingBlock();
-    while (containingBlock && containingBlock->isAnonymousBlock())
-        containingBlock = containingBlock->containingBlock();
-    if (!containingBlock)
-        return fallback;
-    auto dim = isWidth
-        ? renderBox.gridAreaContentWidth(containingBlock->writingMode())
-        : renderBox.gridAreaContentHeight(containingBlock->style().writingMode());
-    if (!dim || !*dim) {
-        ASSERT_NOT_REACHED();
-        return fallback;
-    }
-    return **dim;
-}
-
-std::optional<LayoutPoint> RenderBoxModelObject::multiColumnFlowFragmentTopLeft(const RenderObject& renderer, LayoutPoint& referencePoint) const
-{
-    if (CheckedPtr flow = dynamicDowncast<RenderMultiColumnFlow>(renderer)) {
-        if (CheckedPtr fragment = flow->physicalTranslationFromFlowToFragment(referencePoint))
-            return fragment->topLeftLocation();
-    }
-    return std::nullopt;
-}
-
 std::pair<const RenderBox&, const RenderLayer*> RenderBoxModelObject::enclosingClippingBoxForStickyPosition() const
 {
     ASSERT(isStickilyPositioned());
@@ -481,55 +463,6 @@ void RenderBoxModelObject::imageChanged(const Style::Image& image, const IntRect
     repaint();
 }
 
-bool RenderBoxModelObject::borderObscuresBackgroundEdge(const FloatSize& contextScale) const
-{
-    auto edges = borderEdges(usedStyle(), document().deviceScaleFactor());
-
-    for (auto side : allBoxSides) {
-        auto& currEdge = edges.at(side);
-        // FIXME: for vertical text
-        float axisScale = (side == BoxSide::Top || side == BoxSide::Bottom) ? contextScale.height() : contextScale.width();
-        if (!currEdge.obscuresBackgroundEdge(axisScale))
-            return false;
-    }
-
-    return true;
-}
-
-bool RenderBoxModelObject::borderObscuresBackground() const
-{
-    if (!style().border().hasBorder())
-        return false;
-
-    // Bail if we have any border-image for now. We could look at the image alpha to improve this.
-    if (!style().borderImageSource().isNone())
-        return false;
-
-    auto edges = borderEdges(usedStyle(), document().deviceScaleFactor());
-
-    for (auto side : allBoxSides) {
-        if (!edges.at(side).obscuresBackground())
-            return false;
-    }
-
-    return true;
-}
-
-BorderShape RenderBoxModelObject::borderShapeForContentClipping(const LayoutRect& borderBoxRect, RectEdges<bool> closedEdges) const
-{
-    auto borderWidths = this->borderWidths();
-    auto padding = this->padding();
-
-    auto contentBoxInsets = RectEdges<LayoutUnit> {
-        borderWidths.top() + padding.top(),
-        borderWidths.right() + padding.right(),
-        borderWidths.bottom() + padding.bottom(),
-        borderWidths.left() + padding.left(),
-    };
-
-    return BorderShape::shapeForBorderRect(usedStyle(), borderBoxRect, contentBoxInsets, closedEdges);
-}
-
 RenderTextFragment* RenderBoxModelObject::firstLetterRemainingText() const
 {
     if (!isFirstLetter())
@@ -549,22 +482,9 @@ void RenderBoxModelObject::clearFirstLetterRemainingText()
     firstLetterRemainingTextMap().remove(*this);
 }
 
-PositionWithAffinity RenderBoxModelObject::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment)
-{
-    CheckedPtr containingBlock = this->containingBlock();
-    return containingBlock->positionForPoint(point, source, fragment);
-}
-
 void RenderBoxModelObject::mapAbsoluteToLocalPoint(OptionSet<MapCoordinatesMode> mode, TransformState& transformState) const
 {
     runMapAbsoluteToLocalPoint(mode, transformState);
-}
-
-bool RenderBoxModelObject::hasRunningAcceleratedAnimations() const
-{
-    if (auto styleable = Styleable::fromRenderer(*this))
-        return styleable->hasRunningAcceleratedAnimations();
-    return false;
 }
 
 void RenderBoxModelObject::applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect&, OptionSet<Style::TransformResolverOption>) const
@@ -681,82 +601,14 @@ void RenderBoxModelObject::removeOutOfFlowBox(const RenderBox& rendererToRemove)
     outOfFlowDescendantsMap().removeDescendant(rendererToRemove);
 }
 
-static inline void markRendererAndParentForLayout(RenderBox& renderer)
-{
-    renderer.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    if (renderer.shouldInvalidateContentWidths())
-        renderer.invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
-    auto* parentBlock = RenderObject::containingBlockForPositionType(PositionType::Static, renderer);
-    if (!parentBlock) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-    // Parent has to be mark for layout to run static positioning on the out-of-flow content.
-    parentBlock->setChildNeedsLayout();
-}
-
-void RenderBoxModelObject::removeOutOfFlowBoxes(const RenderElement* newContainingBlockCandidate, ContainingBlockState containingBlockState)
-{
-    auto* outOfFlowDescendants = outOfFlowBoxes();
-    if (!outOfFlowDescendants)
-        return;
-
-    Vector<CheckedRef<RenderBox>, 16> renderersToRemove;
-    if (!newContainingBlockCandidate) {
-        // We don't form containing block for these boxes anymore (either through style change or internal render tree shuffle)
-        for (CheckedRef renderer : *outOfFlowDescendants) {
-            renderersToRemove.append(renderer);
-
-            markRendererAndParentForLayout(renderer);
-            auto markNewContainingBlockForLayout = [&] {
-                auto isAbsolutePositioned = renderer->isAbsolutelyPositioned();
-                // During style change we can't tell which ancestor is going to be the final containing block, so let's just mark the new candidate dirty.
-                CheckedPtr newContainingBlock = containingBlock();
-                for (; newContainingBlock && (isAbsolutePositioned ? !newContainingBlock->canContainAbsolutelyPositionedObjects() : !newContainingBlock->canContainFixedPositionObjects()); newContainingBlock = newContainingBlock->containingBlock()) { }
-                if (newContainingBlock)
-                    newContainingBlock->setNeedsLayout();
-            };
-            markNewContainingBlockForLayout();
-        }
-    } else if (containingBlockState == ContainingBlockState::NewContainingBlock) {
-        // Some of the positioned boxes are getting transferred over to newContainingBlockCandidate.
-        for (CheckedRef renderer : *outOfFlowDescendants) {
-            if (!renderer->isDescendantOf(newContainingBlockCandidate))
-                continue;
-            renderersToRemove.append(renderer);
-            markRendererAndParentForLayout(renderer);
-        }
-    } else {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    for (auto& renderer : renderersToRemove)
-        removeOutOfFlowBox(renderer);
-}
-
-void RenderBoxModelObject::markOutOfFlowBoxesForLayout(MarkingBehavior markingBehavior)
-{
-    auto* outOfFlowDescendants = outOfFlowBoxes();
-    if (!outOfFlowDescendants)
-        return;
-
-    for (auto& descendant : *outOfFlowDescendants)
-        descendant.setChildNeedsLayout(markingBehavior);
-}
-
-bool RenderBoxModelObject::requiresLayer() const
-{
-    return isPositioned() || createsGroup() || requiresRenderingConsolidationForViewTransition() || hasRunningAcceleratedAnimations() || style().willChange().canCreateStackingContext();
-}
-
 void RenderBoxModelObject::removeOutOfFlowBoxesIfNeededOnStyleChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
-    removeOutOfFlowBoxesIfNeededOnStyleChangeBody(
+    removeOutOfFlowBoxesIfNeededOnStyleChangeSwift(
         canContainFixedPositionObjects(&oldStyle),
         canContainAbsolutelyPositionedObjects(&oldStyle),
         canContainFixedPositionObjects(&newStyle),
-        canContainAbsolutelyPositionedObjects(&newStyle));
+        canContainAbsolutelyPositionedObjects(&newStyle)
+    );
 }
 
 const RenderElement* RenderBoxModelObject::pushMappingToContainer(const RenderLayerModelObject* ancestorToStopAt, RenderGeometryMap& geometryMap) const
@@ -868,20 +720,6 @@ LayoutUnit RenderBoxModelObject::paddingBoxLogicalWidth() const
     return std::max(0_lu, lastInlineBoxPaddingBoxRight - firstInlineBoxPaddingBoxLeft);
 }
 
-LayoutUnit RenderBoxModelObject::paddingBoxLogicalHeight() const
-{
-    auto logicalHeight = LayoutUnit { isHorizontalWritingMode() ? borderBoxRectInContainer().height() : borderBoxRectInContainer().width() };
-    logicalHeight -= (borderBefore() + borderAfter());
-    return logicalHeight;
-}
-
-std::optional<LayoutUnit> RenderBoxModelObject::availableLogicalHeightForPercentageComputation() const
-{
-    ASSERT(isInlineBox());
-    // Percentages of out-of-flow boxes resolve against the padding box of their containing block.
-    return paddingBoxLogicalHeight();
-}
-
 void RenderBoxModelObject::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) const
 {
     for (auto rect : localBorderBoxRects())
@@ -926,33 +764,6 @@ LayoutRect RenderBoxModelObject::borderBoxRectInContainer() const
     return boundingBoxOfFragments();
 }
 
-auto RenderBoxModelObject::localRectsForRepaint(RepaintOutlineBounds) const -> RepaintRects
-{
-    // RepaintOutlineBounds is unused for inlines.
-
-    // Only first-letter renderers are allowed in here during layout. They mutate the tree triggering repaints.
-#ifndef NDEBUG
-    auto insideSelfPaintingInlineBox = [&] {
-        if (hasSelfPaintingLayer())
-            return true;
-        auto* containingBlock = this->containingBlock();
-        for (auto* ancestor = this->parent(); ancestor && ancestor != containingBlock; ancestor = ancestor->parent()) {
-            if (ancestor->hasSelfPaintingLayer())
-                return true;
-        }
-        return false;
-    };
-    ASSERT_UNUSED(insideSelfPaintingInlineBox, !view().frameView().layoutContext().isPaintOffsetCacheEnabled() || style().pseudoElementType() == PseudoElementType::FirstLetter || insideSelfPaintingInlineBox());
-#endif
-
-    if (!LayoutIntegration::LineLayout::containing(*this))
-        return { };
-
-    auto repaintRect = visualOverflowRect();
-    repaintRect.inflate(LayoutUnit { usedStyle().outlineSize() });
-    return { repaintRect };
-}
-
 LayoutRect RenderBoxModelObject::visualOverflowRect() const
 {
     // Newly inserted renderers have no display boxes yet, and get an empty rect.
@@ -984,18 +795,6 @@ void RenderBoxModelObject::boundingRects(Vector<LayoutRect>& rects, const Layout
 auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& rects, const RenderLayerModelObject* container, const VisibleRectContext& context, VisibleRectState state) const -> std::optional<RepaintRects>
 {
     return runComputeVisibleRectsInContainer(rects, container, context, state);
-}
-
-const RenderBox* RenderBoxModelObject::translateMultiColumnFlowVisibleRectLocation(const RenderBox& box, LayoutPoint& rectLocation) const
-{
-    if (auto* columnFlow = dynamicDowncast<RenderMultiColumnFlow>(*this)) {
-        LayoutPoint physicalPoint(box.blockStartRelativeToPhysical(rectLocation));
-        if (auto* fragment = columnFlow->physicalTranslationFromFlowToFragment(physicalPoint)) {
-            rectLocation = fragment->physicalToBlockStartRelative(physicalPoint);
-            return fragment;
-        }
-    }
-    return nullptr;
 }
 
 } // namespace WebCore

@@ -616,6 +616,201 @@ inline void ComputedStyle::applyTransformForSwift(TransformationMatrix& matrix, 
     transform().apply(matrix, boxSize, usedZoomForLength());
 }
 
+inline FieldSizing ComputedStyle::fieldSizingForSwift() const
+{
+    return fieldSizing();
+}
+
+inline OutlineStyle ComputedStyle::outlineStyleForSwift() const
+{
+    return outlineStyle();
+}
+
+inline bool ComputedStyle::isListMarkerStyleForSwift() const
+{
+    return isListMarkerStyle();
+}
+
+inline bool ComputedStyle::hasAutoOrPercentHeightOrAutoWidthForSwift() const
+{
+    return width().isSizingKeywordOrAuto() || height().isSizingKeywordOrAuto() || height().isPercentOrCalculated();
+}
+
+inline bool ComputedStyle::borderHasBorderForSwift() const
+{
+    return border().hasBorder();
+}
+
+inline bool ComputedStyle::borderHasVisibleBorderDecorationForSwift() const
+{
+    return border().hasVisibleBorderDecoration();
+}
+
+inline bool ComputedStyle::borderImageSourceIsNoneForSwift() const
+{
+    return borderImageSource().isNone();
+}
+
+inline bool ComputedStyle::writingModeIsHorizontalForSwift() const
+{
+    return writingMode().isHorizontal();
+}
+
+inline WhiteSpaceCollapse ComputedStyle::whiteSpaceCollapseForSwift() const
+{
+    return whiteSpaceCollapse();
+}
+
+inline TextWrapMode ComputedStyle::textWrapModeForSwift() const
+{
+    return textWrapMode();
+}
+
+inline BreakInside ComputedStyle::breakInsideForSwift() const
+{
+    return breakInside();
+}
+
+inline BreakBetween ComputedStyle::breakBeforeForSwift() const
+{
+    return breakBefore();
+}
+
+inline BreakBetween ComputedStyle::breakAfterForSwift() const
+{
+    return breakAfter();
+}
+
+inline Style::Display ComputedStyle::displayForSwift() const
+{
+    return display();
+}
+
+inline Style::Display ComputedStyle::originalDisplayForSwift() const
+{
+    return originalDisplay();
+}
+
+inline bool ComputedStyle::alignContentIsNormalForSwift() const
+{
+    return alignContent().isNormal();
+}
+
+inline ColumnSpan ComputedStyle::columnSpanForSwift() const
+{
+    return columnSpan();
+}
+
+inline LineAlign ComputedStyle::lineAlignForSwift() const
+{
+    return lineAlign();
+}
+
+inline Style::PreferredSize ComputedStyle::logicalWidthForSwift() const
+{
+    return logicalWidth();
+}
+
+inline Style::PreferredSize ComputedStyle::logicalHeightForSwift() const
+{
+    return logicalHeight();
+}
+
+inline bool ComputedStyle::logicalTopIsAutoForSwift() const
+{
+    return logicalTop().isAuto();
+}
+
+inline bool ComputedStyle::logicalBottomIsAutoForSwift() const
+{
+    return logicalBottom().isAuto();
+}
+
+inline bool ComputedStyle::flexBasisIsAutoForSwift() const
+{
+    return flexBasis().isAuto();
+}
+
+inline bool ComputedStyle::hasFirstLetterPseudoStyleForSwift() const
+{
+    return hasPseudoStyle(PseudoElementType::FirstLetter);
+}
+
+inline std::optional<Style::PseudoElementIdentifier> ComputedStyle::pseudoElementIdentifierForSwift() const
+{
+    return pseudoElementIdentifier();
+}
+
+inline float ComputedStyle::deviceScaleFactorForSwift() const
+{
+    return deviceScaleFactor();
+}
+
+inline Float ComputedStyle::floatingForSwift() const
+{
+    return floating();
+}
+
+inline bool ComputedStyle::imageOrientationIsFromImageForSwift() const
+{
+    return imageOrientation() == Style::ImageOrientation::FromImage;
+}
+
+inline bool ComputedStyle::usedContainLayoutForSwift() const
+{
+    return usedContain().contains(Style::ContainValue::Layout);
+}
+
+inline Style::ContainerType ComputedStyle::containerTypeForSwift() const
+{
+    return containerType();
+}
+
+inline bool ComputedStyle::scrollSnapAlignIsNoneForSwift() const
+{
+    return scrollSnapAlign().isNone();
+}
+
+inline bool ComputedStyle::anchorNamesIsNoneForSwift() const
+{
+    return anchorNames().isNone();
+}
+
+inline bool ComputedStyle::positionTryFallbacksIsNoneForSwift() const
+{
+    return positionTryFallbacks().isNone();
+}
+
+inline bool ComputedStyle::shapeOutsideIsNoneForSwift() const
+{
+    return shapeOutside().isNone();
+}
+
+inline bool ComputedStyle::boxReflectIsNoneForSwift() const
+{
+    return boxReflect().isNone();
+}
+
+inline BoxOrient ComputedStyle::boxOrientForSwift() const
+{
+    return boxOrient();
+}
+
+inline BoxAlignment ComputedStyle::boxAlignForSwift() const
+{
+    return boxAlign();
+}
+
+inline Style::TextAlign ComputedStyle::textAlignForSwift() const
+{
+    return textAlign();
+}
+
+inline bool ComputedStyle::positionAreaIsNoneForSwift() const
+{
+    return positionArea().isNone();
+}
+
 // MARK: - Logical getters
 
 // MARK: logical inset value aliases

@@ -44,71 +44,63 @@ BorderEdge::BorderEdge(float edgeWidth, Color edgeColor, BorderStyle edgeStyle, 
     , m_isTransparent(edgeIsTransparent)
     , m_isPresent(edgeIsPresent)
 {
-    if (edgeStyle == BorderStyle::Double && edgeWidth  < borderWidthInDevicePixel(3))
+    if (edgeStyle == BorderStyle::Double && edgeWidth < borderWidthInDevicePixel(3))
         m_style = BorderStyle::Solid;
     m_flooredToDevicePixelWidth = floorf(edgeWidth * devicePixelRatio) / devicePixelRatio;
 }
 
+// FIXME: Move borderEdges to Swift once UsedStyle and Style::ColorPropertyResolver are bridged to Swift.
 BorderEdges borderEdges(const UsedStyle& usedStyle, float deviceScaleFactor, RectEdges<bool> closedEdges, LayoutSize inflation, bool setColorsToBlack)
 {
     auto& style = usedStyle.computedStyle();
     auto borderWidths = usedStyle.borderWidths<float>();
-    auto constructBorderEdge = [&]<CSSPropertyID borderColorProperty>(const Style::ComputedStyle& style, float evaluatedWidth, float inflation, BorderStyle borderStyle, bool isTransparent, bool isPresent) {
-        auto color = setColorsToBlack ? Color::black : Style::ColorPropertyResolver<Style::ColorPropertyTraits<PropertyNameConstant<borderColorProperty>>> { style }.visitedDependentColorApplyingColorFilter();
-        auto inflatedWidth = evaluatedWidth ? evaluatedWidth + inflation : evaluatedWidth;
-        return BorderEdge(inflatedWidth, color, borderStyle, !setColorsToBlack && isTransparent, isPresent, deviceScaleFactor);
+    auto resolveColor = [&]<CSSPropertyID borderColorProperty> {
+        return setColorsToBlack ? Color::black : Style::ColorPropertyResolver<Style::ColorPropertyTraits<PropertyNameConstant<borderColorProperty>>> { style }.visitedDependentColorApplyingColorFilter();
     };
-
-    return {
-        constructBorderEdge.template operator()<CSSPropertyID::BorderTopColor>(style, borderWidths.top(), inflation.height().toFloat(), style.borderTopStyle(), style.borderTopColor().isKnownTransparent(), closedEdges.top()),
-        constructBorderEdge.template operator()<CSSPropertyID::BorderRightColor>(style, borderWidths.right(), inflation.width().toFloat(), style.borderRightStyle(), style.borderRightColor().isKnownTransparent(), closedEdges.right()),
-        constructBorderEdge.template operator()<CSSPropertyID::BorderBottomColor>(style, borderWidths.bottom(), inflation.height().toFloat(), style.borderBottomStyle(), style.borderBottomColor().isKnownTransparent(), closedEdges.bottom()),
-        constructBorderEdge.template operator()<CSSPropertyID::BorderLeftColor>(style, borderWidths.left(), inflation.width().toFloat(), style.borderLeftStyle(), style.borderLeftColor().isKnownTransparent(), closedEdges.left())
+    RectEdges<Color> colors {
+        resolveColor.template operator()<CSSPropertyID::BorderTopColor>(),
+        resolveColor.template operator()<CSSPropertyID::BorderRightColor>(),
+        resolveColor.template operator()<CSSPropertyID::BorderBottomColor>(),
+        resolveColor.template operator()<CSSPropertyID::BorderLeftColor>(),
     };
+    RectEdges<BorderStyle> styles {
+        style.borderTopStyle(),
+        style.borderRightStyle(),
+        style.borderBottomStyle(),
+        style.borderLeftStyle(),
+    };
+    RectEdges<bool> transparentEdges {
+        style.borderTopColor().isKnownTransparent(),
+        style.borderRightColor().isKnownTransparent(),
+        style.borderBottomColor().isKnownTransparent(),
+        style.borderLeftColor().isKnownTransparent(),
+    };
+    return BorderEdge::makeBorderEdgesImpl(borderWidths, colors, styles, transparentEdges, closedEdges, inflation, setColorsToBlack, deviceScaleFactor);
 }
 
+// FIXME: Move borderEdgesForOutline to Swift once UsedStyle is bridged to Swift.
 BorderEdges borderEdgesForOutline(const UsedStyle& usedStyle, const Color& color, BorderStyle borderStyle, float deviceScaleFactor)
 {
-    auto isTransparent = color.isValid() && !color.isVisible();
-    auto size = usedStyle.outlineWidth<float>();
-    return {
-        BorderEdge { size, color, borderStyle, isTransparent, true, deviceScaleFactor },
-        BorderEdge { size, color, borderStyle, isTransparent, true, deviceScaleFactor },
-        BorderEdge { size, color, borderStyle, isTransparent, true, deviceScaleFactor },
-        BorderEdge { size, color, borderStyle, isTransparent, true, deviceScaleFactor },
-    };
+    return BorderEdge::borderEdgesForOutlineImpl(usedStyle.outlineWidth<float>(), color, borderStyle, deviceScaleFactor);
 }
 
+// FIXME: (rdar://192181049) Implement directly on BorderEdge in Swift once @cxx @implementation supports value-type instance methods.
 bool BorderEdge::obscuresBackgroundEdge(float scale) const
 {
-    if (!m_isPresent || m_isTransparent || (m_width * scale) < borderWidthInDevicePixel(2) || !m_color.isOpaque() || m_style == BorderStyle::Hidden)
-        return false;
-
-    if (m_style == BorderStyle::Dotted || m_style == BorderStyle::Dashed)
-        return false;
-
-    if (m_style == BorderStyle::Double)
-        return m_width >= scale * borderWidthInDevicePixel(5); // The outer band needs to be >= 2px wide at unit scale.
-
-    return true;
+    return obscuresBackgroundEdgeImpl(*this, scale);
 }
 
 bool BorderEdge::obscuresBackground() const
 {
-    if (!m_isPresent || m_isTransparent || !m_color.isOpaque() || m_style == BorderStyle::Hidden)
-        return false;
-
-    if (m_style == BorderStyle::Dotted || m_style == BorderStyle::Dashed || m_style == BorderStyle::Double)
-        return false;
-
-    return true;
+    return obscuresBackgroundImpl(*this);
 }
 
+// FIXME: (rdar://192181049, rdar://192229333) Implement directly on BorderEdge in Swift once @cxx @implementation supports value-type instance methods and out-reference parameters.
 void BorderEdge::getDoubleBorderStripeWidths(LayoutUnit& outerWidth, LayoutUnit& innerWidth) const
 {
-    LayoutUnit fullWidth { widthForPainting() };
-    innerWidth = ceilToDevicePixel(fullWidth * 2 / 3, m_devicePixelRatio);
-    outerWidth = floorToDevicePixel(fullWidth / 3, m_devicePixelRatio);
+    auto result = doubleBorderStripeWidthsImpl(*this);
+    outerWidth = result.outerWidth;
+    innerWidth = result.innerWidth;
 }
 
 } // namespace WebCore

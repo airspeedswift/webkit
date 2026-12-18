@@ -273,6 +273,7 @@ public:
     }
 
     const Position& position() const LIFETIME_BOUND { return m_position; }
+    Position positionValue() const { return m_position; }
     Affinity affinity() const { return m_affinity; }
 
 private:
@@ -290,6 +291,11 @@ inline Position makeContainerOffsetPosition(RefPtr<Node>&& node, unsigned offset
 inline Position makeDeprecatedLegacyPosition(RefPtr<Node>&& node, unsigned offset)
 {
     return { WTF::move(node), offset, Position::LegacyEditingPositionFlag::On };
+}
+
+inline Position makeDeprecatedLegacyPositionForSwift(Node* node, unsigned offset)
+{
+    return makeDeprecatedLegacyPosition(RefPtr<Node>(node), offset);
 }
 
 // FIXME: Positions at the same document location with different anchoring will return false; that's unlike <= and >=.

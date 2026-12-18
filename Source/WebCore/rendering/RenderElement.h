@@ -40,13 +40,16 @@ class ContainerNode;
 class BlendingKeyframes;
 class GraphicsLayerAnimation;
 class ImageAnimationTimeline;
+class PaintInfoView;
 class ReferencedSVGResources;
 class RenderBlock;
 class RenderHTMLCanvas;
 class RenderTreeBuilder;
 class SVGElement;
+class ScrollAnchoringController;
 class UsedStyle;
 struct ImageOrientation;
+enum class PaintPhase : uint16_t;
 
 struct MarginRect {
     LayoutRect marginRect;
@@ -444,7 +447,65 @@ public:
         bool insideFixed { false };
     };
 
+    struct MarginRectResult {
+        LayoutRect marginRect;
+        LayoutRect anchorRect;
+        bool insideFixed { false };
+    };
+
+    struct RepaintBeforeStyleChangeInfo {
+        bool layerMayGetDestroyed { false };
+        bool willHaveLayer { false };
+        bool oldPositionWasStaticAndChanged { false };
+        bool willBecomeHiddenSkippedContent { false };
+        bool visibilityChanged { false };
+        bool oldVisibilityWasHidden { false };
+        bool newVisibilityIsVisible { false };
+        bool outlineSizeDecreased { false };
+    };
+
+    struct StyleWillChangeInfo {
+        bool allowsUserInstalledFonts { true };
+        bool hasOldStyle { false };
+        bool visibilityChanged { false };
+        bool visibilityOnlyChanged { false };
+        bool inertChanged { false };
+        bool usedContentVisibilityChanged { false };
+        bool needsEventRegionInvalidation { false };
+        bool floatingChanged { false };
+        bool positionChanged { false };
+        PositionType newPosition { PositionType::Static };
+        bool hadOutline { false };
+        bool hasOutline { false };
+        bool hadNamedPage { false };
+        bool hasNamedPage { false };
+        bool hadPixelMovingFilter { false };
+        bool hasPixelMovingFilter { false };
+        bool hasFixedBackgroundImage { false };
+        bool hasEntirelyFixedBackground { false };
+    };
+
+    struct StyleDidChangeInfo {
+        bool hasOldStyle { false };
+        bool oldAppliesStyleContainment { false };
+        bool positionChanged { false };
+        bool pageNameChanged { false };
+        bool originalDisplayIsBlockTypeChanged { false };
+        bool cursorChanged { false };
+        bool hadOutlineAuto { false };
+        float oldEffectiveOutlineSize { 0 };
+        bool scrollAnchoringSuppressionChanged { false };
+        bool outOfFlowPositionChanged { false };
+        bool requiresLayerRepaintForOutOfFlowMovement { false };
+    };
+
     bool repaintAfterLayoutIfNeededBody(const RenderLayerModelObject* repaintContainer, RequiresFullRepaint, RepaintRects oldRects, RepaintRects newRects);
+    static bool isAXCustomColorPaintPhaseForSwift(PaintPhase);
+    using RenderObject::computedFragmentedFlowState;
+    void scheduleLayoutHelper(RenderElement* root)
+    {
+        scheduleLayout(root);
+    }
 
 protected:
     RenderElement(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
@@ -549,6 +610,13 @@ private:
 
     template<typename> Color selectionColor() const;
 
+protected:
+    using RenderObject::setNeedsOutOfFlowMovementLayoutBit;
+    using RenderObject::setNormalChildNeedsLayoutBit;
+    using RenderObject::setOutOfFlowChildNeedsLayoutBit;
+    using RenderObject::setLayerNeedsFullRepaintForOutOfFlowMovementLayout;
+
+private:
     // Narrow C++ helpers for Swift @implementation in RenderElementLayers.swift.
     void setNeedsSimplifiedNormalFlowLayoutBitHelper(bool b)
     {
@@ -561,10 +629,6 @@ private:
     void setLayerNeedsFullRepaintHelper()
     {
         setLayerNeedsFullRepaint();
-    }
-    void scheduleLayoutHelper(RenderElement* root)
-    {
-        scheduleLayout(root);
     }
     RenderElement* markContainingBlocksForLayoutHelper()
     {
@@ -593,6 +657,20 @@ private:
 
     bool mayCauseRepaintInsideViewportBody(bool hasViewportRect, IntRect viewportRect) const;
     AnchorRectResult absoluteAnchorRectBody() const;
+    MarginRectResult absoluteAnchorRectWithScrollMarginBody() const;
+    bool repaintBeforeStyleChangeSwift(Style::Difference, RepaintBeforeStyleChangeInfo);
+    void styleWillChangeSwift(Style::Difference, StyleWillChangeInfo);
+    void styleDidChangeSwift(Style::Difference, StyleDidChangeInfo);
+    void setNeedsOutOfFlowMovementLayoutSwift(bool requiresLayerRepaint);
+    void setNeedsLayoutForStyleDifferenceSwift(Style::Difference, bool requiresLayerRepaint);
+    void paintAsInlineBlockSwift(NOESCAPE PaintInfoView, LayoutPoint);
+    void paintOutlineSwift(NOESCAPE PaintInfoView, LayoutRect);
+    void pushOntoGeometryMapSwift(uint64_t geometryMapHandle, const RenderLayerModelObject* repaintContainer, const RenderElement* container, bool containerSkipped) const;
+    RendererSlot pushMappingToContainerSwift(const RenderLayerModelObject* ancestorToStopAt, uint64_t geometryMapHandle) const;
+    RendererSlot offsetParentBody() const;
+    RendererSlot drawableCanvasBody() const;
+    RendererSlot nearestNonAnonymousContainingBlockIncludingSelfBody() const;
+    void adjustFragmentedFlowStateOnContainingBlockChangeIfNeededSwift(bool mayNotBeContainingBlockAnymore);
 
     bool queryLayoutContextFlagHelper(uint8_t) const;
     void performLayoutContextActionHelper(uint8_t) const;
@@ -601,22 +679,16 @@ private:
     void willInvalidateLayoutForInspector();
     bool isRunningOrAboutToRunAcceleratedTransformRelatedAnimation() const;
     void captureAnchorScrollSnapshotsIfNeeded();
-    void clearIntrinsicBorderForFieldsetParent();
     void repaintAllClientsOfEnclosingSVGResourceContainer() const;
     bool hasEnclosingSVGResourceContainer() const;
     bool hasEnclosingSVGHiddenContainer() const;
-    bool hasEnclosingHiddenOrResourceContainerForSVG() const;
     bool areActiveDOMObjectsSuspended() const;
 
     bool isInLineLayoutHelper() const;
-    bool willChangeCanTriggerCompositingHelper() const;
-    bool hasNonWhitespaceTextContentHelper() const;
 
     bool mustFullRepaintOnSizeChangeHelper(LayoutRect oldOutlineBounds, LayoutRect newOutlineBounds) const;
     RepaintDecorationMetrics repaintDecorationMetricsHelper() const;
     RenderElement* multiColumnSpannerIfPlaceholderHelper() const;
-    static void setHasOutlineAutoAncestorHelper(RenderObject&, bool);
-    bool hasOutlineAutoStyleHelper() const;
     FloatPoint svgTextOrLayerNominalLocationHelper() const;
     FloatRect localToAbsoluteStrokeBoundingBoxHelper() const;
     AnchorPointResult localToAbsolutePointWithFixedHelper(const RenderObject&, FloatPoint) const;
@@ -625,6 +697,34 @@ private:
     LayoutRect textLinesBoundingBoxHelper(const RenderObject&) const;
     bool isSVGElementOrSVGViewportContainerHelper() const;
     FloatSize determineSVGViewportSizeHelper() const;
+
+    // Narrow C++ bridges for Stage 4 RenderElement Swift methods.
+    bool isHTMLTableOrTableCellElementForSwift() const;
+    const RenderHTMLCanvas* asRenderHTMLCanvasForSwift() const;
+    void scheduleCursorUpdateIfNeededForSwift();
+    void notifyAXObjectCacheInertOrVisibilityChangeForSwift();
+    void updateNamedPageRendererCountForSwift(bool increment);
+    void notifyTextManipulationControllerIfDisplayedForSwift();
+    void notifyScrollAnchoringControllerForSwift(const RenderLayerModelObject* ancestorWithScrollableArea);
+    void logScrollAnchoringSuppressionStyleChangeForSwift() const;
+    void paintWithViewForSwift(NOESCAPE PaintInfoView, LayoutPoint);
+    std::optional<IntBoxExtent> calculateStyleFilterOutsetsForSwift() const;
+    bool borderImageCanRenderAndIsLoadedForSwift() const;
+    std::optional<bool> htmlImageElementAllowsAnimationForSwift() const;
+    bool selectionShouldShowBlockCursorAndIsCaretForSwift() const;
+    std::optional<Color> authorSelectionBackgroundColorForSwift() const;
+    Color transformSelectionBackgroundColorForSwift(std::optional<Color>, OptionSet<StyleColorOptions>) const;
+    bool frameSelectionIsFocusedAndActiveForSwift() const;
+    Color selectionBackgroundColorForSwift(bool active, OptionSet<StyleColorOptions>) const;
+    bool scrollMarginBoxIsZeroForSwift() const;
+    LayoutBoxExtent scrollMarginExtentForRectForSwift(LayoutRect) const;
+    void paintOutlineWithOutlinePainterForSwift(NOESCAPE PaintInfoView, LayoutRect);
+    void collectAndIssueRepaintForOutlineAutoForSwift(float outlineSize);
+    bool htmlImageElementDisallowsOrientationOverrideForSwift() const;
+    void callResetEnclosingFragmentedFlowAndChildInfoIncludingDescendantsForSwift(RenderFragmentedFlow* flow) { resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(flow); }
+    static std::optional<float> resolvedFixedStyleHeightForAutosizingForSwift(const RenderObject&);
+    static int textAutoSizingFixedHeightDepthForSwift();
+    bool updateOrResetTextAutoSizingForSwift(bool reset);
 
     SingleThreadPackedWeakPtr<RenderObject> m_firstChild;
     SingleThreadPackedWeakPtr<RenderObject> m_lastChild;

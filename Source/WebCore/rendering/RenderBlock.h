@@ -30,9 +30,11 @@
 
 namespace WebCore {
 
+class ConstPaintInfoView;
 class LayoutScope;
 class LogicalSelectionOffsetCaches;
 class RelayoutScopeForScrollbarChange;
+class RenderFlexibleBox;
 class RenderText;
 class ScrollbarUpdateScope;
 
@@ -70,11 +72,85 @@ public:
     friend class RenderBlockFlow;
     virtual ~RenderBlock();
 
+    static bool isAnchorPositioned(const RenderBox&);
+    static RenderBlock* inlineBoxBlockContainer(const RenderBoxModelObject&);
+    std::optional<LayoutUnit> availableLogicalHeightForPercentageComputation() const final;
+
 protected:
     RenderBlock(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags = { });
     RenderBlock(Type, Document&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags = { });
 
 public:
+    using LogicalBoxAxisSet = EnumSet<LogicalBoxAxis>;
+
+    enum class SelfCollapsingHeightKind : uint8_t {
+        ZeroOrAuto,
+        NonZeroPercentageOrCalc,
+        Other,
+    };
+
+    enum class FlexItemDefiniteHeightRule : uint8_t {
+        Definite,
+        Indefinite,
+        CheckParentFlexContainer,
+    };
+
+    struct FirstLetterAndContainer {
+        FirstLetterAndContainer() = default;
+        FirstLetterAndContainer(RenderObject* firstLetter, RenderElement* container)
+            : m_firstLetter(firstLetter)
+            , m_container(container)
+        {
+        }
+        RenderObject* firstLetter() const { return m_firstLetter.get(); }
+        RenderElement* container() const { return m_container.get(); }
+    private:
+        CheckedPtr<RenderObject> m_firstLetter;
+        CheckedPtr<RenderElement> m_container;
+    };
+
+    struct FragmentRange {
+        FragmentRange() = default;
+        FragmentRange(RenderObject* start, RenderObject* end)
+            : m_start(start)
+            , m_end(end)
+        {
+        }
+        bool startEquals(FragmentRange other) const { return m_start == other.m_start; }
+        bool endEquals(FragmentRange other) const { return m_end == other.m_end; }
+    private:
+        CheckedPtr<RenderObject> m_start;
+        CheckedPtr<RenderObject> m_end;
+    };
+
+    struct LayoutStateInfo {
+        bool hasLayoutState { false };
+        bool isPaginated { false };
+        bool rendererIsSelf { false };
+        bool pageLogicalHeightChanged { false };
+        bool needsBlockDirectionLocationSetBeforeLayout { false };
+        LayoutUnit pageLogicalHeight;
+        LayoutSize layoutOffset;
+        LayoutSize pageOffset;
+        LayoutSize lineGridOffset;
+    };
+
+    static PositionWithAffinity positionForPointRespectingEditingBoundariesSwift(RenderBlock&, RenderBox&, LayoutPoint, HitTestSource);
+
+    // Shared Swift helpers used by RenderBlock.swift and RenderBlockFlow.swift.
+    static bool isSkippedContentRootForLayout(const RenderBox&);
+    static bool styleHasStaticPosition(const RenderObject&, bool isBlock, bool isHorizontal);
+    LayoutStateInfo layoutStateInfo() const;
+    LayoutUnit layoutStatePageLogicalOffsetForSelf(LayoutUnit);
+    void addLayoutDeltaToContext(LayoutSize) const;
+    static void setExcludedFromNormalLayoutForSwift(RenderObject& obj, bool v) { obj.setIsExcludedFromNormalLayout(v); }
+    int verticalScrollbarWidthForSwift() const { return verticalScrollbarWidth(); }
+    LayoutUnit containingBlockLogicalWidthForContentForSwift() const { return containingBlockLogicalWidthForContent(); }
+    static UsedClear usedClearForBox(const RenderBox&);
+    static UsedFloat usedFloatForBox(const RenderBox&);
+    static bool styleMarginBeforeHasQuirk(const RenderBox&);
+    static bool styleMarginAfterHasQuirk(const RenderBox&);
+
     String debugDescription() const override;
 
     virtual void layoutBlock(RelayoutChildren, LayoutUnit pageLogicalHeight = 0_lu);
@@ -222,7 +298,6 @@ public:
     virtual bool cachedEnclosingFragmentedFlowNeedsUpdate() const;
     void resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(RenderFragmentedFlow* = nullptr) final;
 
-    std::optional<LayoutUnit> availableLogicalHeightForPercentageComputation() const final;
     bool hasDefiniteLogicalHeightForPercentageResolutionFromStyle() const final;
 
     static String updateSecurityDiscCharacters(const Style::ComputedStyle&, String&&);
@@ -288,10 +363,10 @@ protected:
     // Delay updating scrollbars until endAndCommitUpdateScrollInfoAfterLayoutTransaction() is called. These functions are used
     // when a flexbox is laying out its descendants. If multiple calls are made to beginUpdateScrollInfoAfterLayoutTransaction()
     // then endAndCommitUpdateScrollInfoAfterLayoutTransaction() will do nothing until it is called the same number of times.
-    void beginUpdateScrollInfoAfterLayoutTransaction();
-    void endAndCommitUpdateScrollInfoAfterLayoutTransaction();
+    SWIFT_UNAVAILABLE_IN_SWIFT void beginUpdateScrollInfoAfterLayoutTransaction();
+    SWIFT_UNAVAILABLE_IN_SWIFT void endAndCommitUpdateScrollInfoAfterLayoutTransaction();
 
-    void removeFromUpdateScrollInfoAfterLayoutTransaction();
+    SWIFT_UNAVAILABLE_IN_SWIFT void removeFromUpdateScrollInfoAfterLayoutTransaction();
 
     std::optional<ScrollbarUpdateScope> updateScrollInfoAfterLayout();
 
@@ -374,12 +449,98 @@ private:
     bool paddingBoxLogicalHeightChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
     bool scrollbarWidthDidChange(const Style::ComputedStyle&, const Style::ComputedStyle&, ScrollbarOrientation);
 
+    // FIXME: Remove Swift interop forwarders and helpers once C++ RAII scopes, inout parameters,
+    // and non-copyable ComputedStyle references are directly expressible in Swift.
+    LogicalBoxAxisSet sizesAffectedByScrollbarsForSubtreeRootSwift() const;
+    bool canContainDescendantScrollbarChangesSwift() const;
+    bool simplifiedLayoutBodySwift();
+    void paintSelectionSwift(NOESCAPE ConstPaintInfoView, LayoutPoint);
+    FirstLetterAndContainer firstLetterAndContainerSwift(RenderObject* skipThisAsFirstLetter);
+    LayoutRect adjustBorderBoxRectForPaintingBody(LayoutRect);
+    LayoutRect logicalRectToPhysicalRectBody(LayoutPoint, LayoutRect) const;
+    PositionWithAffinity positionForPointBody(LayoutPoint, HitTestSource, const RenderFragmentContainer*);
+    std::optional<LayoutUnit> fixedLogicalWidthContributionBody(Style::PreferredSize) const;
+    std::pair<LayoutUnit, LayoutUnit> logicalWidthContributionsForSizeBody(Style::PreferredSize, LayoutUnit, LayoutUnit) const;
+    LayoutRect paintRectToClipOutFromBorderBody(LayoutRect);
+
+    bool isSubgridInEitherAxis() const;
+    bool styleTextIndentIsPercentOrCalculated() const;
+    bool establishesIndependentFormattingContextForOwnStyle() const;
+    bool isComputingIntrinsicLogicalWidthForSelf() const;
+    bool layoutContextHasSubtreeScrollbarChangesState() const;
+    RenderBlock* layoutStateLineGridForSwift() const;
+    void forEachOutOfFlowBoxForOverflow();
+    bool forEachOutOfFlowBoxForLayout(RelayoutChildren, FixedPositionObjectsOnly);
+    void addOverflowFromOutOfFlowBoxSwift(RenderBox&);
+    void layoutOutOfFlowBoxSwift(RenderBox&, RelayoutChildren, FixedPositionObjectsOnly);
+    bool parentIsGridLanes() const;
+    static void setGridAreaContentSizeIfGrid(RenderBoxModelObject&, RenderBox&);
+    static LayoutUnit computedInlineStaticDistance(const RenderBox&);
+    static void captureAnchorScrollSnapshots(RenderBox&);
+    static bool motionPathNeedsUpdateAfterContainingBlockLayout(const RenderBox&);
+    bool isSelectionStartRootEditableElement() const;
+    PositionWithAffinity createBoundaryPositionForChild(const RenderObject&, bool isAfter) const;
+    static PositionWithAffinity positionForPointWithoutFragment(RenderBox& box, LayoutPoint point, HitTestSource source) { return box.positionForPoint(point, source, nullptr); }
+    void setOutOfFlowChildNeedsLayoutBitForSwift(bool v) { setOutOfFlowChildNeedsLayoutBit(v); }
+    void addOverflowFromInFlowChildrenForSwift(OptionSet<ComputeOverflowOptions> options) { addOverflowFromInFlowChildren(options); }
+    void addOverflowWithRendererOffsetForSwift(RenderBox& child, LayoutSize offset) { addOverflowWithRendererOffset(child, offset); }
+    int caretMinOffsetForSwift() const { return caretMinOffset(); }
+    int caretMaxOffsetForSwift() const { return caretMaxOffset(); }
+    std::optional<LayoutUnit> computeLogicalWidthFromAspectRatioForSwift() const { return computeLogicalWidthFromAspectRatio(); }
+    std::pair<LayoutUnit, LayoutUnit> applyAutomaticContentBasedMinimumSizeForSwift(LayoutUnit minW, LayoutUnit maxW) const { applyAutomaticContentBasedMinimumSize(minW, maxW); return { minW, maxW }; }
+    bool skipContainingBlockForPercentHeightCalculationForSwift(const RenderBlock& cb, bool isPerpendicular) const { return skipContainingBlockForPercentHeightCalculation(cb, isPerpendicular); }
+    LayoutUnit adjustPreferredHeightForBoxSizing(Style::PreferredSize, LayoutUnit, std::optional<LayoutUnit>) const;
+    static bool isFlexContainerHorizontalFlowForSwift(const RenderFlexibleBox&);
+    std::optional<LayoutUnit> tryPositiveOrZeroFixedLogicalWidth(Style::PreferredSize) const;
+    void callSimplifiedNormalFlowLayout() { simplifiedNormalFlowLayout(); }
+    bool callChildrenPreventSelfCollapsing() const { return childrenPreventSelfCollapsing(); }
+    void callComputeInFlowOverflow(LayoutRect contentArea, OptionSet<ComputeOverflowOptions> options) { computeInFlowOverflow(contentArea, options); }
+    LayoutUnit callBorderLeft() const { return borderLeft(); }
+    LayoutUnit callBorderTop() const { return borderTop(); }
+    LayoutUnit callBorderRight() const { return borderRight(); }
+    LayoutUnit callBorderBottom() const { return borderBottom(); }
+    LayoutUnit callBorderBefore() const { return borderBefore(); }
+    bool callShouldPaintSelectionGaps() const { return shouldPaintSelectionGaps(); }
+    std::pair<LayoutUnit, LayoutUnit> callComputeIntrinsicLogicalWidthsForFieldsetLegend() const { return computeIntrinsicLogicalWidthsForFieldsetLegend(); }
+    std::pair<LayoutUnit, LayoutUnit> callComputeIntrinsicLogicalWidths() const { return computeIntrinsicLogicalWidths(); }
+    void callRenderElementResetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(RenderFragmentedFlow* flow) { RenderElement::resetEnclosingFragmentedFlowAndChildInfoIncludingDescendants(flow); }
+    PositionWithAffinity renderBoxPositionForPoint(LayoutPoint point, HitTestSource source, const RenderFragmentContainer* fragment) { return RenderBox::positionForPoint(point, source, fragment); }
+    RectEdges<LayoutUnit> renderBoxBorderWidthsForSwift() const { return RenderBox::borderWidths(); }
+    LayoutUnit renderBoxBorderTopForSwift() const { return RenderBox::borderTop(); }
+    LayoutUnit renderBoxBorderLeftForSwift() const { return RenderBox::borderLeft(); }
+    LayoutUnit renderBoxBorderBottomForSwift() const { return RenderBox::borderBottom(); }
+    LayoutUnit renderBoxBorderRightForSwift() const { return RenderBox::borderRight(); }
+    LayoutUnit renderBoxBorderBeforeForSwift() const { return RenderBox::borderBefore(); }
+    void ensureOverflowForSwift() { ensureOverflow(); }
+    FloatPoint originToContainerPointWithTransforms(const RenderLayerModelObject* container) const { return localToContainerPoint({ }, container, MapCoordinatesMode::UseTransforms); }
+    LayoutUnit renderBoxMarginBefore(WritingMode mode) const { return RenderBox::marginBefore(mode); }
+    bool styleLogicalMinHeightIsPositiveForSelfCollapsing() const;
+    SelfCollapsingHeightKind styleLogicalHeightSelfCollapsingKind() const;
+    bool styleLogicalWidthAffectedByInlineScrollbar() const;
+    LayoutUnit evaluateStyleTextIndent(LayoutUnit) const;
+    float primaryFontMaxCharWidth() const;
+    std::optional<LayoutUnit> tryFixedLogicalHeightZoomed() const;
+    std::pair<LayoutUnit, LayoutUnit> fitContentFunctionContentLogicalWidthContributionForSize(Style::PreferredSize, LayoutUnit, LayoutUnit) const;
+    LayoutUnit resolveCalcSizeLogicalWidthForPreferredSize(Style::PreferredSize, LayoutUnit) const;
+    std::pair<LayoutUnit, LayoutUnit> childIntrinsicLogicalWidthsInFlexCrossSizeScope(RenderBox&) const;
+    std::pair<LayoutUnit, LayoutUnit> childUsedIntrinsicMarginStartAndEnd(const RenderBox&) const;
+    FlexItemDefiniteHeightRule flexItemDefiniteHeightRule() const;
+    std::optional<LayoutUnit> blockSizeFromAspectRatioForOwnStyle() const;
+    LayoutSize themeControlIntrinsicSize() const;
+    FloatRect adjustRepaintRectForTheme(FloatRect) const;
+    void setOverflowLayoutRectAndContentArea(LayoutRect, LayoutRect);
+    void addContentOverflowToRenderOverflow(LayoutRect);
+    LayoutRect renderOverflowContentArea() const;
+    GapRects runSelectionGapsWithRootCacheForRepaint(LayoutPoint);
+    LayoutRect runSelectionGapsWithRootCacheForPaint(LayoutPoint, NOESCAPE ConstPaintInfoView);
+    static FragmentRange fragmentRangeForBox(const RenderFragmentedFlow&, const RenderBox&);
+
 private:
     // Used to store state between styleWillChange and styleDidChange
     static bool s_canPropagateFloatIntoSibling;
 
     // Swift retains, releases and receives one as it does a RenderObject.
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_PRIVATE_FILEID("WebCore/RenderBlock.swift");
 
 NODELETE LayoutUnit blockDirectionOffset(RenderBlock& rootBlock, const LayoutSize& offsetFromRootBlock);
 NODELETE LayoutUnit inlineDirectionOffset(RenderBlock& rootBlock, const LayoutSize& offsetFromRootBlock);

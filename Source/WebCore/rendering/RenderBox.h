@@ -37,18 +37,26 @@
 
 namespace WebCore {
 
+class FloatingObjectView;
 class HitTestLocationView;
 class HitTestResultView;
 class LayoutRoundedRectRadii;
+class LentGraphicsContext;
 class LocalFrameView;
+class PaintInfoView;
 class RenderBlockFlow;
 class RenderBoxFragmentInfo;
+class RenderDeprecatedFlexibleBox;
 class RenderFlexibleBox;
 class RenderFragmentContainer;
+class RenderFragmentedFlow;
+class RenderGrid;
 class RenderReplaced;
+class RenderTableCell;
 class PositionedLayoutConstraints;
 struct PaintInfo;
 struct RenderBoxOverridingSizes;
+struct ScrollPositionChangeOptions;
 
 
 enum class IsComputingIntrinsicSize : bool { No, Yes };
@@ -524,10 +532,6 @@ public:
     Vector<FloatRect> localBorderBoxRects() const override;
     void absoluteQuads(Vector<FloatQuad>&, bool* wasFixed) const override;
     LayoutSize offsetFromContainer(const RenderElement&, const LayoutPoint&, bool* offsetDependsOnPoint = nullptr) const override;
-    LayoutSize offsetFromContainerWithPointForSwift(const RenderElement& container, LayoutPoint point) const
-    {
-        return offsetFromContainer(container, point);
-    }
     LayoutRect firstFragmentBorderBoxRect() const override;
 
     NODELETE LayoutPoint blockStartRelativeToPhysicalForChild(const RenderBox& child, LayoutPoint) const final;
@@ -742,6 +746,111 @@ public:
         LayoutUnit marginEnd;
     };
 
+    struct StyleWillChangeInfo {
+        bool hasOldStyle { false };
+        bool oldHadEntirelyFixedBackground { false };
+        bool newHasEntirelyFixedBackground { false };
+        bool positionChanged { false };
+        bool oldPositionWasStatic { false };
+        bool oldHadOutOfFlowPosition { false };
+        bool newHasOutOfFlowPosition { false };
+        bool oldHadScrollSnapAlign { false };
+        bool newHasScrollSnapAlign { false };
+        bool oldHadSizeContainment { false };
+        bool newHasSizeContainment { false };
+        bool oldHadScrollState { false };
+        bool newHasScrollState { false };
+        bool oldHadPositionTryFallbacks { false };
+        bool newHasPositionTryFallbacks { false };
+        bool anchorPositionedChanged { false };
+    };
+
+    struct StyleDidChangeInfo {
+        bool hasOldStyle { false };
+        bool marginBeforeChanged { false };
+        bool writingModeHorizontalChanged { false };
+        float oldUsedZoom { 1 };
+        bool verticalScrollbarOnLeftChanged { false };
+        bool scrollbarWidthChanged { false };
+        bool scrollbarColorChanged { false };
+        bool oldHadShapeOutside { false };
+        bool newHasShapeOutside { false };
+        bool shapeOutsideChanged { false };
+        bool skipGridItemPlacement { false };
+        bool oldHadOutOfFlowPosition { false };
+        bool newHasOutOfFlowPosition { false };
+        bool oldWasAnchorPositioned { false };
+        bool newIsAnchorPositioned { false };
+        bool overflowVisibleChanged { false };
+    };
+
+    struct BorderWidthsFloat {
+        float left { 0 };
+        float right { 0 };
+        float top { 0 };
+        float bottom { 0 };
+    };
+
+    struct RenderBoxResult {
+        RenderBox* value { nullptr };
+    };
+
+    struct ScrollResult {
+        bool scrolled { false };
+        bool updatedStopElement { false };
+        bool shouldDelegateToContainingBlock { false };
+        Element* stopElement { nullptr };
+    };
+
+    struct BackgroundPaintedExtentResult {
+        bool isLocal { false };
+        LayoutRect paintedExtent;
+    };
+
+    struct FillLayerEntryInfo {
+        bool hasImage { false };
+        FillBox clip { FillBox::BorderBox };
+        bool matchesChangedImage { false };
+    };
+
+    struct BackgroundImageGeometryResult {
+        bool hasNonLocalGeometry { false };
+        LayoutRect destinationRect;
+    };
+
+    struct ResolvedClipRectEdges {
+        bool hasClipRect { false };
+        OptionalLayoutUnit left;
+        OptionalLayoutUnit right;
+        OptionalLayoutUnit top;
+        OptionalLayoutUnit bottom;
+    };
+
+    enum class FillLayerListKind : uint8_t {
+        Background,
+        Mask,
+        FirstLineBackground,
+        FirstLineMask,
+    };
+
+    struct PositionedConstraintsSnapshot {
+        const RenderBoxModelObject* container { nullptr };
+        LayoutUnit containingSize;
+        LayoutUnit containingInlineSize;
+        LayoutUnit bordersPlusPadding;
+        LayoutUnit insetBeforeValue;
+        LayoutUnit insetAfterValue;
+        bool insetFitsContent { false };
+        bool stretchApplies { false };
+        LayoutUnit availableContentSpace;
+        bool isOrthogonal { false };
+    };
+
+    static IntRect absoluteInteractionBoundsSwift(const RenderObject*);
+    Style::ScrollbarGutter styleScrollbarGutter() const;
+    bool hasStyleAspectRatio() const;
+    LayoutRect blockStartRelativeToPhysicalLayoutRectSwift(LayoutRect) const;
+
 private:
     // FIXME: Remove explicit base-call and evaluation helpers once Swift supports qualified C++ base calls,
     // C++ template evaluation, and virtual const& overrides directly.
@@ -756,7 +865,6 @@ private:
     FillAvailableMeasureResult fillAvailableMeasureBody(LayoutUnit) const;
     LayoutUnit paddingBoxLogicalWidthBody() const;
     LayoutUnit paddingBoxLogicalHeightBody() const;
-    LayoutUnit containingBlockLogicalWidthForContentBody() const;
     bool canBeProgramaticallyScrolledBody() const;
     OptionalDouble preferredAspectRatioBody() const;
     FloatSize styleAspectRatioLogicalSize() const;
@@ -808,8 +916,6 @@ private:
     bool hasExplicitBlockJustifySelf(const RenderBlockFlow&) const;
     float firstLineUsedLineHeight() const;
     static const RenderReplaced* asRenderReplaced(const RenderObject&);
-    static const RenderBlockFlow* asRenderBlockFlow(const RenderObject&);
-    static const RenderFlexibleBox* asRenderFlexibleBox(const RenderObject&);
     Style::PreferredSize stylePreferredSize(bool isLogical, bool isWidth) const;
     Style::MinimumSize styleMinimumSize(bool isLogical, bool isWidth) const;
     Style::MaximumSize styleMaximumSize(bool isLogical, bool isWidth) const;
@@ -817,17 +923,135 @@ private:
     static LayoutUnit resolveNonnegativeLengthZoom(NonnegativeLength, Style::ZoomFactor);
     static bool arePreferredSizesEqual(Style::PreferredSize, Style::PreferredSize);
     inline uint16_t boxStyleFlags() const; // Defined in RenderCoreSwiftViews.h.
-    inline ScrollPosition layerScrollPositionForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    inline LayoutSize layerSizeForOverflowClipForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    inline bool layerUsesCompositedScrollingForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    inline bool layerHasOverlayScrollbarsForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    inline int layerVerticalScrollbarWidthForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    inline int layerHorizontalScrollbarHeightForSwift() const; // Defined in RenderCoreSwiftViews.h.
-    static LayoutUnit blockAvailableLogicalWidthForLine(const RenderBlock&, LayoutUnit position, LayoutUnit logicalHeight);
-    static LayoutUnit blockStartOffsetForLine(const RenderBlock&, LayoutUnit position, LayoutUnit logicalHeight);
-    static LayoutUnit blockEndOffsetForLine(const RenderBlock&, LayoutUnit position, LayoutUnit logicalHeight);
+    // Swift @implementation declarations.
+    void willBeDestroyedBody();
+    static RenderBoxResult findAutoscrollableSwift(RenderObject*);
+    void styleWillChangeSwift(Style::Difference, StyleWillChangeInfo);
+    void styleDidChangeSwift(Style::Difference, StyleDidChangeInfo);
+    void updateGridPositionAfterStyleChangeSwift(bool hasOldStyle, bool skipPlacement);
+    void updateShapeOutsideInfoAfterStyleChangeSwift(bool isNone, bool shapeOutsideChanged, Style::Difference);
+    bool computeHasTransformRelatedPropertySwift(bool hasTransformRelatedProperty, bool backfaceHidden) const;
+    void setScrollLeftSwift(int newLeft, ScrollPositionChangeOptions);
+    void setScrollTopSwift(int newTop, ScrollPositionChangeOptions);
+    void setScrollPositionSwift(ScrollPosition, ScrollPositionChangeOptions);
+    LayoutRect outlineBoundsForRepaintSwift(const RenderLayerModelObject* repaintContainer, bool hasGeometryMap, uint64_t geometryMapHandle) const;
+    ScrollResult scrollLayerSwift(ScrollDirection, ScrollGranularity, unsigned stepCount, bool hasStopElementOut);
+    ScrollResult scrollSwift(ScrollDirection, ScrollGranularity, unsigned stepCount, bool hasStopElementOut, Element* currentStopElement, RenderBox* startBox, IntPoint wheelEventAbsolutePoint);
+    ScrollResult logicalScrollSwift(ScrollLogicalDirection, ScrollGranularity, unsigned stepCount, bool hasStopElementOut, Element* currentStopElement);
+    void autoscrollSwift(IntPoint);
+    IntSize calculateAutoscrollDirectionSwift(IntPoint) const;
+    void panScrollSwift(IntPoint);
+    BackgroundPaintedExtentResult getBackgroundPaintedExtentSwift(LayoutPoint paintOffset) const;
+    bool backgroundIsKnownToBeOpaqueInRectBody(LayoutRect localRect) const;
+    bool foregroundIsKnownToBeOpaqueInRectSwift(LayoutRect localRect, unsigned maxDepthToTest) const;
+    bool computeBackgroundIsKnownToBeObscuredSwift(LayoutPoint paintOffset);
+    LayoutRect maskClipRectSwift(LayoutPoint paintOffset);
+    void incrementVisuallyNonEmptyPixelCountIfNeededSwift(IntSize);
+    void imageChangedSwift();
+    void clipToPaddingBoxShapeSwift(NOESCAPE LentGraphicsContext, LayoutPoint accumulatedOffset, float deviceScaleFactor) const;
+    void clipToContentBoxShapeSwift(NOESCAPE LentGraphicsContext, LayoutPoint accumulatedOffset, float deviceScaleFactor) const;
+    bool pushContentsClipSwift(NOESCAPE PaintInfoView, LayoutPoint accumulatedOffset);
+    void popContentsClipSwift(NOESCAPE PaintInfoView, PaintPhase originalPhase, LayoutPoint accumulatedOffset);
+    LayoutRect clipRectSwift(LayoutPoint location) const;
+    LayoutSize offsetFromContainerSwift(LayoutSize baseOffset, const RenderElement* container) const;
+    void repaintDuringLayoutIfMovedSwift(LayoutRect oldRect);
+    LogicalExtentComputedValues computeLogicalWidthSwift() const;
+    LayoutUnitPair computeInlineDirectionMarginsSwift(const RenderBoxModelObject* containingBlock, LayoutUnit containerWidth, OptionalLayoutUnit availableSpaceAdjustedWithFloats, LayoutUnit childWidth) const;
+    LayoutUnit computeIntrinsicLogicalHeightBody();
+    LayoutUnitPair constrainIntrinsicLogicalWidthContributionsByMinMaxSwift(LayoutUnit minContribution, LayoutUnit maxContribution) const;
+    LayoutUnitPair computeBlockDirectionMarginsSwift(const RenderBoxModelObject* containingBlock) const;
+    LogicalExtentComputedValues computeOutOfFlowPositionedLogicalWidthWithConstraintsSwift(LogicalExtentComputedValues, PositionedConstraintsSnapshot) const;
+    LogicalExtentComputedValues computeOutOfFlowPositionedLogicalHeightWithConstraintsSwift(LogicalExtentComputedValues, PositionedConstraintsSnapshot) const;
+    PositionWithAffinity positionForPointBody(LayoutPoint, HitTestSource, const RenderFragmentContainer*);
+    void addOverflowFromFloatBoxSwift(NOESCAPE FloatingObjectView);
+    FloatRect blockStartRelativeToPhysicalFloatRectSwift(FloatRect) const;
+    RepaintRects blockStartRelativeToPhysicalRepaintRectsSwift(RepaintRects) const;
+    bool fixedElementLaysOutRelativeToFrameSwift(const LocalFrameView*) const;
+
+    // FIXME: Remove narrow C++ helpers once Swift supports these C++ calls directly.
+    static bool hadNonVisibleOverflow() { return s_hadNonVisibleOverflow; }
+    static void setHadNonVisibleOverflow(bool v) { s_hadNonVisibleOverflow = v; }
+    void setBorderBoxRectInContainer(LayoutRect rect) { m_borderBoxRectInContainer = rect; }
+    bool isAutoscrollRendererInFrameEventHandler() const;
+    void stopFrameEventHandlerAutoscrollTimer() const;
+    void unregisterAnchorScrollAdjusterForSelf() const;
+    void removeScrollerFromAnchorScrollAdjustersForSelf() const;
+    void clearSpatialPortalControllerIfNeededOnDestroy();
+    void callRenderBoxModelObjectWillBeDestroyed() { RenderBoxModelObject::willBeDestroyed(); }
+    void callRenderBoxModelObjectUpdateFromStyle() { RenderBoxModelObject::updateFromStyle(); }
+    bool callRenderBoxModelObjectRequiresLayer() const { return RenderBoxModelObject::requiresLayer(); }
+    LogicalExtentComputedValues callComputeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const { return computeLogicalHeight(logicalHeight, logicalTop); }
+    LayoutUnit callContainingBlockLogicalWidthForContent() const { return containingBlockLogicalWidthForContent(); }
+    LayoutUnit callAvailableLogicalHeight(AvailableLogicalHeightType type) const { return availableLogicalHeight(type); }
+    LayoutUnit callMinContentLogicalWidthContribution() const { return minContentLogicalWidthContribution(); }
+    LayoutUnit callMaxContentLogicalWidthContribution() const { return maxContentLogicalWidthContribution(); }
+    bool callShouldResetLogicalHeightBeforeLayout() const { return shouldResetLogicalHeightBeforeLayout(); }
+    bool callForegroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, unsigned maxDepthToTest) const { return foregroundIsKnownToBeOpaqueInRect(localRect, maxDepthToTest); }
+    LayoutUnitPair callConstrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit minContribution, LayoutUnit maxContribution) const
+    {
+        constrainIntrinsicLogicalWidthContributionsByMinMax(minContribution, maxContribution);
+        return { minContribution, maxContribution };
+    }
+    bool hasFragmentRangeInEnclosingFlow() const;
+    void markParentGridNeedsItemPlacement();
+    void markShapeOutsideInfoDirty();
+    void issueOverflowEraseRepaints();
+    static bool isRenderGridComputingTrackSizes(const RenderObject&);
+    static bool isDeprecatedFlexBoxStretchingChildren(const RenderObject&);
+    static OptionalLayoutUnit fragmentedFlowFirstFragmentContentSize(const RenderBlock&, bool isInlineAxis);
+    OptionalLayoutUnit enclosingFlowFragmentLogicalWidth(const RenderBlock&, BoxAxis physicalAxis) const;
+    bool shouldSkipChildInFlowFragment(const RenderBox&, const RenderFragmentContainer*) const;
+    void notifyRootLayerConfigurationChanged() const;
+    bool isInTopLayerOrBackdropForSelf() const;
+    void notifyScrollbarLayoutDirectionChanged(RenderLayer&, TextDirection) const;
+    void notifyScrollbarWidthChanged(bool isDocElementRenderer, RenderLayer&) const;
+    void notifyScrollbarColorDidChange(bool isDocElementRenderer, RenderLayer&) const;
+    void invalidateAnchorDependenciesForScrollerSelf() const;
+    bool bodyOverflowPropagatesToViewport() const;
+    bool parentElementRendererHasPreserve3D() const;
+    void setupWheelEventMonitorForLayer(RenderLayer&) const;
+    LayoutRoundedRectRadii borderShapeRadiiForRect(LayoutRect) const;
+    IntRect localToAbsoluteQuadEnclosingBoundingBox(FloatRect) const;
+    FloatQuad localToContainerQuadForBox(FloatRect, const RenderLayerModelObject*) const;
+    static BorderWidthsFloat usedBorderWidthsForObject(const RenderObject&);
+    bool isSameElement(const Element*) const;
+    Color visitedDependentUsedBackgroundColor() const;
+    bool paintsOwnBackgroundForSelf() const;
+    uint32_t fillLayerCount(FillLayerListKind) const;
+    FillLayerEntryInfo fillLayerEntryInfo(FillLayerListKind, uint32_t index) const;
+    BackgroundImageGeometryResult calculateFillLayerImageGeometry(const RenderBox& targetBox, FillLayerListKind, uint32_t index, Style::ZoomFactor, LayoutPoint paintOffset, LayoutRect destRect) const;
+    bool hasMaskBorderSource() const;
+    LayoutBoxExtent styleMaskBorderOutsets() const;
+    uint8_t currentChangedImageFlags() const;
+    uint8_t layoutContextFlags() const;
+    bool hasFirstLinePseudoStyle() const;
+    Style::ZoomFactor firstLineUsedZoomForLength() const;
+    IntSize currentChangedImageIntrinsicPixelSize(LayoutSize borderBoxSize) const;
+    void notifyDocumentDidLoadBackgroundImageForCurrentChangedImage() const;
+    void clipBorderShapeInnerForRect(NOESCAPE LentGraphicsContext, LayoutRect, float deviceScaleFactor, bool isContentBox) const;
+    void paintObjectWithPaintInfoView(NOESCAPE PaintInfoView, LayoutPoint accumulatedOffset);
+    ResolvedClipRectEdges resolvedClipRectEdges() const;
+    bool isFormControlElementForSelf() const;
+    bool isSpatialPortalStyleForSelf() const;
+    LayoutUnitPair usedInlineDirectionMarginsForWidth(LayoutUnit containerLogicalWidth) const;
+    LayoutUnitPair usedBlockDirectionMarginsForWritingModeAndWidth(WritingMode, LayoutUnit availableSpace) const;
+    Style::MarginEdge styleMarginEdge(WritingMode, bool isEnd) const;
+    static LayoutUnit evaluateMarginEdge(Style::MarginEdge, LayoutUnit availableWidth, Style::ZoomFactor, bool isMinimum);
+    static Style::MarginEdge zeroMarginEdge();
+    LayoutUnit renderBoxBorderAndPaddingLogicalHeight() const;
+    LayoutUnit blockSizeFromAspectRatioForOwnStyle(LayoutUnit inlineSize) const;
+    LayoutUnitPair intrinsicLogicalWidthContributionsIgnoringMinMaxPair();
+    LayoutUnit measureKeywordLogicalWidthInScope(bool isMaxContent) const;
+    LayoutUnit computeFitContentFunctionLogicalWidthInScope(NonnegativeLengthPercentage, LayoutUnit containingSize, LayoutUnit bordersPlusPadding) const;
+    LayoutUnitPair computeMinMaxLogicalWidthFromAspectRatioPair() const;
+    static Style::MaximumSize fixedMaximumSize(LayoutUnit);
+    LogicalExtentComputedValues computeReplacedOutOfFlowPositionedValues(const RenderReplaced&, LogicalBoxAxis, LogicalExtentComputedValues) const;
+    LogicalExtentComputedValues runWithPositionedLayoutConstraints(LogicalBoxAxis, LogicalExtentComputedValues) const;
+    LogicalExtentComputedValues resolvePositionForCurrentConstraints(LogicalBoxAxis, LogicalExtentComputedValues) const;
+    PositionWithAffinity createBoundaryPositionForNonPseudoElement(bool isLast, bool includeEmptyElement) const;
+    static ComputeOverflowOptionSet doesNotContributeToScrollableOverflowOption() { return { ComputeOverflowOptions::DoesNotContributeToScrollableOverflow }; }
+    static OptionalLayoutUnit fragmentLogicalLeftForBlock(const RenderBlock&, LayoutUnit cbPageOffset);
     uint8_t boxElementFlags() const;
-    Style::ScrollbarGutter styleScrollbarGutter() const;
     LayoutBoxExtent styleBorderImageOutsets() const;
     std::optional<ReflectionDirection> styleReflectionDirection() const;
     uint8_t styleClipPathKind() const;

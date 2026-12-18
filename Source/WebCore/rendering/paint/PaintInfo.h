@@ -31,19 +31,19 @@
 #include <WebCore/IntRect.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/PaintPhase.h>
+#include <WebCore/RenderBoxModelObject.h>
 #include <limits>
+#include <type_traits>
 #include <wtf/HashMap.h>
 #include <wtf/OptionSet.h>
 #include <wtf/WeakListHashSet.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class AccessibilityRegionContext;
 class OverlapTestRequestClient;
-class RenderBoxModelObject;
 class RenderLayer;
-class RenderLayerModelObject;
-class RenderObject;
 
 #if ENABLE(AX_CUSTOM_COLOR_MODE)
 class AXCustomColorBackdropContext;
@@ -60,6 +60,7 @@ struct PaintInfoViewTarget { };
  * (tx|ty) is the calculated position of the parent
  */
 struct PaintInfo : private PaintInfoViewTarget {
+    friend class ConstPaintInfoView;
     friend class PaintInfoView;
 
     PaintInfo(GraphicsContext& newContext, const LayoutRect& newRect, PaintPhase newPhase, OptionSet<PaintBehavior> newPaintBehavior,
@@ -92,7 +93,7 @@ struct PaintInfo : private PaintInfoViewTarget {
 
     RenderObject* subtreePaintRoot() const
     {
-        return m_subtreePaintRoot;
+        return m_subtreePaintRoot.get();
     }
 
     void setSubtreePaintRoot(RenderObject* root)
@@ -102,7 +103,7 @@ struct PaintInfo : private PaintInfoViewTarget {
 
     const RenderLayerModelObject* paintContainer() const
     {
-        return m_paintContainer;
+        return m_paintContainer.get();
     }
 
     RegionContext* regionContext() const
@@ -197,8 +198,8 @@ struct PaintInfo : private PaintInfoViewTarget {
     OptionSet<PaintBehavior> paintBehavior;
 
 private:
-    SUPPRESS_FORWARD_DECL_MEMBER RenderObject* m_subtreePaintRoot { nullptr }; // used to draw just one element and its visual children
-    SUPPRESS_FORWARD_DECL_MEMBER const RenderLayerModelObject* m_paintContainer { nullptr }; // the layer object that originates the current painting
+    SingleThreadWeakPtr<RenderObject> m_subtreePaintRoot; // used to draw just one element and its visual children
+    SingleThreadWeakPtr<const RenderLayerModelObject> m_paintContainer; // the layer object that originates the current painting
     SUPPRESS_FORWARD_DECL_MEMBER const RenderLayer* m_enclosingSelfPaintingLayer { nullptr };
     RegionContext* m_regionContext { nullptr }; // For PaintPhase::EventRegion and PaintPhase::Accessibility.
     SingleThreadWeakListHashSet<RenderBoxModelObject>* m_outlineObjects { nullptr };
@@ -206,42 +207,94 @@ private:
     GraphicsContext* m_context;
 };
 
-// A PaintInfo that a C++ caller lends to Swift for the duration of one call. Made from a reference, so it is never
-// null; operator* is the PaintInfo.
-class PaintInfoView {
+// A read-only PaintInfo that a C++ caller lends to Swift for the duration of one call.
+// Constructed from a reference on the normal path, or from a nullable const PaintInfo* pointer.
+// FIXME: Drop ConstPaintInfoView once PaintInfo callers move to Swift.
+class SWIFT_VIEW SWIFT_NONSENDABLE ConstPaintInfoView {
 public:
-    PaintInfoView(PaintInfo& paintInfo LIFETIME_BOUND)
+    ConstPaintInfoView() = delete;
+    SWIFT_UNAVAILABLE_IN_SWIFT explicit ConstPaintInfoView(const PaintInfo& paintInfo LIFETIME_BOUND)
         : m_paintInfo(&paintInfo)
     {
     }
+    SWIFT_UNAVAILABLE_IN_SWIFT explicit ConstPaintInfoView(const PaintInfo* paintInfo LIFETIME_BOUND)
+        : m_paintInfo(paintInfo)
+    {
+    }
+    ConstPaintInfoView(const ConstPaintInfoView&) = default;
+    ConstPaintInfoView& operator=(const ConstPaintInfoView&) = delete;
+    ~ConstPaintInfoView() { }
+
+    bool hasValue() const { return m_paintInfo != nullptr; }
+
+    SWIFT_UNAVAILABLE_IN_SWIFT const PaintInfo& operator*() const LIFETIME_BOUND
+    {
+        RELEASE_ASSERT(m_paintInfo);
+        return *static_cast<const PaintInfo*>(m_paintInfo);
+    }
+
+    SWIFT_UNAVAILABLE_IN_SWIFT const PaintInfo* pointer() const LIFETIME_BOUND
+    {
+        return static_cast<const PaintInfo*>(m_paintInfo);
+    }
+
+    LentGraphicsContext context() const LIFETIME_BOUND { return LentGraphicsContext { (**this).context() }; }
+    PaintPhase phase() const { return (**this).phase; }
+    LayoutRect rect() const { return (**this).rect; }
+    OptionSet<PaintBehavior> paintBehavior() const { return (**this).paintBehavior; }
+    bool hasPaintBehavior(PaintBehavior behavior) const { return (**this).paintBehavior.contains(behavior); }
+    bool shouldPaintWithinRoot(const RenderObject& renderer) const { return (**this).shouldPaintWithinRoot(renderer); }
+    bool skipRootBackground() const { return (**this).skipRootBackground(); }
+    bool paintRootBackgroundOnly() const { return (**this).paintRootBackgroundOnly(); }
+    const RenderLayerModelObject* paintContainer() const { return (**this).paintContainer(); }
+
+private:
+    const PaintInfoViewTarget* m_paintInfo;
+};
+static_assert(!std::is_trivially_destructible_v<ConstPaintInfoView>);
+
+// A PaintInfo that a C++ caller lends to Swift for the duration of one call. Made from a reference, so it is never
+// null; operator* is the PaintInfo.
+class __attribute__((swift_attr("~Sendable"))) PaintInfoView {
+public:
+    PaintInfoView() = delete;
+    SWIFT_UNAVAILABLE_IN_SWIFT PaintInfoView(PaintInfo& paintInfo LIFETIME_BOUND)
+        : m_paintInfo(&paintInfo)
+    {
+    }
+    PaintInfoView(const PaintInfoView&) = default;
+    PaintInfoView& operator=(const PaintInfoView&) = delete;
+    ~PaintInfoView() { }
 
     SWIFT_UNAVAILABLE_IN_SWIFT PaintInfo& operator*() const LIFETIME_BOUND
     {
         return *static_cast<PaintInfo*>(m_paintInfo);
     }
 
-    PaintPhase phase() const
-    {
-        return (**this).phase;
-    }
-
-    bool paintingDisabled() const
-    {
-        return (**this).context().paintingDisabled();
-    }
-
-    bool shouldPaintWithinRoot(const RenderObject& renderer) const
-    {
-        return (**this).shouldPaintWithinRoot(renderer);
-    }
-
-    EventRegionContext* eventRegionContext() const
-    {
-        return (**this).eventRegionContext();
-    }
+    ConstPaintInfoView asConst() const LIFETIME_BOUND { return ConstPaintInfoView { **this }; }
+    LentGraphicsContext context() const LIFETIME_BOUND { return LentGraphicsContext { (**this).context() }; }
+    PaintPhase phase() const { return (**this).phase; }
+    void setPhase(PaintPhase phase) const { (**this).phase = phase; }
+    LayoutRect rect() const { return (**this).rect; }
+    OptionSet<PaintBehavior> paintBehavior() const { return (**this).paintBehavior; }
+    void setPaintBehavior(OptionSet<PaintBehavior> behavior) const { (**this).paintBehavior = behavior; }
+    void addPaintBehavior(PaintBehavior behavior) const { (**this).paintBehavior.add(behavior); }
+    bool hasPaintBehavior(PaintBehavior behavior) const { return (**this).paintBehavior.contains(behavior); }
+    bool paintingDisabled() const { return (**this).context().paintingDisabled(); }
+    bool shouldPaintWithinRoot(const RenderObject& renderer) const { return (**this).shouldPaintWithinRoot(renderer); }
+    bool skipRootBackground() const { return (**this).skipRootBackground(); }
+    bool paintRootBackgroundOnly() const { return (**this).paintRootBackgroundOnly(); }
+    // Safe across layout teardown: PaintInfo stores SingleThreadWeakPtr for both m_subtreePaintRoot and m_paintContainer.
+    RenderObject* subtreePaintRoot() const { return (**this).subtreePaintRoot(); }
+    void setSubtreePaintRoot(RenderObject* root) const { (**this).setSubtreePaintRoot(root); }
+    void updateSubtreePaintRootForChildren(const RenderObject* renderer) const { (**this).updateSubtreePaintRootForChildren(renderer); }
+    EventRegionContext* eventRegionContext() const { return (**this).eventRegionContext(); }
+    void pushRegionContextClip(const IntRect& rect) const { (**this).regionContext()->pushClip(rect); }
+    void popRegionContextClip() const { (**this).regionContext()->popClip(); }
 
 private:
     PaintInfoViewTarget* m_paintInfo;
 } SWIFT_VIEW;
+static_assert(!std::is_trivially_destructible_v<PaintInfoView>);
 
 } // namespace WebCore

@@ -3186,6 +3186,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     rendering/AccessibilityRegionContext.h
     rendering/BaselineAlignment.h
+    rendering/BorderEdge.h
+    rendering/BorderShape.h
     rendering/BreakablePositions.h
     rendering/CSSFilterRenderer.h
     rendering/CSSFilterRendererView.h
@@ -3281,9 +3283,15 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/TransformOperationData.h
     rendering/VisibleRectContext.h
 
+    rendering/paint/BackgroundPainter.h
+    rendering/paint/BlockPainter.h
+    rendering/paint/BorderPainter.h
+    rendering/paint/BoxDecorationPainter.h
     rendering/paint/EllipsisBoxPainter.h
+    rendering/paint/NinePieceImagePainter.h
     rendering/paint/PaintFrequencyTracker.h
     rendering/paint/PaintInfo.h
+    rendering/paint/PaintOrderIterator.h
     rendering/paint/PaintPhase.h
 
     rendering/shapes/LayoutShape.h

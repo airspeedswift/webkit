@@ -38,6 +38,7 @@ class PlacedFloats;
 class RenderBlockFlow;
 class RenderBox;
 class FloatingObjects;
+class FloatingObjectView;
 
 template<typename, typename> class PODInterval;
 template<typename, typename> class PODIntervalTree;
@@ -104,6 +105,7 @@ public:
 
 private:
     friend FloatingObjects;
+    friend class FloatingObjectView;
 
     SingleThreadWeakPtr<RenderBox> m_renderer;
     LayoutRect m_frameRect;

@@ -1907,7 +1907,7 @@ extension WebCore.RenderLayer {
             m_repaintRectsValid
             ? m_repaintRects.clippedOverflowRect
             : renderer().clippedOverflowRectForRepaint(repaintContainer)
-        renderer().repaintUsingContainerForSwift(repaintContainer, clippedOverflowRect)
+        renderer().repaintUsingContainerSwift(repaintContainer, clippedOverflowRect)
 
         var child = self.firstChild()
         while let curr = child {

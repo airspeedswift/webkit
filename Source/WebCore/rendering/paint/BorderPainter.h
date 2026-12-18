@@ -24,20 +24,38 @@
 #pragma once
 
 #include "BorderData.h"
+#include "BorderEdge.h"
+#include "BorderShape.h"
 #include "GraphicsTypes.h"
 #include "RenderBoxModelObject.h"
 #include "RenderElement.h"
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
+class AffineTransform;
 class BorderShape;
+class BorderShapeView;
+class LentGraphicsContext;
 class UsedStyle;
+class WritingMode;
 
 namespace Paint {
 
 class BorderPainter {
 public:
-    BorderPainter(const RenderElement&, const PaintInfo&);
+    struct SidesData {
+        BorderEdges edges;
+        bool haveAllSolidEdges { true };
+        bool outerEdgeIsRectangular { true };
+        bool innerEdgeIsRectangular { true };
+        BleedAvoidance bleedAvoidance { BleedAvoidance::None };
+        RectEdges<bool> closedEdges { true };
+        bool appliedClipAlready { false };
+        BoxSide relevantSideForBorderShape { BoxSide::Top };
+    };
+
+    SWIFT_UNAVAILABLE_IN_SWIFT BorderPainter(const RenderElement&, const PaintInfo&);
 
     void paintBorder(const LayoutRect&, const UsedStyle&, BleedAvoidance = BleedAvoidance::None, RectEdges<bool> closedEdges = { true }) const;
 
@@ -54,7 +72,7 @@ public:
 private:
     friend class OutlinePainter;
 
-    struct Sides {
+    struct SWIFT_UNAVAILABLE_IN_SWIFT Sides {
         const BorderEdges& edges;
         bool haveAllSolidEdges { true };
         bool outerEdgeIsRectangular { true };
@@ -65,28 +83,26 @@ private:
         BoxSide relevantSideForBorderShape { BoxSide::Top };
     };
     void paintSides(const BorderShape&, const Sides&) const;
-    void paintBorderShape(const BorderShape&, const Sides&) const;
 
     template<typename T>
     bool paintNinePieceImageImpl(const LayoutRect&, const UsedStyle&, const T&, CompositeOperator = CompositeOperator::SourceOver) const;
 
-    void paintTranslucentBorderSides(const BorderShape&, const Sides&, BoxSideSet edgesToDraw, bool antialias) const;
-    void paintBorderSides(const BorderShape&, const Sides&, BoxSideSet edgesToDraw, bool antialias, const Color* overrideColor = nullptr) const;
+    friend LayoutRect shrinkRectByOneDevicePixel(const GraphicsContext&, const LayoutRect&, float);
 
-    void paintOneBorderSide(const BorderShape&, const Sides&, const LayoutRect& sideRect, BoxSide, BoxSide adjacentSide1, BoxSide adjacentSide2, const Path*, bool antialias, const Color* overrideColor) const;
-
-    void drawBoxSideFromPath(const BorderShape&, const Path& borderPath, const BorderEdges&, float thickness, float drawThickness, BoxSide, Color, BorderStyle, BleedAvoidance) const;
-    void clipBorderSidePolygon(const BorderShape&, BoxSide, bool firstEdgeMatches, bool secondEdgeMatches) const;
-
-    LayoutRect borderRectAdjustedForBleedAvoidance(const LayoutRect&, BleedAvoidance) const;
-
-    static Color calculateBorderStyleColor(const BorderStyle&, const BoxSide&, const Color&);
+    static bool decorationHasAllSimpleEdgesImpl(BorderEdges);
+    static bool decorationHasAllSolidEdgesImpl(BorderEdges);
+    static LayoutSize sizeForDevicePixelImpl(AffineTransform, float);
+    static LayoutRect shrinkRectByOneDevicePixelImpl(AffineTransform, LayoutRect, float);
+    static bool shouldAntialiasLinesImpl(NOESCAPE LentGraphicsContext);
+    static void paintBorderSidesImpl(NOESCAPE LentGraphicsContext, LayoutRect, NOESCAPE BorderShapeView, BorderEdges, BleedAvoidance, BorderShape::BoolEdges, bool, WritingMode, float);
+    static void paintSidesImpl(NOESCAPE LentGraphicsContext, LayoutRect, NOESCAPE BorderShapeView, SidesData, float);
+    static void drawLineForBoxSideImpl(NOESCAPE LentGraphicsContext, float, FloatRect, BoxSide, Color, BorderStyle, float, float, bool);
 
     NODELETE const Document& document() const;
 
-    CheckedRef<const RenderElement> m_renderer;
-    const PaintInfo& m_paintInfo;
-};
+    SWIFT_UNAVAILABLE_IN_SWIFT CheckedRef<const RenderElement> m_renderer;
+    SWIFT_UNAVAILABLE_IN_SWIFT const PaintInfo& m_paintInfo;
+} SWIFT_PRIVATE_FILEID("WebCore/BorderPainter.swift");
 
 LayoutRect shrinkRectByOneDevicePixel(const GraphicsContext&, const LayoutRect&, float devicePixelRatio);
 

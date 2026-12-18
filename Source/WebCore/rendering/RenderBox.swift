@@ -22,17 +22,17 @@
 
 internal import WebCore_Private
 
-@inline(__always)
+@inline(always)
 private func maxLayoutUnit(_ a: WebCore.LayoutUnit, _ b: WebCore.LayoutUnit) -> WebCore.LayoutUnit {
     a.rawValue() > b.rawValue() ? a : b
 }
 
-@inline(__always)
+@inline(always)
 private func minLayoutUnit(_ a: WebCore.LayoutUnit, _ b: WebCore.LayoutUnit) -> WebCore.LayoutUnit {
     a.rawValue() < b.rawValue() ? a : b
 }
 
-@inline(__always)
+@inline(always)
 private func inlineSizeFromAspectRatio(
     _ borderPaddingInlineSum: WebCore.LayoutUnit,
     _ borderPaddingBlockSum: WebCore.LayoutUnit,
@@ -48,7 +48,7 @@ private func inlineSizeFromAspectRatio(
     return WebCore.LayoutUnit((blockSize - borderPaddingBlockSum).toDouble() * aspectRatioValue) + borderPaddingInlineSum
 }
 
-@inline(__always)
+@inline(always)
 private func computeBlockSizeFromAspectRatio(
     _ borderPaddingInlineSum: WebCore.LayoutUnit,
     _ borderPaddingBlockSum: WebCore.LayoutUnit,
@@ -64,17 +64,17 @@ private func computeBlockSizeFromAspectRatio(
     return WebCore.LayoutUnit((inlineSize - borderPaddingInlineSum).toDouble() / aspectRatioValue) + borderPaddingBlockSum
 }
 
-@inline(__always)
+@inline(always)
 private func clampLayoutUnit(_ value: WebCore.LayoutUnit, _ low: WebCore.LayoutUnit, _ high: WebCore.LayoutUnit) -> WebCore.LayoutUnit {
     minLayoutUnit(maxLayoutUnit(value, low), high)
 }
 
-@inline(__always)
+@inline(always)
 private func toFloatRect(_ rect: WebCore.LayoutRect) -> WebCore.FloatRect {
     WebCore.FloatRect(rect.x().toFloat(), rect.y().toFloat(), rect.width().toFloat(), rect.height().toFloat())
 }
 
-@inline(__always)
+@inline(always)
 private func optionalLayoutUnit(_ value: WebCore.LayoutUnit?) -> WebCore.RenderBox.OptionalLayoutUnit {
     guard let value else {
         return .init()
@@ -90,7 +90,7 @@ private enum CSSSizingKind {
 }
 
 extension WebCore.RenderBox {
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalPreferredSize(
         _ size: WebCore.Style.PreferredSize,
         _ ref: WebCore.LayoutUnit,
@@ -98,7 +98,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluatePreferredSize(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalMinimumSize(
         _ size: WebCore.Style.MinimumSize,
         _ ref: WebCore.LayoutUnit,
@@ -106,7 +106,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluateMinimumSize(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalMaximumSize(
         _ size: WebCore.Style.MaximumSize,
         _ ref: WebCore.LayoutUnit,
@@ -114,7 +114,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluateMaximumSize(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalFlexBasis(
         _ size: WebCore.Style.FlexBasis,
         _ ref: WebCore.LayoutUnit,
@@ -122,12 +122,12 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluateFlexBasis(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalPercentage(_ size: WebCore.RenderBox.NonnegativePercentage, _ ref: WebCore.LayoutUnit) -> WebCore.LayoutUnit
     {
         evaluatePercentage(size, ref)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalCalculation(
         _ size: WebCore.RenderBox.NonnegativeCalculation,
         _ ref: WebCore.LayoutUnit,
@@ -135,7 +135,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluateCalculation(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func evalCalcSize(
         _ size: WebCore.Style.UnevaluatedCalcSize,
         _ ref: WebCore.LayoutUnit,
@@ -143,11 +143,11 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         evaluateCalcSize(size, ref, zoom)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate static func preferredSizesEqual(_ a: WebCore.Style.PreferredSize, _ b: WebCore.Style.PreferredSize) -> Bool {
         arePreferredSizesEqual(a, b)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeIntrinsicKeywordWidth(
         _ size: WebCore.Style.PreferredSize,
         _ availableWidth: WebCore.LayoutUnit,
@@ -155,7 +155,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         computeIntrinsicSizingKeywordWidthInScope(size, availableWidth, borderAndPadding)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeIntrinsicKeywordWidth(
         _ size: WebCore.Style.MinimumSize,
         _ availableWidth: WebCore.LayoutUnit,
@@ -163,7 +163,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         computeIntrinsicSizingKeywordWidthInScope(size, availableWidth, borderAndPadding)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeIntrinsicKeywordWidth(
         _ size: WebCore.Style.MaximumSize,
         _ availableWidth: WebCore.LayoutUnit,
@@ -171,7 +171,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         computeIntrinsicSizingKeywordWidthInScope(size, availableWidth, borderAndPadding)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeIntrinsicKeywordWidth(
         _ size: WebCore.Style.FlexBasis,
         _ availableWidth: WebCore.LayoutUnit,
@@ -179,7 +179,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit {
         computeIntrinsicSizingKeywordWidthInScope(size, availableWidth, borderAndPadding)
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeKeywordLogicalContentHeight(
         _ size: WebCore.Style.PreferredSize,
         _ intrinsicContentHeight: WebCore.RenderBox.OptionalLayoutUnit,
@@ -187,7 +187,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit? {
         computeSizingKeywordLogicalContentHeightUsing(size, intrinsicContentHeight, borderAndPadding).value
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeKeywordLogicalContentHeight(
         _ size: WebCore.Style.MinimumSize,
         _ intrinsicContentHeight: WebCore.RenderBox.OptionalLayoutUnit,
@@ -195,7 +195,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit? {
         computeSizingKeywordLogicalContentHeightUsing(size, intrinsicContentHeight, borderAndPadding).value
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeKeywordLogicalContentHeight(
         _ size: WebCore.Style.MaximumSize,
         _ intrinsicContentHeight: WebCore.RenderBox.OptionalLayoutUnit,
@@ -203,7 +203,7 @@ extension WebCore.RenderBox {
     ) -> WebCore.LayoutUnit? {
         computeSizingKeywordLogicalContentHeightUsing(size, intrinsicContentHeight, borderAndPadding).value
     }
-    @inline(__always)
+    @inline(always)
     fileprivate func computeKeywordLogicalContentHeight(
         _ size: WebCore.Style.FlexBasis,
         _ intrinsicContentHeight: WebCore.RenderBox.OptionalLayoutUnit,
@@ -452,7 +452,7 @@ extension WebCore.RenderBox {
         var marginOnParentBlockEnd = initialMarginEnd
         let boxObj = box as WebCore.RenderObject
         let cbObj = containingBlock as WebCore.RenderObject
-        if let blockFlow = asRenderBlockFlow(cbObj),
+        if let blockFlow = cbObj.asRenderBlockFlow(),
             !boxObj.isOutOfFlowPositioned(),
             !blockFlow.childrenInline(),
             !blockFlow.createsNewFormattingContext()
@@ -602,22 +602,22 @@ private func shouldMarginInlineEndContributeToScrollableOverflow(_ renderer: Web
 }
 
 extension WebCore.RenderBox {
-    @inline(__always)
+    @inline(always)
     fileprivate func containingBlockForObject() -> WebCore.RenderBoxModelObject? {
         WebCore.RenderBox.containingBlockForObject(self as WebCore.RenderObject)
     }
 
-    @inline(__always)
+    @inline(always)
     private func isResolveableStretchSize<S: CSSSizingLength>(_ size: S) -> Bool {
         size.isStretch() && (size.isFillAvailable() || isBlockSizeResolvableForStretch())
     }
 
-    @inline(__always)
+    @inline(always)
     private func isUnresolveableStretchSize<S: CSSSizingLength>(_ size: S) -> Bool {
         size.isStretch() && !size.isFillAvailable() && !isBlockSizeResolvableForStretch()
     }
 
-    @inline(__always)
+    @inline(always)
     private func convertBlockStartRelativeAndPhysical(_ rect: WebCore.LayoutRect) -> WebCore.LayoutRect {
         let obj = self as WebCore.RenderObject
         if !obj.writingMode().isBlockFlipped() {
@@ -632,97 +632,97 @@ extension WebCore.RenderBox {
         return result
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func hasConstrainedLogicalHorizontalInsets() -> Bool {
         (boxStyleFlags() & 1) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func hasConstrainedLogicalVerticalInsets() -> Bool {
         (boxStyleFlags() & 2) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func styleHasAspectRatio() -> Bool {
         (boxStyleFlags() & 4) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func styleAspectRatioIsRatio() -> Bool {
         (boxStyleFlags() & 8) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func styleHasPercentOrCalcInlinePadding() -> Bool {
         (boxStyleFlags() & 16) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func styleHasMarqueeBehavior() -> Bool {
         (boxStyleFlags() & 32) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func styleHasFirstLetterDrop() -> Bool {
         (boxStyleFlags() & 64) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func hasEditableElementStyle() -> Bool {
         (boxElementFlags() & 1) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func isIntrinsicWidthFormControlElement() -> Bool {
         (boxElementFlags() & 2) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func isNonFieldSetFormControlElement() -> Bool {
         (boxElementFlags() & 4) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate func isHTMLTableElement() -> Bool {
         (boxElementFlags() & 8) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func elementStyleIsBlockOrInlineFlowRoot(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 1) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func elementHasFixedLogicalWidth(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 2) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func parentMarqueeIsHorizontal(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 4) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func elementIsMultilineFlex(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 8) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func elementIsDeprecatedColumnStretch(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 16) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func elementIsDeprecatedHorizontalOrNonStretch(_ element: borrowing WebCore.RenderElement) -> Bool {
         (elementLayoutFlags(element) & 32) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func tableCellHasTable(_ cell: borrowing WebCore.RenderBox) -> Bool {
         (tableCellLayoutFlags(cell) & 1) != 0
     }
 
-    @inline(__always)
+    @inline(always)
     fileprivate static func tableCellTableHasAutoLogicalHeight(_ cell: borrowing WebCore.RenderBox) -> Bool {
         (tableCellLayoutFlags(cell) & 2) != 0
     }
@@ -1126,6 +1126,7 @@ extension WebCore.RenderBox {
         )
     }
 
+    /// C++ `RenderBox::referenceBoxRect` implementation.
     @cxx
     @implementation
     public override func referenceBoxRect(_ boxType: WebCore.CSSBoxType) -> WebCore.FloatRect {
@@ -1205,7 +1206,7 @@ extension WebCore.RenderBox {
         return result
     }
 
-    @inline(__always)
+    @inline(always)
     func includeVerticalScrollbarSizeSwift() -> Bool {
         guard hasNonVisibleOverflow() else {
             return false
@@ -1214,7 +1215,7 @@ extension WebCore.RenderBox {
         guard overflowY == .Scroll || overflowY == .Auto || (overflowY == .Hidden && !styleScrollbarGutter().isAuto()) else {
             return false
         }
-        guard hasLayer(), !layerHasOverlayScrollbarsForSwift() else {
+        guard hasLayer(), !(layer()?.hasOverlayScrollbars() ?? false) else {
             return false
         }
         return true
@@ -1227,7 +1228,7 @@ extension WebCore.RenderBox {
         includeVerticalScrollbarSizeSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func includeHorizontalScrollbarSizeSwift() -> Bool {
         guard hasNonVisibleOverflow() else {
             return false
@@ -1236,7 +1237,7 @@ extension WebCore.RenderBox {
         guard overflowX == .Scroll || overflowX == .Auto || (overflowX == .Hidden && !styleScrollbarGutter().isAuto()) else {
             return false
         }
-        guard hasLayer(), !layerHasOverlayScrollbarsForSwift() else {
+        guard hasLayer(), !(layer()?.hasOverlayScrollbars() ?? false) else {
             return false
         }
         return true
@@ -1249,12 +1250,13 @@ extension WebCore.RenderBox {
         includeHorizontalScrollbarSizeSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func verticalScrollbarWidthSwift() -> Int32 {
         guard hasNonVisibleOverflow(), includeVerticalScrollbarSizeSwift() else {
             return 0
         }
-        return layerVerticalScrollbarWidthForSwift()
+        return layer()?.scrollableArea()?
+            .verticalScrollbarWidth(.IgnoreOverlayScrollbarSize, (self as WebCore.RenderObject).isHorizontalWritingMode()) ?? 0
     }
 
     /// C++ `RenderBox::verticalScrollbarWidth` implementation.
@@ -1264,12 +1266,13 @@ extension WebCore.RenderBox {
         verticalScrollbarWidthSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func horizontalScrollbarHeightSwift() -> Int32 {
         guard hasNonVisibleOverflow(), includeHorizontalScrollbarSizeSwift() else {
             return 0
         }
-        return layerHorizontalScrollbarHeightForSwift()
+        return layer()?.scrollableArea()?
+            .horizontalScrollbarHeight(.IgnoreOverlayScrollbarSize, (self as WebCore.RenderObject).isHorizontalWritingMode()) ?? 0
     }
 
     /// C++ `RenderBox::horizontalScrollbarHeight` implementation.
@@ -1279,7 +1282,7 @@ extension WebCore.RenderBox {
         horizontalScrollbarHeightSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     private func resolvedVerticalScrollbarWidthSwift() -> Int32 {
         if (self as WebCore.RenderObject).isRenderListBox() {
             return (self as WebCore.RenderObject).isHorizontalWritingMode() ? scrollbarLogicalWidth() : scrollbarLogicalHeight()
@@ -1287,7 +1290,7 @@ extension WebCore.RenderBox {
         return verticalScrollbarWidthSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     private func resolvedHorizontalScrollbarHeightSwift() -> Int32 {
         if (self as WebCore.RenderObject).isRenderListBox() {
             return (self as WebCore.RenderObject).isHorizontalWritingMode() ? scrollbarLogicalHeight() : scrollbarLogicalWidth()
@@ -1337,6 +1340,7 @@ extension WebCore.RenderBox {
         canBeProgramaticallyScrolled() && (hasHorizontalOverflow() || hasVerticalOverflow())
     }
 
+    /// C++ `RenderBox::isScrollableOrRubberbandableBox` implementation.
     @cxx
     @implementation
     public override func isScrollableOrRubberbandableBox() -> Bool {
@@ -1388,9 +1392,9 @@ extension WebCore.RenderBox {
         return hasEditableElementStyle()
     }
 
-    @inline(__always)
+    @inline(always)
     func usesCompositedScrollingSwift() -> Bool {
-        hasNonVisibleOverflow() && hasLayer() && layerUsesCompositedScrollingForSwift()
+        hasNonVisibleOverflow() && hasLayer() && (layer()?.usesCompositedScrolling() ?? false)
     }
 
     /// C++ `RenderBox::usesCompositedScrolling` implementation.
@@ -1463,14 +1467,14 @@ extension WebCore.RenderBox {
                 && (hasRelativeLogicalHeight() || ((isFlexItem() || isGridItem()) && hasStretchedLogicalHeight())))
     }
 
-    @inline(__always)
+    @inline(always)
     func scrollPositionSwift() -> WebCore.ScrollPosition {
         if !hasPotentiallyScrollableOverflow() {
             return WebCore.ScrollPosition(0, 0)
         }
 
         assert(hasLayer())
-        return layerScrollPositionForSwift()
+        return layer()?.scrollableArea()?.scrollPosition() ?? WebCore.ScrollPosition(0, 0)
     }
 
     /// C++ `RenderBox::scrollPosition` implementation.
@@ -1480,7 +1484,7 @@ extension WebCore.RenderBox {
         scrollPositionSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func constrainedScrollPositionSwift() -> WebCore.ScrollPosition {
         if !hasPotentiallyScrollableOverflow() {
             return WebCore.ScrollPosition(0, 0)
@@ -1501,11 +1505,11 @@ extension WebCore.RenderBox {
         constrainedScrollPositionSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func cachedSizeForOverflowClipSwift() -> WebCore.LayoutSize {
         assert(hasNonVisibleOverflow())
         assert(hasLayer())
-        return layerSizeForOverflowClipForSwift()
+        return layer()?.rect().size() ?? WebCore.LayoutSize()
     }
 
     /// C++ `RenderBox::cachedSizeForOverflowClip` implementation.
@@ -1594,7 +1598,7 @@ extension WebCore.RenderBox {
             - borderAndPaddingLogicalHeight()
     }
 
-    @inline(__always)
+    @inline(always)
     private func containingBlockLogicalWidthForBoxSizingGeneric<S: CSSSizingLength>(_ size: S) -> WebCore.LayoutUnit? {
         if !size.isStretchFunction() {
             return nil
@@ -1812,7 +1816,7 @@ extension WebCore.RenderBox {
     }
 
     // Hit Testing
-    @inline(__always)
+    @inline(always)
     func hitTestVisualOverflowSwift(_ hitTestLocation: WebCore.HitTestLocationView, _ adjustedLocation: WebCore.LayoutPoint) -> Bool {
         if (self as WebCore.RenderObject).isRenderView() {
             return true
@@ -1831,7 +1835,7 @@ extension WebCore.RenderBox {
         hitTestVisualOverflowSwift(hitTestLocation, accumulatedOffset + location())
     }
 
-    @inline(__always)
+    @inline(always)
     func hitTestClipPathSwift(_ hitTestPoint: WebCore.LayoutPoint, _ adjustedLocation: WebCore.LayoutPoint) -> Bool {
         guard (self as WebCore.RenderElement).hasClipPath() else {
             return true
@@ -1848,7 +1852,7 @@ extension WebCore.RenderBox {
         return true
     }
 
-    @inline(__always)
+    @inline(always)
     func hitTestClipPathSwift(_ hitTestLocation: WebCore.HitTestLocationView, _ adjustedLocation: WebCore.LayoutPoint) -> Bool {
         hitTestClipPathSwift(hitTestLocation.point(), adjustedLocation)
     }
@@ -1860,7 +1864,7 @@ extension WebCore.RenderBox {
         hitTestClipPathSwift(hitTestLocation, accumulatedOffset + location())
     }
 
-    @inline(__always)
+    @inline(always)
     func hitTestBorderRadiusSwift(_ hitTestLocation: WebCore.HitTestLocationView, _ adjustedLocation: WebCore.LayoutPoint) -> Bool {
         if (self as WebCore.RenderObject).isRenderView() || !self[.Style].hasBorderRadius() {
             return true
@@ -1973,7 +1977,7 @@ extension WebCore.RenderBox {
         let logicalTopPosition = logicalTop()
         let resolvedLogicalHeight = logicalHeight.value ?? containingBlock.logicalHeightForChild(self)
         var result =
-            WebCore.RenderBox.blockAvailableLogicalWidthForLine(containingBlock, logicalTopPosition, resolvedLogicalHeight)
+            containingBlock.availableLogicalWidthForLine(logicalTopPosition, resolvedLogicalHeight)
             - childMarginStart - childMarginEnd
 
         let isLogicalLeftInlineStart = (containingBlock as WebCore.RenderObject).writingMode().isLogicalLeftInlineStart()
@@ -1988,7 +1992,7 @@ extension WebCore.RenderBox {
                 ? containingBlock.logicalLeftOffsetForContent()
                 : (containingBlock as WebCore.RenderBox).logicalWidth() - containingBlock.logicalRightOffsetForContent()
             let startContentSideWithMargin = startContentSide + childMarginStart
-            let startOffset = WebCore.RenderBox.blockStartOffsetForLine(containingBlock, logicalTopPosition, resolvedLogicalHeight)
+            let startOffset = containingBlock.startOffsetForLine(logicalTopPosition, resolvedLogicalHeight)
             if startOffset.rawValue() > startContentSideWithMargin.rawValue() {
                 result += childMarginStart
             } else {
@@ -2002,7 +2006,7 @@ extension WebCore.RenderBox {
                 ? containingBlock.logicalLeftOffsetForContent()
                 : (containingBlock as WebCore.RenderBox).logicalWidth() - containingBlock.logicalRightOffsetForContent()
             let endContentSideWithMargin = endContentSide + childMarginEnd
-            let endOffset = WebCore.RenderBox.blockEndOffsetForLine(containingBlock, logicalTopPosition, resolvedLogicalHeight)
+            let endOffset = containingBlock.endOffsetForLine(logicalTopPosition, resolvedLogicalHeight)
             if endOffset.rawValue() > endContentSideWithMargin.rawValue() {
                 result += childMarginEnd
             } else {
@@ -2013,10 +2017,7 @@ extension WebCore.RenderBox {
         return result
     }
 
-    /// C++ `RenderBox::containingBlockLogicalWidthForContent` implementation.
-    @cxx
-    @implementation
-    public func containingBlockLogicalWidthForContentBody() -> WebCore.LayoutUnit {
+    fileprivate func containingBlockLogicalWidthForContentImpl() -> WebCore.LayoutUnit {
         guard let containingBlock = containingBlockForObject() else {
             // Should not be called on detached renderer (e.g. during initial style setting).
             assertionFailure()
@@ -2035,6 +2036,13 @@ extension WebCore.RenderBox {
         }
 
         return containingBlock.contentBoxLogicalWidth()
+    }
+
+    /// C++ `RenderBox::containingBlockLogicalWidthForContent` implementation.
+    @cxx
+    @implementation
+    override public func containingBlockLogicalWidthForContent() -> WebCore.LayoutUnit {
+        containingBlockLogicalWidthForContentImpl()
     }
 
     /// C++ `RenderBox::containingBlockLogicalHeightForContent` implementation.
@@ -2168,7 +2176,7 @@ extension WebCore.RenderBox {
             // specified block size, compute the transferred min/max-content inline size
             // through the intrinsic ratio rather than using the raw natural width.
             if let preferredRatio = renderReplaced.preferredAspectRatio().value, stylePreferredSize(true, false).isSpecified() {
-                let computedValues = computeLogicalHeight(logicalHeight(), logicalTop())
+                let computedValues = callComputeLogicalHeight(logicalHeight(), logicalTop())
                 let contentBlockSize = maxLayoutUnit(WebCore.LayoutUnit(), computedValues.extent - borderAndPaddingLogicalHeight())
                 let maxLogicalWidth = WebCore.LayoutUnit(Double(contentBlockSize.toFloat()) * preferredRatio)
                 return WebCore.RenderBox.LayoutUnitPair(first: maxLogicalWidth, second: maxLogicalWidth)
@@ -2539,8 +2547,8 @@ extension WebCore.RenderBox {
 
             if sizesLogicalWidthToFitContent() {
                 return maxLayoutUnit(
-                    minContentLogicalWidthContribution(),
-                    minLayoutUnit(maxContentLogicalWidthContribution(), logicalWidthResult)
+                    callMinContentLogicalWidthContribution(),
+                    minLayoutUnit(callMaxContentLogicalWidthContribution(), logicalWidthResult)
                 )
             }
         }
@@ -2628,7 +2636,7 @@ extension WebCore.RenderBox {
         }
 
         // We don't stretch multiline flexboxes because they need to apply line spacing (align-content) first.
-        if WebCore.RenderBox.asRenderFlexibleBox(parentObj) != nil
+        if parentObj.asRenderFlexibleBox() != nil
             && !WebCore.RenderBox.elementIsMultilineFlex(parentRenderer)
             && parentRenderer[.Style].isColumnFlexDirection()
             && hasStretchedLogicalWidth()
@@ -2685,7 +2693,7 @@ extension WebCore.RenderBox {
         // Flexible box items should shrink wrap, so we lay them out at their intrinsic widths.
         // In the case of columns that have a stretch alignment, we layout at the stretched size
         // to avoid an extra layout when applying alignment.
-        if WebCore.RenderBox.asRenderFlexibleBox(parentObj) != nil {
+        if parentObj.asRenderFlexibleBox() != nil {
             // For multiline columns, we need to apply align-content first, so we can't stretch now.
             if !parentRenderer[.Style].isColumnFlexDirection() || WebCore.RenderBox.elementIsMultilineFlex(parentRenderer) {
                 return true
@@ -2727,7 +2735,7 @@ extension WebCore.RenderBox {
         let isBlockLevelInFlowBox = !obj.isInline() && !obj.isFloatingOrOutOfFlowPositioned() && !obj.isAnonymous()
         if isBlockLevelInFlowBox,
             let cb = containingBlockForObject(),
-            let blockContainer = WebCore.RenderBox.asRenderBlockFlow(cb as WebCore.RenderObject)
+            let blockContainer = (cb as WebCore.RenderObject).asRenderBlockFlow()
         {
             if hasExplicitBlockJustifySelf(blockContainer) {
                 return true
@@ -2946,7 +2954,7 @@ extension WebCore.RenderBox {
                     // the aspect ratio.
                     guard self.isFlexItem(),
                         let parentObj = obj.parent(),
-                        let flexParent = WebCore.RenderBox.asRenderFlexibleBox(parentObj),
+                        let flexParent = parentObj.asRenderFlexibleBox(),
                         !WebCore.RenderBox.isFlexContainerHorizontalFlow(flexParent)
                     else {
                         return nil
@@ -3234,7 +3242,7 @@ extension WebCore.RenderBox {
             }
             if containingBlock.isFlexItem(),
                 let cbParent = cbObj.parent(),
-                let flexParent = WebCore.RenderBox.asRenderFlexibleBox(cbParent),
+                let flexParent = cbParent.asRenderFlexibleBox(),
                 flexParent.canUseFlexItemForPercentageResolution(containingBlock)
             {
                 return false
@@ -3339,7 +3347,7 @@ extension WebCore.RenderBox {
             if availableHeight != nil || !skippedAutoHeightContainingBlock {
                 return availableHeight
             }
-            guard let flexContainer = WebCore.RenderBox.asRenderFlexibleBox(cbObj),
+            guard let flexContainer = cbObj.asRenderFlexibleBox(),
                 flexContainer.isInCrossAxisStretchLayout()
             else {
                 return nil
@@ -3463,11 +3471,15 @@ extension WebCore.RenderBox {
         computePercentageLogicalHeightGeneric(logicalHeight, updateDescendants)
     }
 
+    fileprivate func availableLogicalHeightImpl(_ heightType: WebCore.AvailableLogicalHeightType) -> WebCore.LayoutUnit {
+        constrainContentBoxLogicalHeightByMinMax(availableLogicalHeightUsing(stylePreferredSize(true, false), heightType), .init())
+    }
+
     /// C++ `RenderBox::availableLogicalHeight` implementation.
     @cxx
     @implementation
     public override func availableLogicalHeight(_ heightType: WebCore.AvailableLogicalHeightType) -> WebCore.LayoutUnit {
-        constrainContentBoxLogicalHeightByMinMax(availableLogicalHeightUsing(stylePreferredSize(true, false), heightType), .init())
+        availableLogicalHeightImpl(heightType)
     }
 
     /// C++ `RenderBox::availableLogicalHeightUsing` implementation.
@@ -3491,7 +3503,7 @@ extension WebCore.RenderBox {
 
         if isFlexItem(),
             let parentObj = obj.parent(),
-            let flexParent = WebCore.RenderBox.asRenderFlexibleBox(parentObj),
+            let flexParent = parentObj.asRenderFlexibleBox(),
             let usedFlexHeight = flexParent.usedFlexItemOverridingLogicalHeightForPercentageResolution(self).value
         {
             return contentBoxLogicalHeight(usedFlexHeight)
@@ -3571,12 +3583,12 @@ extension WebCore.RenderBox {
         (self as WebCore.RenderObject).writingMode().isHorizontal() ? self.paddingBoxHeight() : self.paddingBoxWidth()
     }
 
-    @inline(__always)
+    @inline(always)
     func visualOverflowRectSwift() -> WebCore.LayoutRect {
         hasRenderOverflow() ? visualOverflowRect() : borderBoxRect()
     }
 
-    @inline(__always)
+    @inline(always)
     func layoutOverflowRectSwift() -> WebCore.LayoutRect {
         hasRenderOverflow() ? layoutOverflowRect() : blockStartRelativePaddingBoxRectSwift()
     }
@@ -3807,7 +3819,7 @@ extension WebCore.RenderBox {
         return allowance
     }
 
-    @inline(__always)
+    @inline(always)
     func clampToAllowedLayoutOverflowSwift(
         _ rect: WebCore.LayoutRect,
         _ blockStartRelativePaddingBoxRect: WebCore.LayoutRect
@@ -3840,7 +3852,7 @@ extension WebCore.RenderBox {
         clampToAllowedLayoutOverflowSwift(rect, blockStartRelativePaddingBoxRect)
     }
 
-    @inline(__always)
+    @inline(always)
     func addLayoutOverflowSwift(_ rect: WebCore.LayoutRect) {
         let clientBox = blockStartRelativePaddingBoxRectSwift()
         if clientBox.contains(rect) || rect.isEmpty() {
@@ -3870,7 +3882,7 @@ extension WebCore.RenderBox {
         addLayoutOverflowSwift(rect)
     }
 
-    @inline(__always)
+    @inline(always)
     func addVisualOverflowSwift(_ rect: WebCore.LayoutRect) {
         let borderBox = borderBoxRect()
         if borderBox.contains(rect) || rect.isEmpty() {
@@ -4009,7 +4021,7 @@ extension WebCore.RenderBox {
         return WebCore.LayoutUnit()
     }
 
-    @inline(__always)
+    @inline(always)
     func applyPaintGeometryTransformToRectSwift(_ initialRect: WebCore.LayoutRect) -> WebCore.LayoutRect {
         // If we are relatively positioned or if we have a transform, then we have to convert
         // this rectangle into physical coordinates, apply relative positioning and transforms
@@ -4062,7 +4074,7 @@ extension WebCore.RenderBox {
         return rect
     }
 
-    @inline(__always)
+    @inline(always)
     func convertRectToParentWritingModeSwift(
         _ initialRect: WebCore.LayoutRect,
         _ parentWritingMode: WebCore.WritingMode
@@ -4185,7 +4197,7 @@ extension WebCore.RenderBox {
         blockStartRelativePaddingBoxRectSwift()
     }
 
-    @inline(__always)
+    @inline(always)
     func blockStartRelativeToPhysicalForChildSwift(
         _ child: borrowing WebCore.RenderBox,
         _ point: WebCore.LayoutPoint
@@ -4223,7 +4235,7 @@ extension WebCore.RenderBox {
         return logicalHeight() - position
     }
 
-    @inline(__always)
+    @inline(always)
     func blockStartRelativeToPhysicalPointSwift(_ position: WebCore.LayoutPoint) -> WebCore.LayoutPoint {
         let obj = self as WebCore.RenderObject
         if !obj.writingMode().isBlockFlipped() {
@@ -4234,7 +4246,7 @@ extension WebCore.RenderBox {
             : WebCore.LayoutPoint(borderBoxWidth() - position.x(), position.y())
     }
 
-    @inline(__always)
+    @inline(always)
     func blockStartRelativeToPhysicalSwift(_ rects: inout WebCore.RenderObject.RepaintRects) {
         let obj = self as WebCore.RenderObject
         if !obj.writingMode().isBlockFlipped() {
@@ -4299,7 +4311,7 @@ extension WebCore.RenderBox {
         return containerBlock.blockStartRelativeToPhysicalForChildSwift(self, location())
     }
 
-    @inline(__always)
+    @inline(always)
     func topLeftLocationOffsetSwift() -> WebCore.LayoutSize {
         let obj = self as WebCore.RenderObject
         if !obj.view().frameView().hasFlippedBlockRenderers() {
@@ -4462,7 +4474,7 @@ extension WebCore.RenderBox {
     public func computeLogicalWidthFromAspectRatio() -> WebCore.LayoutUnit {
         assert(preferredAspectRatio().value != nil)
 
-        let computedValues = computeLogicalHeight(logicalHeight(), logicalTop())
+        let computedValues = callComputeLogicalHeight(logicalHeight(), logicalTop())
         let logicalHeightForAspectRatio = computedValues.extent
         return inlineSizeFromAspectRatio(
             horizontalBorderAndPaddingExtent(),
@@ -4700,7 +4712,7 @@ extension WebCore.RenderBox {
         if !isFlexItem() {
             return false
         }
-        if let parentObj = obj.parent(), let flexBox = WebCore.RenderBox.asRenderFlexibleBox(parentObj) {
+        if let parentObj = obj.parent(), let flexBox = parentObj.asRenderFlexibleBox() {
             return flexBox.isComputingFlexBaseSizes()
                 && obj.writingMode().isHorizontal() != WebCore.RenderBox.isFlexContainerHorizontalFlow(flexBox)
         }
@@ -4792,7 +4804,7 @@ extension WebCore.RenderBox {
 
         if isFlexItem(),
             let parentObj = obj.parent(),
-            let flexParent = WebCore.RenderBox.asRenderFlexibleBox(parentObj),
+            let flexParent = parentObj.asRenderFlexibleBox(),
             flexParent.canUseFlexItemForPercentageResolution(self)
         {
             return false
@@ -4825,6 +4837,7 @@ extension WebCore.RenderBox {
         return !containingBlock.hasDefiniteLogicalHeight()
     }
 
+    /// C++ `RenderBox::overflowChangesMayAffectLayout` implementation.
     @cxx
     @implementation
     public override func overflowChangesMayAffectLayout() -> Bool {
@@ -4875,11 +4888,3691 @@ extension WebCore.RenderBox {
         return intersects ? WebCore.RenderObject.OptionalRepaintRects(rects) : WebCore.RenderObject.OptionalRepaintRects()
     }
 
+    /// C++ `RenderBox::computeVisibleRectsUsingPaintOffset` implementation.
     @cxx
     @implementation
     public override func computeVisibleRectsUsingPaintOffset(
         _ rects: WebCore.RenderObject.RepaintRects
     ) -> WebCore.RenderObject.RepaintRects {
         (self as WebCore.RenderBoxModelObject).computeVisibleRectsUsingPaintOffsetSwift(rects)
+    }
+}
+
+// Size of border belt for autoscroll. When mouse pointer in border belt,
+// autoscroll is started.
+private let autoscrollBeltSize: Int32 = 20
+private let backgroundObscurationTestMaxDepth: UInt32 = 4
+
+private func shouldFlipBeforeAfterMargins(
+    _ containingBlockWritingMode: WebCore.WritingMode,
+    _ childWritingMode: WebCore.WritingMode
+) -> Bool {
+    assert(containingBlockWritingMode.isOrthogonal(childWritingMode))
+    let childBlockFlowDirection = childWritingMode.blockDirection()
+    var shouldFlip = false
+    switch containingBlockWritingMode.blockDirection() {
+    case .TopToBottom:
+        shouldFlip = childBlockFlowDirection == .RightToLeft
+    case .BottomToTop:
+        shouldFlip = childBlockFlowDirection == .RightToLeft
+    case .RightToLeft:
+        shouldFlip = childBlockFlowDirection == .BottomToTop
+    case .LeftToRight:
+        shouldFlip = childBlockFlowDirection == .BottomToTop
+    @unknown default:
+        shouldFlip = false
+    }
+
+    if containingBlockWritingMode.isInlineFlipped() {
+        shouldFlip = !shouldFlip
+    }
+
+    return shouldFlip
+}
+
+@inline(always)
+private func getScrollableContainingBlockRange(
+    _ containingBlock: WebCore.RenderBox,
+    _ physicalAxis: WebCore.BoxAxis
+) -> WebCore.LayoutRange {
+    if physicalAxis == .Horizontal {
+        // PositionedLayoutConstraints expects us to not have adjusted for left-side scrollbars yet.
+        // FIXME: Get PositionedLayoutConstraints to work in pre-corrected coordinates instead of doing "fixup" afterwards.
+        var range = containingBlock.scrollablePaddingAreaOverflowRect().xRange()
+        if (containingBlock as WebCore.RenderObject).isHorizontalWritingMode()
+            && containingBlock.shouldPlaceVerticalScrollbarOnLeft()
+        {
+            range.moveBy(WebCore.LayoutUnit(-containingBlock.verticalScrollbarWidth()))
+        }
+        return range
+    }
+    return containingBlock.scrollablePaddingAreaOverflowRect().yRange()
+}
+
+private enum PositionedSizingKind {
+    case preferred
+    case minimum
+    case maximum
+}
+
+extension WebCore.RenderBox {
+    private static func outermostBlockContainingFloatingObject(_ box: WebCore.RenderBox) -> WebCore.RenderBlockFlow? {
+        assert((box as WebCore.RenderObject).isFloating())
+        var parentBlock: WebCore.RenderBlockFlow?
+        var current = (box as WebCore.RenderObject).parent()
+        while let ancestor = current {
+            if let blockFlow = ancestor.asRenderBlockFlow() {
+                if parentBlock == nil || blockFlow.containsFloat(box) {
+                    parentBlock = blockFlow
+                }
+            }
+            current = (ancestor as WebCore.RenderObject).parent()
+        }
+        return parentBlock
+    }
+
+    private static func isCandidateForOpaquenessTest(_ childBox: WebCore.RenderBox) -> Bool {
+        let childObj = childBox as WebCore.RenderObject
+        if childObj[.Style].position() != .Static {
+            let cb = childObj.containingBlock()
+            let parent = childObj.parent()
+            if !WebCore.RenderObject.isSameRenderer(cb, parent) {
+                return false
+            }
+        }
+        if !(!childBox.isForceHiddenByLineClamp() && !childBox[.Style].isForceHidden() && childBox[.Style].visibility() == .Visible) {
+            return false
+        }
+        if !childObj[.Style].shapeOutsideIsNone() {
+            return false
+        }
+        if (childBox as WebCore.RenderElement).hasClip() {
+            return false
+        }
+        if childBox.borderBoxWidth().rawValue() == 0 || childBox.borderBoxHeight().rawValue() == 0 {
+            return false
+        }
+        if let childLayer = (childBox as WebCore.RenderLayerModelObject).layer() {
+            if childLayer.isComposited() {
+                return false
+            }
+            // FIXME: Deal with z-index.
+            if !childObj[.Style].usedZIndexIsAuto() {
+                return false
+            }
+            if childLayer.isTransformed() || childLayer.isTransparent() || childLayer.hasFilter() {
+                return false
+            }
+            if !childBox.scrollPosition().isZero() {
+                return false
+            }
+        }
+        return true
+    }
+
+    // MARK: - Lifecycle & Fragmentation
+
+    fileprivate func willBeDestroyedImpl() {
+        let obj = self as WebCore.RenderObject
+        if isAutoscrollRendererInFrameEventHandler() {
+            stopFrameEventHandlerAutoscrollTimer()
+        }
+
+        if hasInitializedStyle() {
+            if !self[.Style].scrollSnapAlignIsNone() {
+                obj.view().unregisterBoxWithScrollSnapPositions(self)
+            }
+            let containerType = self[.Style].containerType()
+            if containerType.hasSizeContainment() {
+                obj.view().unregisterContainerQueryBox(self)
+            }
+            if containerType.hasScrollState() {
+                obj.view().unregisterScrollStateQueryBox(self)
+            }
+            if !self[.Style].anchorNamesIsNone() {
+                obj.view().unregisterAnchor(self)
+            }
+            if !self[.Style].positionTryFallbacksIsNone() {
+                obj.view().unregisterPositionTryBox(self)
+            }
+            // Keep this in sync with styleDidChange().
+            if WebCore.RenderBlock.isAnchorPositioned(self) {
+                unregisterAnchorScrollAdjusterForSelf()
+            }
+            // Keep this in sync with AnchorScrollAdjuster::addSnapshot() calls.
+            if hasPotentiallyScrollableOverflow() {
+                removeScrollerFromAnchorScrollAdjustersForSelf()
+            }
+        }
+
+        clearSpatialPortalControllerIfNeededOnDestroy()
+        callRenderBoxModelObjectWillBeDestroyed()
+    }
+
+    /// C++ `RenderBox::willBeDestroyedBody` implementation.
+    @cxx
+    @implementation
+    public func willBeDestroyedBody() {
+        willBeDestroyedImpl()
+    }
+
+    fileprivate func hasFragmentRangeInFragmentedFlowImpl() -> Bool {
+        hasFragmentRangeInEnclosingFlow()
+    }
+
+    /// C++ `RenderBox::hasFragmentRangeInFragmentedFlow` implementation.
+    @cxx
+    @implementation
+    public func hasFragmentRangeInFragmentedFlow() -> Bool {
+        hasFragmentRangeInFragmentedFlowImpl()
+    }
+
+    fileprivate func removeFloatingAndInvalidateForLayoutImpl() {
+        let obj = self as WebCore.RenderObject
+        assert(obj.isFloating())
+
+        if obj.renderTreeBeingDestroyed() {
+            return
+        }
+
+        if let ancestor = WebCore.RenderBox.outermostBlockContainingFloatingObject(self) {
+            ancestor.markSiblingsWithFloatsForLayout(self)
+            ancestor.markAllDescendantsWithFloatsForLayout(self, false)
+        }
+    }
+
+    /// C++ `RenderBox::removeFloatingAndInvalidateForLayout` implementation.
+    @cxx
+    @implementation
+    public func removeFloatingAndInvalidateForLayout() {
+        removeFloatingAndInvalidateForLayoutImpl()
+    }
+
+    fileprivate func removeFloatingOrOutOfFlowChildFromBlockListsImpl() {
+        let obj = self as WebCore.RenderObject
+        assert(!obj.renderTreeBeingDestroyed())
+
+        if obj.isFloating() {
+            removeFloatingAndInvalidateForLayoutImpl()
+            return
+        }
+
+        if obj.isOutOfFlowPositioned() {
+            WebCore.RenderBoxModelObject.removeOutOfFlowBox(self)
+            return
+        }
+
+        assertionFailure()
+    }
+
+    /// C++ `RenderBox::removeFloatingOrOutOfFlowChildFromBlockLists` implementation.
+    @cxx
+    @implementation
+    public func removeFloatingOrOutOfFlowChildFromBlockLists() {
+        removeFloatingOrOutOfFlowChildFromBlockListsImpl()
+    }
+
+    // MARK: - Style Changes
+
+    fileprivate func styleWillChangeImpl(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderBox.StyleWillChangeInfo
+    ) {
+        let obj = self as WebCore.RenderObject
+        WebCore.RenderBox.setHadNonVisibleOverflow(obj.hasNonVisibleOverflow())
+
+        if info.hasOldStyle {
+            // The background of the root element or the body element could propagate up to
+            // the canvas. Issue full repaint, when our style changes substantially.
+            if diff.result.rawValue >= WebCore.Style.DifferenceResult.Repaint.rawValue && (obj.isDocumentElementRenderer() || obj.isBody())
+            {
+                obj.view().repaintRootContents()
+                if info.oldHadEntirelyFixedBackground != info.newHasEntirelyFixedBackground {
+                    notifyRootLayerConfigurationChanged()
+                }
+            }
+
+            // When a layout hint happens and an object's position style changes, we have to do a layout
+            // to dirty the render tree using the old position value now.
+            if diff.result == .Layout, let parent = obj.parent(), info.positionChanged {
+                if !info.oldHadOutOfFlowPosition && info.newHasOutOfFlowPosition {
+                    // We are about to go out of flow. Before that takes place, we need to mark the
+                    // current containing block chain for preferred widths recalculation.
+                    obj.setNeedsLayoutAndInvalidateContentLogicalWidths()
+                    if let flexContainer = parent.asRenderFlexibleBox() {
+                        flexContainer.flexItemWillBeRemoved(self)
+                    }
+                    if isInTopLayerOrBackdropForSelf() {
+                        // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
+                        // and this state is set before styleWillChange call, dirtying ancestors starting from _this_ fails to mark the current ancestor chain properly.
+                        parent.setChildNeedsLayout()
+                    }
+                } else {
+                    scheduleLayoutHelper(markContainingBlocksForLayout())
+                }
+
+                if !info.oldPositionWasStatic && info.newHasOutOfFlowPosition {
+                    parent.setChildNeedsLayout()
+                }
+                if obj.isFloating() && !obj.isOutOfFlowPositioned() && info.newHasOutOfFlowPosition {
+                    removeFloatingOrOutOfFlowChildFromBlockListsImpl()
+                }
+            }
+        } else if obj.isBody() {
+            obj.view().repaintRootContents()
+        }
+
+        if info.newHasScrollSnapAlign || (info.hasOldStyle && info.oldHadScrollSnapAlign) {
+            if info.newHasScrollSnapAlign {
+                obj.view().registerBoxWithScrollSnapPositions(self)
+            } else {
+                obj.view().unregisterBoxWithScrollSnapPositions(self)
+            }
+        }
+
+        if info.newHasSizeContainment {
+            obj.view().registerContainerQueryBox(self)
+        } else if info.hasOldStyle && info.oldHadSizeContainment {
+            obj.view().unregisterContainerQueryBox(self)
+        }
+
+        // A pseudo-element is never selected as a query container, so there is nothing to track for it.
+        if info.newHasScrollState && (nonPseudoElement() != nil) {
+            obj.view().registerScrollStateQueryBox(self)
+        } else if info.hasOldStyle && info.oldHadScrollState {
+            obj.view().unregisterScrollStateQueryBox(self)
+        }
+
+        if info.newHasPositionTryFallbacks && info.newHasOutOfFlowPosition {
+            obj.view().registerPositionTryBox(self)
+        } else if info.hasOldStyle && info.oldHadPositionTryFallbacks && info.oldHadOutOfFlowPosition {
+            obj.view().unregisterPositionTryBox(self)
+        }
+
+        if info.hasOldStyle && info.anchorPositionedChanged {
+            view().frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects()
+        }
+    }
+
+    /// C++ `RenderBox::styleWillChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func styleWillChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderBox.StyleWillChangeInfo
+    ) {
+        styleWillChangeImpl(diff, info)
+    }
+
+    fileprivate func invalidateAncestorBackgroundObscurationStatusImpl() {
+        var parentToInvalidate = (self as WebCore.RenderObject).parent()
+        var depth: UInt32 = 0
+        while depth < backgroundObscurationTestMaxDepth, let current = parentToInvalidate {
+            (current as WebCore.RenderObject).invalidateBackgroundObscurationStatus()
+            parentToInvalidate = (current as WebCore.RenderObject).parent()
+            depth += 1
+        }
+    }
+
+    /// C++ `RenderBox::invalidateAncestorBackgroundObscurationStatus` implementation.
+    @cxx
+    @implementation
+    public func invalidateAncestorBackgroundObscurationStatus() {
+        invalidateAncestorBackgroundObscurationStatusImpl()
+    }
+
+    fileprivate func styleDidChangeScrollbarsImpl(
+        _ info: WebCore.RenderBox.StyleDidChangeInfo,
+        _ isDocElementRenderer: Bool
+    ) {
+        let obj = self as WebCore.RenderObject
+        guard let ownLayer = (self as WebCore.RenderLayerModelObject).layer(), info.hasOldStyle else {
+            return
+        }
+
+        // If our zoom factor changes and we have a defined scrollLeft/Top, we need to adjust that value into the
+        // new zoomed coordinate space.
+        let newUsedZoom = self[.Style].usedZoom()
+        if obj.hasNonVisibleOverflow() && info.oldUsedZoom != newUsedZoom {
+            if let scrollableArea = ownLayer.scrollableArea() {
+                var position = scrollableArea.scrollPosition()
+                let zoomScaleFactor = newUsedZoom / info.oldUsedZoom
+                position.scale(zoomScaleFactor)
+                scrollableArea.setPostLayoutScrollPosition(.init(position))
+            }
+        }
+
+        if info.verticalScrollbarOnLeftChanged {
+            notifyScrollbarLayoutDirectionChanged(
+                ownLayer,
+                shouldPlaceVerticalScrollbarOnLeft() ? .RTL : .LTR
+            )
+        }
+
+        if info.scrollbarWidthChanged {
+            notifyScrollbarWidthChanged(isDocElementRenderer, ownLayer)
+        }
+
+        if info.scrollbarColorChanged {
+            notifyScrollbarColorDidChange(isDocElementRenderer, ownLayer)
+        }
+    }
+
+    fileprivate func styleDidChangeImpl(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderBox.StyleDidChangeInfo
+    ) {
+        let obj = self as WebCore.RenderObject
+
+        if obj.needsLayout() && info.hasOldStyle {
+            WebCore.RenderBlock.removePercentHeightDescendant(self)
+
+            // Normally we can do optimized positioning layout for absolute/fixed positioned objects. There is one special case, however, which is
+            // when the positioned object's margin-before is changed. In this case the parent has to get a layout in order to run margin collapsing
+            // to determine the new static position.
+            if obj.isOutOfFlowPositioned()
+                && self[.Style].hasStaticBlockPosition(obj.isHorizontalWritingMode())
+                && info.marginBeforeChanged,
+                let parent = obj.parent(),
+                !(parent as WebCore.RenderObject).normalChildNeedsLayout()
+            {
+                parent.setChildNeedsLayout()
+            }
+        }
+
+        if WebCore.RenderBlock.hasPercentHeightContainerMap()
+            && (self as WebCore.RenderElement).firstChild() != nil
+            && info.hasOldStyle
+            && info.writingModeHorizontalChanged
+        {
+            WebCore.RenderBlock.clearPercentHeightDescendantsFrom(self)
+        }
+
+        let isDocElementRenderer = obj.isDocumentElementRenderer()
+        styleDidChangeScrollbarsImpl(info, isDocElementRenderer)
+
+        // Our opaqueness might have changed without triggering layout.
+        if diff.result.rawValue >= WebCore.Style.DifferenceResult.Repaint.rawValue
+            && diff.result.rawValue <= WebCore.Style.DifferenceResult.RepaintLayer.rawValue
+        {
+            invalidateAncestorBackgroundObscurationStatusImpl()
+        }
+
+        let isBodyRenderer = obj.isBody()
+        if isDocElementRenderer || isBodyRenderer {
+            view().frameView().recalculateScrollbarOverlayStyle()
+        }
+
+        if (info.hasOldStyle && info.oldHadShapeOutside) || info.newHasShapeOutside {
+            updateShapeOutsideInfoAfterStyleChangeImpl(!info.newHasShapeOutside, info.shapeOutsideChanged, diff)
+        }
+        updateGridPositionAfterStyleChangeImpl(info.hasOldStyle, info.skipGridItemPlacement)
+
+        // Changing the position from/to absolute can potentially create/remove flex/grid items, as absolutely positioned
+        // children of a flex/grid box are out-of-flow, and thus, not flex/grid items. This means that we need to clear
+        // any override content size set by our container, because it would likely be incorrect after the style change.
+        if obj.isOutOfFlowPositioned(),
+            let parent = obj.parent(),
+            (parent as WebCore.RenderObject)[.Style].display().isFlexibleBoxIncludingDeprecatedOrGridFormattingContextBox()
+        {
+            clearOverridingSize()
+        }
+
+        if info.hasOldStyle && info.oldHadOutOfFlowPosition != info.newHasOutOfFlowPosition {
+            clearGridAreaContentSize()
+            if let cb = obj.containingBlock(), info.oldHadOutOfFlowPosition {
+                // When going from out-of-flow to inflow, the containing block gains new descendant content and its preferred width becomes invalid.
+                (cb as WebCore.RenderObject).setNeedsLayoutAndInvalidateContentLogicalWidths()
+            }
+        }
+
+        if info.hasOldStyle && info.oldWasAnchorPositioned && !info.newIsAnchorPositioned {
+            // Only out-of-flow code manages these, so if we're changing we need to clear them.
+            // Keep this in sync with willBeDestroyed().
+            unregisterAnchorScrollAdjusterForSelf()
+        }
+
+        if ((self as WebCore.RenderLayerModelObject).layer() != nil && diff.result == .Layout && obj.hasNonVisibleOverflow())
+            || (info.hasOldStyle && info.overflowVisibleChanged)
+        {
+            invalidateAnchorDependenciesForScrollerSelf()
+        }
+    }
+
+    /// C++ `RenderBox::styleDidChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func styleDidChangeSwift(
+        _ diff: WebCore.Style.Difference,
+        _ info: WebCore.RenderBox.StyleDidChangeInfo
+    ) {
+        styleDidChangeImpl(diff, info)
+    }
+
+    fileprivate func updateGridPositionAfterStyleChangeImpl(
+        _ hasOldStyle: Bool,
+        _ skipPlacement: Bool
+    ) {
+        if !hasOldStyle {
+            return
+        }
+        // Positioned items don't participate on the layout of the grid,
+        // so we don't need to mark the grid as dirty if they change positions.
+        if skipPlacement {
+            return
+        }
+
+        // It should be possible to not dirty the grid in some cases (like moving an
+        // explicitly placed grid item).
+        // For now, it's more simple to just always recompute the grid.
+        markParentGridNeedsItemPlacement()
+    }
+
+    /// C++ `RenderBox::updateGridPositionAfterStyleChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func updateGridPositionAfterStyleChangeSwift(
+        _ hasOldStyle: Bool,
+        _ skipPlacement: Bool
+    ) {
+        updateGridPositionAfterStyleChangeImpl(hasOldStyle, skipPlacement)
+    }
+
+    fileprivate func updateShapeOutsideInfoAfterStyleChangeImpl(
+        _ isNone: Bool,
+        _ shapeOutsideChanged: Bool,
+        _ diff: WebCore.Style.Difference
+    ) {
+        if diff.result.rawValue <= WebCore.Style.DifferenceResult.RecompositeLayer.rawValue {
+            return
+        }
+
+        if isNone {
+            removeShapeOutsideInfo()
+        } else {
+            markShapeOutsideInfoDirty()
+        }
+
+        if !isNone || shapeOutsideChanged {
+            markShapeOutsideDependentsForLayout()
+        }
+    }
+
+    /// C++ `RenderBox::updateShapeOutsideInfoAfterStyleChangeSwift` implementation.
+    @cxx
+    @implementation
+    public func updateShapeOutsideInfoAfterStyleChangeSwift(
+        _ isNone: Bool,
+        _ shapeOutsideChanged: Bool,
+        _ diff: WebCore.Style.Difference
+    ) {
+        updateShapeOutsideInfoAfterStyleChangeImpl(isNone, shapeOutsideChanged, diff)
+    }
+
+    fileprivate func updateFromStyleImpl() {
+        callRenderBoxModelObjectUpdateFromStyle()
+
+        let obj = self as WebCore.RenderObject
+        let isDocElementRenderer = obj.isDocumentElementRenderer()
+        let isViewObject = obj.isRenderView()
+
+        // The root and the RenderView always paint their backgrounds/borders.
+        if isDocElementRenderer || isViewObject {
+            obj.setHasVisibleBoxDecorations(true)
+        }
+
+        obj.setFloating(!obj.isOutOfFlowPositioned() && self[.Style].floating() != .None)
+
+        // We also handle <body> and <html>, whose overflow applies to the viewport.
+        if !((self as WebCore.RenderElement).effectiveOverflowX() == .Visible
+            && (self as WebCore.RenderElement).effectiveOverflowY() == .Visible)
+            && !isDocElementRenderer
+            && obj.isRenderBlock()
+        {
+            var boxHasNonVisibleOverflow = true
+            if obj.isBody() {
+                // Overflow on the body can propagate to the viewport under the following conditions.
+                // (1) The root element is <html>.
+                // (2) We are the primary <body> (can be checked by looking at document.body).
+                // (3) The root element has visible overflow.
+                // (4) No containment is set either on the body or on the html document element.
+                if bodyOverflowPropagatesToViewport() {
+                    boxHasNonVisibleOverflow = false
+                }
+            }
+            // Check for overflow clip.
+            // It's sufficient to just check one direction, since it's illegal to have visible on only one overflow value.
+            if boxHasNonVisibleOverflow {
+                if !WebCore.RenderBox.hadNonVisibleOverflow() && hasRenderOverflow() {
+                    // Erase the overflow.
+                    // Overflow changes have to result in immediate repaints of the entire layout overflow area because
+                    // repaints issued by removal of descendants get clipped using the updated style when they shouldn't.
+                    issueOverflowEraseRepaints()
+                }
+                obj.setHasNonVisibleOverflow()
+            }
+        }
+        obj.setHasTransformRelatedProperty(
+            computeHasTransformRelatedPropertyImpl(
+                self[.Style].hasTransformRelatedProperty(),
+                self[.Style].backfaceVisibility() == .Hidden
+            )
+        )
+        obj.setHasReflection(!self[.Style].boxReflectIsNone())
+    }
+
+    /// C++ `RenderBox::updateFromStyle` implementation.
+    @cxx
+    @implementation
+    public override func updateFromStyle() {
+        updateFromStyleImpl()
+    }
+
+    fileprivate func computeHasTransformRelatedPropertyImpl(
+        _ hasTransformRelatedProperty: Bool,
+        _ backfaceHidden: Bool
+    ) -> Bool {
+        if hasTransformRelatedProperty {
+            return true
+        }
+
+        if !(self as WebCore.RenderObject).settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled() {
+            return false
+        }
+
+        if !backfaceHidden {
+            return false
+        }
+
+        return parentElementRendererHasPreserve3D()
+    }
+
+    /// C++ `RenderBox::computeHasTransformRelatedPropertySwift` implementation.
+    @cxx
+    @implementation
+    public func computeHasTransformRelatedPropertySwift(
+        _ hasTransformRelatedProperty: Bool,
+        _ backfaceHidden: Bool
+    ) -> Bool {
+        computeHasTransformRelatedPropertyImpl(hasTransformRelatedProperty, backfaceHidden)
+    }
+
+    fileprivate func shouldResetLogicalHeightBeforeLayoutImpl() -> Bool {
+        // A flex item resets its logical height while its container is stretching items along the cross axis, so the
+        // stretch relayout starts from a clean height. This runs inside the item's own layout, after its LayoutRepainter
+        // has captured the pre-stretch bounds, so repaint stays minimal (see webkit.org/b/204380).
+        guard let parent = (self as WebCore.RenderObject).parent(),
+            let flexBoxParent = parent.asRenderFlexibleBox()
+        else {
+            return false
+        }
+        return flexBoxParent.isInCrossAxisStretchLayout()
+    }
+
+    /// C++ `RenderBox::shouldResetLogicalHeightBeforeLayout` implementation.
+    @cxx
+    @implementation
+    public func shouldResetLogicalHeightBeforeLayout() -> Bool {
+        shouldResetLogicalHeightBeforeLayoutImpl()
+    }
+
+    fileprivate func resetLogicalHeightBeforeLayoutIfNeededImpl() {
+        if callShouldResetLogicalHeightBeforeLayout() {
+            setLogicalHeight(WebCore.LayoutUnit())
+        }
+    }
+
+    /// C++ `RenderBox::resetLogicalHeightBeforeLayoutIfNeeded` implementation.
+    @cxx
+    @implementation
+    public func resetLogicalHeightBeforeLayoutIfNeeded() {
+        resetLogicalHeightBeforeLayoutIfNeededImpl()
+    }
+
+    // MARK: - Scrolling & Autoscroll
+
+    fileprivate func setScrollLeftImpl(
+        _ newLeft: Int32,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        if !hasPotentiallyScrollableOverflow() {
+            return
+        }
+        guard let ownLayer = (self as WebCore.RenderLayerModelObject).layer() else {
+            return
+        }
+        setupWheelEventMonitorForLayer(ownLayer)
+        ownLayer.scrollableArea()?.scrollToXPosition(newLeft, options)
+    }
+
+    /// C++ `RenderBox::setScrollLeftSwift` implementation.
+    @cxx
+    @implementation
+    public func setScrollLeftSwift(
+        _ newLeft: Int32,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        setScrollLeftImpl(newLeft, options)
+    }
+
+    fileprivate func setScrollTopImpl(
+        _ newTop: Int32,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        if !hasPotentiallyScrollableOverflow() {
+            return
+        }
+        guard let ownLayer = (self as WebCore.RenderLayerModelObject).layer() else {
+            return
+        }
+        setupWheelEventMonitorForLayer(ownLayer)
+        ownLayer.scrollableArea()?.scrollToYPosition(newTop, options)
+    }
+
+    /// C++ `RenderBox::setScrollTopSwift` implementation.
+    @cxx
+    @implementation
+    public func setScrollTopSwift(
+        _ newTop: Int32,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        setScrollTopImpl(newTop, options)
+    }
+
+    fileprivate func setScrollPositionImpl(
+        _ position: WebCore.ScrollPosition,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        if !hasPotentiallyScrollableOverflow() {
+            return
+        }
+        guard let ownLayer = (self as WebCore.RenderLayerModelObject).layer() else {
+            return
+        }
+        setupWheelEventMonitorForLayer(ownLayer)
+        ownLayer.scrollableArea()?.setScrollPosition(position, options)
+    }
+
+    /// C++ `RenderBox::setScrollPositionSwift` implementation.
+    @cxx
+    @implementation
+    public func setScrollPositionSwift(
+        _ position: WebCore.ScrollPosition,
+        _ options: WebCore.ScrollPositionChangeOptions
+    ) {
+        setScrollPositionImpl(position, options)
+    }
+
+    fileprivate func borderRadiiImpl() -> WebCore.LayoutRoundedRectRadii {
+        borderShapeRadiiForRect(paddingBoxRectIncludingScrollbar())
+    }
+
+    /// C++ `RenderBox::borderRadii` implementation.
+    @cxx
+    @implementation
+    public func borderRadii() -> WebCore.LayoutRoundedRectRadii {
+        borderRadiiImpl()
+    }
+
+    fileprivate static func absoluteInteractionBoundsImpl(_ renderer: WebCore.RenderObject) -> WebCore.IntRect {
+        if let box = renderer.asRenderBox() {
+            let rect: WebCore.FloatRect
+            // FIXME: want borders or not?
+            if (box as WebCore.RenderObject)[.Style].isOverflowVisible() {
+                let layoutRect = box.layoutOverflowRect()
+                rect = WebCore.FloatRect(
+                    layoutRect.x().toFloat(),
+                    layoutRect.y().toFloat(),
+                    layoutRect.width().toFloat(),
+                    layoutRect.height().toFloat()
+                )
+            } else {
+                let paddingRect = WebCore.LayoutRect(
+                    box.borderLeft(),
+                    box.borderTop(),
+                    box.paddingBoxWidth(),
+                    box.paddingBoxHeight()
+                )
+                rect = WebCore.FloatRect(
+                    paddingRect.x().toFloat(),
+                    paddingRect.y().toFloat(),
+                    paddingRect.width().toFloat(),
+                    paddingRect.height().toFloat()
+                )
+            }
+            return box.localToAbsoluteQuadEnclosingBoundingBox(rect)
+        }
+
+        let borderWidths = WebCore.RenderBox.usedBorderWidthsForObject(renderer)
+        var boundingBox = WebCore.FloatRect(renderer.absoluteBoundingBoxRectForSwift(true))
+        // This is wrong. It's subtracting borders after converting to absolute coords on something that probably doesn't represent a rectangular element.
+        boundingBox.move(borderWidths.left, borderWidths.top)
+        boundingBox.setWidth(boundingBox.width() - borderWidths.left - borderWidths.right)
+        boundingBox.setHeight(boundingBox.height() - borderWidths.bottom - borderWidths.top)
+        return WebCore.enclosingIntRect(boundingBox)
+    }
+
+    /// C++ `RenderBox::absoluteInteractionBoundsSwift` implementation.
+    @cxx
+    @implementation
+    public static func absoluteInteractionBoundsSwift(_ renderer: WebCore.RenderObject?) -> WebCore.IntRect {
+        guard let renderer else {
+            return WebCore.IntRect()
+        }
+        return absoluteInteractionBoundsImpl(renderer)
+    }
+
+    @MainActor
+    fileprivate func outlineBoundsForRepaintImpl(
+        _ repaintContainer: WebCore.RenderLayerModelObject?,
+        _ hasGeometryMap: Bool,
+        _ geometryMapHandle: UInt64
+    ) -> WebCore.LayoutRect {
+        var box = localOutlineBoundsRepaintRectSwift()
+        let obj = self as WebCore.RenderObject
+
+        if !WebCore.isSameLayerModelContainer(repaintContainer, obj) {
+            let containerRelativeQuad: WebCore.FloatQuad
+            let floatRect = WebCore.FloatRect(
+                box.x().toFloat(),
+                box.y().toFloat(),
+                box.width().toFloat(),
+                box.height().toFloat()
+            )
+            if hasGeometryMap {
+                containerRelativeQuad = RenderGeometryMapRegistry.shared.mapRectToContainer(
+                    geometryMapHandle,
+                    floatRect,
+                    repaintContainer
+                )
+            } else {
+                containerRelativeQuad = localToContainerQuadForBox(
+                    floatRect,
+                    repaintContainer
+                )
+            }
+            box = WebCore.LayoutRect(containerRelativeQuad.boundingBox())
+        }
+
+        // FIXME: layoutDelta needs to be applied in parts before/after transforms and
+        // repaint containers. https://bugs.webkit.org/show_bug.cgi?id=23308
+        box.move(obj.layoutDeltaSwift())
+
+        return WebCore.LayoutRect(WebCore.snapRectToDevicePixels(box, obj.document().deviceScaleFactor()))
+    }
+
+    /// C++ `RenderBox::outlineBoundsForRepaintSwift` implementation.
+    @cxx
+    @implementation
+    @MainActor
+    public func outlineBoundsForRepaintSwift(
+        _ repaintContainer: WebCore.RenderLayerModelObject?,
+        _ hasGeometryMap: Bool,
+        _ geometryMapHandle: UInt64
+    ) -> WebCore.LayoutRect {
+        outlineBoundsForRepaintImpl(repaintContainer, hasGeometryMap, geometryMapHandle)
+    }
+
+    fileprivate func scrollLayerImpl(
+        _ direction: WebCore.ScrollDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool
+    ) -> WebCore.RenderBox.ScrollResult {
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer(),
+            let scrollableArea = ownLayer.scrollableArea(),
+            scrollableArea.scroll(direction, granularity, stepCount)
+        {
+            return WebCore.RenderBox.ScrollResult(
+                scrolled: true,
+                updatedStopElement: hasStopElementOut,
+                shouldDelegateToContainingBlock: false,
+                stopElement: hasStopElementOut ? element() : nil
+            )
+        }
+        return WebCore.RenderBox.ScrollResult(
+            scrolled: false,
+            updatedStopElement: false,
+            shouldDelegateToContainingBlock: false,
+            stopElement: nil
+        )
+    }
+
+    /// C++ `RenderBox::scrollLayerSwift` implementation.
+    @cxx
+    @implementation
+    public func scrollLayerSwift(
+        _ direction: WebCore.ScrollDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool
+    ) -> WebCore.RenderBox.ScrollResult {
+        scrollLayerImpl(direction, granularity, stepCount, hasStopElementOut)
+    }
+
+    fileprivate func scrollImpl(
+        _ direction: WebCore.ScrollDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool,
+        _ currentStopElement: WebCore.Element?,
+        _ startBox: WebCore.RenderBox?,
+        _ wheelEventAbsolutePoint: WebCore.IntPoint
+    ) -> WebCore.RenderBox.ScrollResult {
+        let layerResult = scrollLayerImpl(direction, granularity, stepCount, hasStopElementOut)
+        if layerResult.scrolled {
+            return layerResult
+        }
+
+        if hasStopElementOut && isSameElement(currentStopElement) {
+            return WebCore.RenderBox.ScrollResult(
+                scrolled: true,
+                updatedStopElement: false,
+                shouldDelegateToContainingBlock: false,
+                stopElement: nil
+            )
+        }
+
+        return WebCore.RenderBox.ScrollResult(
+            scrolled: false,
+            updatedStopElement: false,
+            shouldDelegateToContainingBlock: true,
+            stopElement: nil
+        )
+    }
+
+    /// C++ `RenderBox::scrollSwift` implementation.
+    @cxx
+    @implementation
+    public func scrollSwift(
+        _ direction: WebCore.ScrollDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool,
+        _ currentStopElement: WebCore.Element?,
+        _ startBox: WebCore.RenderBox?,
+        _ wheelEventAbsolutePoint: WebCore.IntPoint
+    ) -> WebCore.RenderBox.ScrollResult {
+        scrollImpl(direction, granularity, stepCount, hasStopElementOut, currentStopElement, startBox, wheelEventAbsolutePoint)
+    }
+
+    fileprivate func logicalScrollImpl(
+        _ direction: WebCore.ScrollLogicalDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool,
+        _ currentStopElement: WebCore.Element?
+    ) -> WebCore.RenderBox.ScrollResult {
+        var scrolled = false
+        let obj = self as WebCore.RenderObject
+
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer(),
+            let scrollableArea = ownLayer.scrollableArea()
+        {
+            let isHorizontal = obj.isHorizontalWritingMode()
+            let isBlockFlipped = obj.writingMode().isBlockFlipped()
+            #if WTF_PLATFORM_COCOA
+            // On Mac only we reset the inline direction position when doing a document scroll (e.g., hitting Home/End).
+            if granularity == .Document {
+                scrolled = scrollableArea.scroll(
+                    WebCore.logicalToPhysical(WebCore.ScrollInlineDirectionBackward, isHorizontal, isBlockFlipped),
+                    .Document,
+                    stepCount
+                )
+            }
+            #endif
+            if scrollableArea.scroll(
+                WebCore.logicalToPhysical(direction, isHorizontal, isBlockFlipped),
+                granularity,
+                stepCount
+            ) {
+                scrolled = true
+            }
+
+            if scrolled {
+                return WebCore.RenderBox.ScrollResult(
+                    scrolled: true,
+                    updatedStopElement: hasStopElementOut,
+                    shouldDelegateToContainingBlock: false,
+                    stopElement: hasStopElementOut ? element() : nil
+                )
+            }
+        }
+
+        if hasStopElementOut && isSameElement(currentStopElement) {
+            return WebCore.RenderBox.ScrollResult(
+                scrolled: true,
+                updatedStopElement: false,
+                shouldDelegateToContainingBlock: false,
+                stopElement: nil
+            )
+        }
+
+        return WebCore.RenderBox.ScrollResult(
+            scrolled: false,
+            updatedStopElement: false,
+            shouldDelegateToContainingBlock: true,
+            stopElement: nil
+        )
+    }
+
+    /// C++ `RenderBox::logicalScrollSwift` implementation.
+    @cxx
+    @implementation
+    public func logicalScrollSwift(
+        _ direction: WebCore.ScrollLogicalDirection,
+        _ granularity: WebCore.ScrollGranularity,
+        _ stepCount: UInt32,
+        _ hasStopElementOut: Bool,
+        _ currentStopElement: WebCore.Element?
+    ) -> WebCore.RenderBox.ScrollResult {
+        logicalScrollImpl(direction, granularity, stepCount, hasStopElementOut, currentStopElement)
+    }
+
+    fileprivate func autoscrollImpl(_ position: WebCore.IntPoint) {
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer() {
+            ownLayer.autoscroll(position)
+        }
+    }
+
+    /// C++ `RenderBox::autoscrollSwift` implementation.
+    @cxx
+    @implementation
+    public func autoscrollSwift(_ position: WebCore.IntPoint) {
+        autoscrollImpl(position)
+    }
+
+    // There are two kinds of renderer that can autoscroll.
+    fileprivate func canAutoscrollImpl() -> Bool {
+        let obj = self as WebCore.RenderObject
+        if obj.isRenderView() {
+            return view().frameView().isScrollable()
+        }
+
+        // Check for a box that can be scrolled in its own right.
+        if canBeScrolledAndHasScrollableArea() {
+            return true
+        }
+
+        return false
+    }
+
+    /// C++ `RenderBox::canAutoscroll` implementation.
+    @cxx
+    @implementation
+    public func canAutoscroll() -> Bool {
+        canAutoscrollImpl()
+    }
+
+    // If specified point is in border belt, returned offset denotes direction of
+    // scrolling.
+    fileprivate func calculateAutoscrollDirectionImpl(_ windowPoint: WebCore.IntPoint) -> WebCore.IntSize {
+        let obj = self as WebCore.RenderObject
+        let box = obj.absoluteBoundingBoxRectForSwift(true)
+        let windowBox = view().frameView().contentsToWindow(box)
+
+        var windowAutoscrollPoint = windowPoint
+
+        if windowAutoscrollPoint.x() < windowBox.x() + autoscrollBeltSize {
+            windowAutoscrollPoint.move(-autoscrollBeltSize, 0)
+        } else if windowAutoscrollPoint.x() > windowBox.maxX() - autoscrollBeltSize {
+            windowAutoscrollPoint.move(autoscrollBeltSize, 0)
+        }
+
+        if windowAutoscrollPoint.y() < windowBox.y() + autoscrollBeltSize {
+            windowAutoscrollPoint.move(0, -autoscrollBeltSize)
+        } else if windowAutoscrollPoint.y() > windowBox.maxY() - autoscrollBeltSize {
+            windowAutoscrollPoint.move(0, autoscrollBeltSize)
+        }
+
+        return windowAutoscrollPoint - windowPoint
+    }
+
+    /// C++ `RenderBox::calculateAutoscrollDirectionSwift` implementation.
+    @cxx
+    @implementation
+    public func calculateAutoscrollDirectionSwift(_ windowPoint: WebCore.IntPoint) -> WebCore.IntSize {
+        calculateAutoscrollDirectionImpl(windowPoint)
+    }
+
+    fileprivate static func findAutoscrollableImpl(_ initialRenderer: WebCore.RenderObject?) -> WebCore.RenderBox? {
+        var renderer = initialRenderer
+        while let current = renderer {
+            if let box = current.asRenderBox(), box.canAutoscrollImpl() {
+                return box
+            }
+            if current.isRenderView(), let ownerRenderer = current.document().ownerElement()?.renderer() {
+                renderer = ownerRenderer
+            } else {
+                renderer = current.parent()
+            }
+        }
+        return nil
+    }
+
+    /// C++ `RenderBox::findAutoscrollableSwift` implementation.
+    @cxx
+    @implementation
+    public static func findAutoscrollableSwift(_ renderer: WebCore.RenderObject?) -> WebCore.RenderBox.RenderBoxResult {
+        WebCore.RenderBox.RenderBoxResult(value: findAutoscrollableImpl(renderer))
+    }
+
+    fileprivate func panScrollImpl(_ source: WebCore.IntPoint) {
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer(),
+            let scrollableArea = ownLayer.scrollableArea()
+        {
+            scrollableArea.panScrollFromPoint(source)
+        }
+    }
+
+    /// C++ `RenderBox::panScrollSwift` implementation.
+    @cxx
+    @implementation
+    public func panScrollSwift(_ source: WebCore.IntPoint) {
+        panScrollImpl(source)
+    }
+
+    // MARK: - Painting, Opaqueness, Clipping & Images
+
+    fileprivate func getBackgroundPaintedExtentImpl(
+        _ paintOffset: WebCore.LayoutPoint
+    ) -> WebCore.RenderBox.BackgroundPaintedExtentResult {
+        assert((self as WebCore.RenderElement).hasBackground())
+        let backgroundRect = WebCore.LayoutRect(WebCore.snappedIntRect(borderBoxRect()))
+
+        let backgroundColor = visitedDependentUsedBackgroundColor()
+        if backgroundColor.isVisible() {
+            return WebCore.RenderBox.BackgroundPaintedExtentResult(
+                isLocal: true,
+                paintedExtent: backgroundRect
+            )
+        }
+
+        if !fillLayerEntryInfo(.Background, 0).hasImage || fillLayerCount(.Background) > 1 {
+            return WebCore.RenderBox.BackgroundPaintedExtentResult(
+                isLocal: true,
+                paintedExtent: backgroundRect
+            )
+        }
+
+        let geometry = calculateFillLayerImageGeometry(
+            self,
+            .Background,
+            0,
+            styleUsedZoomForLength(),
+            paintOffset,
+            backgroundRect
+        )
+        return WebCore.RenderBox.BackgroundPaintedExtentResult(
+            isLocal: !geometry.hasNonLocalGeometry,
+            paintedExtent: geometry.destinationRect
+        )
+    }
+
+    /// C++ `RenderBox::getBackgroundPaintedExtentSwift` implementation.
+    @cxx
+    @implementation
+    public func getBackgroundPaintedExtentSwift(
+        _ paintOffset: WebCore.LayoutPoint
+    ) -> WebCore.RenderBox.BackgroundPaintedExtentResult {
+        getBackgroundPaintedExtentImpl(paintOffset)
+    }
+
+    fileprivate func backgroundIsKnownToBeOpaqueInRectImpl(_ localRect: WebCore.LayoutRect) -> Bool {
+        if !paintsOwnBackgroundForSelf() {
+            return false
+        }
+
+        let backgroundColor = visitedDependentUsedBackgroundColor()
+        if !backgroundColor.isOpaque() {
+            return false
+        }
+
+        // If the element has appearance, it might be painted by theme.
+        // We cannot be sure if theme paints the background opaque.
+        // In this case it is safe to not assume opaqueness.
+        // FIXME: May be ask theme if it paints opaque.
+        if self[.Style].hasUsedAppearance() {
+            return false
+        }
+        // FIXME: Check the opaqueness of background images.
+
+        if (self as WebCore.RenderElement).hasClip() || (self as WebCore.RenderElement).hasClipPath() {
+            return false
+        }
+
+        // FIXME: Use rounded rect if border radius is present.
+        if self[.Style].hasBorderRadius() {
+            return false
+        }
+
+        // FIXME: The background color clip is defined by the last layer.
+        if fillLayerCount(.Background) > 1 {
+            return false
+        }
+
+        let backgroundRect: WebCore.LayoutRect
+        switch fillLayerEntryInfo(.Background, 0).clip {
+        case .BorderBox:
+            backgroundRect = borderBoxRect()
+        case .PaddingBox:
+            backgroundRect = paddingBoxRect()
+        case .ContentBox:
+            backgroundRect = contentBoxRect()
+        default:
+            backgroundRect = WebCore.LayoutRect()
+        }
+        return backgroundRect.contains(localRect)
+    }
+
+    /// C++ `RenderBox::backgroundIsKnownToBeOpaqueInRectBody` implementation.
+    @cxx
+    @implementation
+    public func backgroundIsKnownToBeOpaqueInRectBody(_ localRect: WebCore.LayoutRect) -> Bool {
+        backgroundIsKnownToBeOpaqueInRectImpl(localRect)
+    }
+
+    fileprivate func foregroundIsKnownToBeOpaqueInRectImpl(
+        _ localRect: WebCore.LayoutRect,
+        _ maxDepthToTest: UInt32
+    ) -> Bool {
+        assert(!isSkippedContentRootForSwift())
+
+        if maxDepthToTest == 0 {
+            return false
+        }
+
+        var child = (self as WebCore.RenderElement).firstChild()
+        while let current = child {
+            if let childBox = current.asRenderBox() {
+                if WebCore.RenderBox.isCandidateForOpaquenessTest(childBox) {
+                    var childLocation = childBox.location()
+                    if (childBox as WebCore.RenderObject).isRelativelyPositioned() {
+                        childLocation.move((childBox as WebCore.RenderBoxModelObject).relativePositionOffset())
+                    }
+                    var childLocalRect = localRect
+                    childLocalRect.moveBy(
+                        WebCore.LayoutPoint(
+                            WebCore.LayoutUnit() - childLocation.x(),
+                            WebCore.LayoutUnit() - childLocation.y()
+                        )
+                    )
+                    if childLocalRect.y().rawValue() < 0 || childLocalRect.x().rawValue() < 0 {
+                        // If there is unobscured area above/left of a static positioned box then the rect is probably not covered.
+                        if (childBox as WebCore.RenderObject)[.Style].position() == .Static {
+                            return false
+                        }
+                    } else if childLocalRect.maxY().rawValue() <= childBox.borderBoxHeight().rawValue()
+                        && childLocalRect.maxX().rawValue() <= childBox.borderBoxWidth().rawValue()
+                    {
+                        if childBox.backgroundIsKnownToBeOpaqueInRect(childLocalRect) {
+                            return true
+                        }
+                        if !childBox.isSkippedContentRootForSwift() {
+                            if childBox.callForegroundIsKnownToBeOpaqueInRect(childLocalRect, maxDepthToTest - 1) {
+                                return true
+                            }
+                        }
+                    }
+                }
+            }
+            child = current.nextSibling()
+        }
+        return false
+    }
+
+    /// C++ `RenderBox::foregroundIsKnownToBeOpaqueInRectSwift` implementation.
+    @cxx
+    @implementation
+    public func foregroundIsKnownToBeOpaqueInRectSwift(
+        _ localRect: WebCore.LayoutRect,
+        _ maxDepthToTest: UInt32
+    ) -> Bool {
+        foregroundIsKnownToBeOpaqueInRectImpl(localRect, maxDepthToTest)
+    }
+
+    fileprivate func computeBackgroundIsKnownToBeObscuredImpl(_ paintOffset: WebCore.LayoutPoint) -> Bool {
+        assert(!isSkippedContentRootForSwift())
+        // Test to see if the children trivially obscure the background.
+        // FIXME: This test can be much more comprehensive.
+        let obj = self as WebCore.RenderObject
+        if !(self as WebCore.RenderElement).hasBackground() {
+            return false
+        }
+        // Root background painting is special.
+        if obj.isDocumentElementRenderer() {
+            return false
+        }
+
+        let extent = getBackgroundPaintedExtentImpl(paintOffset)
+        if !extent.isLocal {
+            return false
+        }
+
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer(),
+            let scrollableArea = ownLayer.scrollableArea(),
+            scrollableArea.scrollingMayRevealBackground()
+        {
+            return false
+        }
+        return callForegroundIsKnownToBeOpaqueInRect(extent.paintedExtent, backgroundObscurationTestMaxDepth)
+    }
+
+    /// C++ `RenderBox::computeBackgroundIsKnownToBeObscuredSwift` implementation.
+    @cxx
+    @implementation
+    public func computeBackgroundIsKnownToBeObscuredSwift(_ paintOffset: WebCore.LayoutPoint) -> Bool {
+        computeBackgroundIsKnownToBeObscuredImpl(paintOffset)
+    }
+
+    fileprivate func maskClipRectImpl(_ paintOffset: WebCore.LayoutPoint) -> WebCore.LayoutRect {
+        if hasMaskBorderSource() {
+            var borderImageRect = borderBoxRect()
+            // Apply outsets to the border box.
+            borderImageRect.expand(styleMaskBorderOutsets())
+            return borderImageRect
+        }
+
+        let zoom = styleUsedZoomForLength()
+        var result = WebCore.LayoutRect()
+        let borderBox = borderBoxRect()
+        let count = fillLayerCount(.Mask)
+        var index: UInt32 = 0
+        while index < count {
+            if fillLayerEntryInfo(.Mask, index).hasImage {
+                // Masks should never have fixed attachment, so it's OK for paintContainer to be null.
+                let geometry = calculateFillLayerImageGeometry(
+                    self,
+                    .Mask,
+                    index,
+                    zoom,
+                    paintOffset,
+                    borderBox
+                )
+                result.unite(geometry.destinationRect)
+            }
+            index += 1
+        }
+        return result
+    }
+
+    /// C++ `RenderBox::maskClipRectSwift` implementation.
+    @cxx
+    @implementation
+    public func maskClipRectSwift(_ paintOffset: WebCore.LayoutPoint) -> WebCore.LayoutRect {
+        maskClipRectImpl(paintOffset)
+    }
+
+    fileprivate func incrementVisuallyNonEmptyPixelCountIfNeededImpl(_ size: WebCore.IntSize) {
+        if didContributeToVisuallyNonEmptyPixelCount() {
+            return
+        }
+
+        view().frameView().incrementVisuallyNonEmptyPixelCount(size)
+        setDidContributeToVisuallyNonEmptyPixelCount()
+    }
+
+    /// C++ `RenderBox::incrementVisuallyNonEmptyPixelCountIfNeededSwift` implementation.
+    @cxx
+    @implementation
+    public func incrementVisuallyNonEmptyPixelCountIfNeededSwift(_ size: WebCore.IntSize) {
+        incrementVisuallyNonEmptyPixelCountIfNeededImpl(size)
+    }
+
+    fileprivate func repaintLayerRectsForImageImpl(
+        _ kind: WebCore.RenderBox.FillLayerListKind,
+        _ zoom: WebCore.Style.ZoomFactor,
+        _ drawingBackground: Bool
+    ) -> Bool {
+        let obj = self as WebCore.RenderObject
+        var rendererRect = WebCore.LayoutRect()
+        var layerRenderer: WebCore.RenderBox?
+
+        let count = fillLayerCount(kind)
+        var index: UInt32 = 0
+        while index < count {
+            if fillLayerEntryInfo(kind, index).matchesChangedImage {
+                // Now that we know this image is being used, compute the renderer and the rect if we haven't already.
+                let drawingRootBackground =
+                    drawingBackground
+                    && (obj.isDocumentElementRenderer()
+                        || (obj.isBody() && !(document().documentElement()?.renderer()?.hasBackground() ?? false)))
+                if layerRenderer == nil {
+                    if drawingRootBackground {
+                        let renderView = obj.view()
+                        var targetBox: WebCore.RenderBox = renderView
+                        let rw = WebCore.LayoutUnit(view().frameView().contentsWidth())
+                        let rh = WebCore.LayoutUnit(view().frameView().contentsHeight())
+
+                        let widthExtent = maxLayoutUnit(
+                            targetBox.borderBoxWidth()
+                                + targetBox.horizontalMarginExtent()
+                                + targetBox.borderLeft()
+                                + targetBox.borderRight(),
+                            rw
+                        )
+                        let heightExtent = maxLayoutUnit(
+                            targetBox.borderBoxHeight()
+                                + targetBox.verticalMarginExtent()
+                                + targetBox.borderTop()
+                                + targetBox.borderBottom(),
+                            rh
+                        )
+                        rendererRect = WebCore.LayoutRect(
+                            WebCore.LayoutUnit() - targetBox.marginLeft(),
+                            WebCore.LayoutUnit() - targetBox.marginTop(),
+                            widthExtent,
+                            heightExtent
+                        )
+
+                        // If we're drawing the root background, then we want to use the bounds of the view
+                        // (since root backgrounds cover the canvas, not just the element). If the root element
+                        // is composited though, we need to issue the repaint to that root element.
+                        if let docElemBox = document().documentElement()?.renderer()?.asRenderBox(),
+                            let rendererLayer = (docElemBox as WebCore.RenderLayerModelObject).layer(),
+                            rendererLayer.isComposited()
+                        {
+                            targetBox = docElemBox
+                        }
+                        layerRenderer = targetBox
+                    } else {
+                        layerRenderer = self
+                        rendererRect = borderBoxRect()
+                    }
+                }
+
+                guard let activeRenderer = layerRenderer else {
+                    index += 1
+                    continue
+                }
+
+                // FIXME: Figure out how to pass absolute position to calculateFillLayerImageGeometry (for pixel snapping)
+                let geometry = calculateFillLayerImageGeometry(
+                    activeRenderer,
+                    kind,
+                    index,
+                    zoom,
+                    WebCore.LayoutPoint(),
+                    rendererRect
+                )
+                if geometry.hasNonLocalGeometry {
+                    // Rather than incur the costs of computing the paintContainer for renderers with fixed backgrounds
+                    // in order to get the right destRect, just repaint the entire renderer.
+                    (activeRenderer as WebCore.RenderObject).repaint()
+                    return true
+                }
+
+                var rectToRepaint = geometry.destinationRect
+                var shouldClipToLayer = true
+
+                // If this is the root background layer, we may need to extend the repaintRect if the FrameView has an
+                // extendedBackground. We should only extend the rect if it is already extending the full width or height
+                // of the rendererRect.
+                if drawingRootBackground && view().frameView().hasExtendedBackgroundRectForPainting() {
+                    shouldClipToLayer = false
+                    let extendedBackgroundRect = view().frameView().extendedBackgroundRectForPainting()
+                    if rectToRepaint.width().rawValue() == rendererRect.width().rawValue() {
+                        rectToRepaint.move(WebCore.LayoutUnit(extendedBackgroundRect.x()), WebCore.LayoutUnit())
+                        rectToRepaint.setWidth(WebCore.LayoutUnit(extendedBackgroundRect.width()))
+                    }
+                    if rectToRepaint.height().rawValue() == rendererRect.height().rawValue() {
+                        rectToRepaint.move(WebCore.LayoutUnit(), WebCore.LayoutUnit(extendedBackgroundRect.y()))
+                        rectToRepaint.setHeight(WebCore.LayoutUnit(extendedBackgroundRect.height()))
+                    }
+                }
+
+                activeRenderer.repaintRectangle(rectToRepaint, shouldClipToLayer)
+                if geometry.destinationRect == rendererRect {
+                    return true
+                }
+            }
+            index += 1
+        }
+        return false
+    }
+
+    fileprivate func imageChangedImpl() {
+        let obj = self as WebCore.RenderObject
+        if (currentChangedImageFlags() & 1) != 0 {
+            if obj.parent() != nil {
+                obj.repaint()
+            }
+            return
+        }
+
+        if (currentChangedImageFlags() & 2) != 0 {
+            if obj.parent() != nil {
+                obj.repaint()
+            }
+            return
+        }
+
+        if (layoutContextFlags() & 1) == 0 && obj.isFloating() {
+            if (currentChangedImageFlags() & 4) != 0 {
+                markShapeOutsideInfoDirty()
+                markShapeOutsideDependentsForLayout()
+            }
+        }
+
+        var didFullRepaint = false
+        if obj.parent() != nil {
+            let zoom = styleUsedZoomForLength()
+            didFullRepaint = repaintLayerRectsForImageImpl(.Background, zoom, true)
+            if !didFullRepaint {
+                didFullRepaint = repaintLayerRectsForImageImpl(.Mask, zoom, false)
+            }
+            if !didFullRepaint && hasFirstLinePseudoStyle() {
+                let firstLineZoom = firstLineUsedZoomForLength()
+                didFullRepaint = repaintLayerRectsForImageImpl(.FirstLineBackground, firstLineZoom, true)
+                if !didFullRepaint {
+                    didFullRepaint = repaintLayerRectsForImageImpl(.FirstLineMask, firstLineZoom, false)
+                }
+            }
+        }
+
+        let changedFlags = currentChangedImageFlags()
+        if (changedFlags & 16) != 0 && (changedFlags & 32) != 0 {
+            incrementVisuallyNonEmptyPixelCountIfNeededImpl(
+                currentChangedImageIntrinsicPixelSize(borderBoxRect().size())
+            )
+            notifyDocumentDidLoadBackgroundImageForCurrentChangedImage()
+        }
+
+        if !(self as WebCore.RenderLayerModelObject).isComposited() {
+            return
+        }
+
+        if let ownLayer = (self as WebCore.RenderLayerModelObject).layer() {
+            if ownLayer.hasCompositedMask() && ((currentChangedImageFlags() & 8) != 0) {
+                ownLayer.contentChanged(.MaskImage)
+            }
+            if (changedFlags & 16) != 0 {
+                ownLayer.contentChanged(.BackgroundImage)
+            }
+        }
+    }
+
+    /// C++ `RenderBox::imageChangedSwift` implementation.
+    @cxx
+    @implementation
+    public func imageChangedSwift() {
+        imageChangedImpl()
+    }
+
+    fileprivate func clipToPaddingBoxShapeImpl(
+        _ context: WebCore.LentGraphicsContext,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ deviceScaleFactor: Float
+    ) {
+        clipBorderShapeInnerForRect(
+            context,
+            WebCore.LayoutRect(accumulatedOffset, borderBoxSize()),
+            deviceScaleFactor,
+            false
+        )
+    }
+
+    /// C++ `RenderBox::clipToPaddingBoxShapeSwift` implementation.
+    @cxx
+    @implementation
+    public func clipToPaddingBoxShapeSwift(
+        _ context: WebCore.LentGraphicsContext,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ deviceScaleFactor: Float
+    ) {
+        clipToPaddingBoxShapeImpl(context, accumulatedOffset, deviceScaleFactor)
+    }
+
+    fileprivate func clipToContentBoxShapeImpl(
+        _ context: WebCore.LentGraphicsContext,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ deviceScaleFactor: Float
+    ) {
+        clipBorderShapeInnerForRect(
+            context,
+            WebCore.LayoutRect(accumulatedOffset, borderBoxSize()),
+            deviceScaleFactor,
+            true
+        )
+    }
+
+    /// C++ `RenderBox::clipToContentBoxShapeSwift` implementation.
+    @cxx
+    @implementation
+    public func clipToContentBoxShapeSwift(
+        _ context: WebCore.LentGraphicsContext,
+        _ accumulatedOffset: WebCore.LayoutPoint,
+        _ deviceScaleFactor: Float
+    ) {
+        clipToContentBoxShapeImpl(context, accumulatedOffset, deviceScaleFactor)
+    }
+
+    internal func paintObjectDirect(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ accumulatedOffset: WebCore.LayoutPoint
+    ) {
+        paintObjectWithPaintInfoView(paintInfo, accumulatedOffset)
+    }
+
+    internal func pushContentsClipImpl(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ accumulatedOffset: WebCore.LayoutPoint
+    ) -> Bool {
+        let phase = paintInfo.phase()
+        if phase == .BlockBackground || phase == .SelfOutline || phase == .Mask {
+            return false
+        }
+
+        let isControlClip = phase != .EventRegion && hasControlClip()
+        let isOverflowClip =
+            (self as WebCore.RenderObject).hasNonVisibleOverflow()
+            && !((self as WebCore.RenderLayerModelObject).layer()?.isSelfPaintingLayer() ?? false)
+
+        if !isControlClip && !isOverflowClip {
+            return false
+        }
+
+        if phase == .Outline {
+            paintInfo.setPhase(.ChildOutlines)
+        } else if phase == .ChildBlockBackground {
+            paintInfo.setPhase(.BlockBackground)
+            paintObjectWithPaintInfoView(paintInfo, accumulatedOffset)
+            paintInfo.setPhase(.ChildBlockBackgrounds)
+        }
+
+        let snappingScaleFactor = (self as WebCore.RenderObject).document().pixelSnappingScaleFactor()
+        let rawClipRect =
+            isControlClip
+            ? controlClipRect(accumulatedOffset)
+            : overflowClipRect(accumulatedOffset, .IgnoreOverlayScrollbarSize, paintInfo.phase())
+        let clipRect = WebCore.snapRectToDevicePixels(rawClipRect, snappingScaleFactor)
+        let context = paintInfo.context()
+        context.save()
+        if self[.Style].hasBorderRadius() {
+            clipToPaddingBoxShapeImpl(context, accumulatedOffset, snappingScaleFactor)
+        }
+
+        context.clip(clipRect)
+
+        let updatedPhase = paintInfo.phase()
+        if updatedPhase == .EventRegion || updatedPhase == .Accessibility {
+            paintInfo.pushRegionContextClip(WebCore.enclosingIntRect(clipRect))
+        }
+
+        return true
+    }
+
+    /// C++ `RenderBox::pushContentsClipSwift` implementation.
+    @cxx
+    @implementation
+    public func pushContentsClipSwift(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ accumulatedOffset: WebCore.LayoutPoint
+    ) -> Bool {
+        pushContentsClipImpl(paintInfo, accumulatedOffset)
+    }
+
+    internal func popContentsClipImpl(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ originalPhase: WebCore.PaintPhase,
+        _ accumulatedOffset: WebCore.LayoutPoint
+    ) {
+        assert(
+            hasControlClip()
+                || ((self as WebCore.RenderObject).hasNonVisibleOverflow()
+                    && !((self as WebCore.RenderLayerModelObject).layer()?.isSelfPaintingLayer() ?? false))
+        )
+
+        let phase = paintInfo.phase()
+        if phase == .EventRegion || phase == .Accessibility {
+            paintInfo.popRegionContextClip()
+        }
+
+        paintInfo.context().restore()
+        if originalPhase == .Outline {
+            paintInfo.setPhase(.SelfOutline)
+            paintObjectWithPaintInfoView(paintInfo, accumulatedOffset)
+            paintInfo.setPhase(originalPhase)
+        } else if originalPhase == .ChildBlockBackground {
+            paintInfo.setPhase(originalPhase)
+        }
+    }
+
+    /// C++ `RenderBox::popContentsClipSwift` implementation.
+    @cxx
+    @implementation
+    public func popContentsClipSwift(
+        _ paintInfo: WebCore.PaintInfoView,
+        _ originalPhase: WebCore.PaintPhase,
+        _ accumulatedOffset: WebCore.LayoutPoint
+    ) {
+        popContentsClipImpl(paintInfo, originalPhase, accumulatedOffset)
+    }
+
+    fileprivate func clipRectImpl(_ location: WebCore.LayoutPoint) -> WebCore.LayoutRect {
+        let borderBox = borderBoxRect()
+        var result = WebCore.LayoutRect(borderBox.location() + location, borderBox.size())
+
+        let resolvedClip = resolvedClipRectEdges()
+        if !resolvedClip.hasClipRect {
+            return result
+        }
+
+        if let clipLeft = resolvedClip.left.value {
+            result.move(clipLeft, WebCore.LayoutUnit())
+            result.contract(clipLeft, WebCore.LayoutUnit())
+        }
+
+        // We don't use the fragment-specific border box's width and height since clip offsets are (stupidly) specified
+        // from the left and top edges. Therefore it's better to avoid constraining to smaller widths and heights.
+
+        if let clipRight = resolvedClip.right.value {
+            result.contract(borderBoxWidth() - clipRight, WebCore.LayoutUnit())
+        }
+
+        if let clipTop = resolvedClip.top.value {
+            result.move(WebCore.LayoutUnit(), clipTop)
+            result.contract(WebCore.LayoutUnit(), clipTop)
+        }
+
+        if let clipBottom = resolvedClip.bottom.value {
+            result.contract(WebCore.LayoutUnit(), borderBoxHeight() - clipBottom)
+        }
+
+        return result
+    }
+
+    /// C++ `RenderBox::clipRectSwift` implementation.
+    @cxx
+    @implementation
+    public func clipRectSwift(_ location: WebCore.LayoutPoint) -> WebCore.LayoutRect {
+        clipRectImpl(location)
+    }
+
+    // MARK: - Coordinate Mapping & Logical Width / Height Layout
+
+    fileprivate func offsetFromContainerImpl(
+        _ baseOffset: WebCore.LayoutSize,
+        _ container: WebCore.RenderElement
+    ) -> WebCore.LayoutSize {
+        let obj = self as WebCore.RenderObject
+        let containerObj = container as WebCore.RenderObject
+
+        if obj.isOutOfFlowPositioned() && containerObj.isInlineBox(),
+            let inlineBox = container.asRenderBoxModelObject()
+        {
+            // An out-of-flow box is only mapped to an inline box when the inline box is its containing block. The box is positioned relative
+            // to the border box of the inline box's first fragment, which is in the coordinate space of the inline box's block container.
+            var borderBox = WebCore.LayoutRect(
+                location() + WebCore.toLayoutSize(inlineBox.blockStartRelativeFirstFragmentBorderBoxRect().location()),
+                borderBoxSize()
+            )
+            if containerObj.writingMode().isBlockFlipped() {
+                if let blockContainer = WebCore.RenderBlock.inlineBoxBlockContainer(inlineBox) {
+                    borderBox = blockContainer.blockStartRelativeToPhysicalLayoutRectImpl(borderBox)
+                }
+            }
+            return baseOffset + WebCore.toLayoutSize(borderBox.location())
+        }
+
+        var offset = baseOffset
+        if !obj.isInline() || obj.isBlockLevelReplacedOrAtomicInline() {
+            offset = offset + topLeftLocationOffset()
+        }
+        return offset
+    }
+
+    /// C++ `RenderBox::offsetFromContainerSwift` implementation.
+    @cxx
+    @implementation
+    public func offsetFromContainerSwift(
+        _ baseOffset: WebCore.LayoutSize,
+        _ container: WebCore.RenderElement?
+    ) -> WebCore.LayoutSize {
+        guard let container else {
+            return baseOffset
+        }
+        return offsetFromContainerImpl(baseOffset, container)
+    }
+
+    fileprivate func repaintDuringLayoutIfMovedImpl(_ oldRect: WebCore.LayoutRect) {
+        if oldRect.x().rawValue() != borderBoxRectInContainer().x().rawValue()
+            || oldRect.y().rawValue() != borderBoxRectInContainer().y().rawValue()
+        {
+            let newRect = borderBoxRectInContainer()
+            // The child moved. Invalidate the object's old and new positions. We have to do this
+            // since the object may not have gotten a layout.
+            setBorderBoxRectInContainer(oldRect)
+            (self as WebCore.RenderObject).repaint()
+            setBorderBoxRectInContainer(newRect)
+            (self as WebCore.RenderObject).repaint()
+        }
+    }
+
+    /// C++ `RenderBox::repaintDuringLayoutIfMovedSwift` implementation.
+    @cxx
+    @implementation
+    public func repaintDuringLayoutIfMovedSwift(_ oldRect: WebCore.LayoutRect) {
+        repaintDuringLayoutIfMovedImpl(oldRect)
+    }
+
+    fileprivate func updateLogicalWidthImpl() {
+        let computedValues = computeLogicalWidthImpl()
+        setLogicalWidth(computedValues.extent)
+        setLogicalLeft(computedValues.position)
+        setMarginStart(computedValues.margins.start)
+        setMarginEnd(computedValues.margins.end)
+    }
+
+    /// C++ `RenderBox::updateLogicalWidth` implementation.
+    @cxx
+    @implementation
+    public func updateLogicalWidth() {
+        updateLogicalWidthImpl()
+    }
+
+    fileprivate func computeLogicalWidthExtentImpl(
+        _ treatAsReplaced: Bool,
+        _ usedLogicalWidthLength: WebCore.Style.PreferredSize,
+        _ containerLogicalWidth: WebCore.LayoutUnit,
+        _ containingBlock: WebCore.RenderBoxModelObject,
+        _ hasPerpendicularContainingBlock: Bool
+    ) -> WebCore.LayoutUnit {
+        if let overridingLogicalWidth = overridingBorderBoxLogicalWidth().value {
+            return overridingLogicalWidth
+        }
+        if treatAsReplaced, let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            return replaced.computeReplacedLogicalWidth(.No) + borderAndPaddingLogicalWidth()
+        }
+
+        let containerWidthInInlineDirection =
+            !hasPerpendicularContainingBlock ? containerLogicalWidth : perpendicularContainingBlockLogicalHeight()
+        // CSS Sizing 4 section 5.1: "A preferred aspect ratio only ever has an effect if at least one of the
+        // box's sizes is automatic." Width is the ratio-dependent axis here; it must be auto for the
+        // aspect ratio to determine it. (Height as ratio-dependent is handled by shouldComputeLogicalHeightFromAspectRatio.)
+        let styleLogicalWidth = stylePreferredSize(true, true)
+        if styleLogicalWidth.isAuto() && shouldComputeLogicalWidthFromAspectRatio() {
+            var logicalWidthFromAspectRatio = computeLogicalWidthFromAspectRatio()
+            if styleLogicalWidth.isCalcSize() {
+                logicalWidthFromAspectRatio =
+                    resolveCalcSizeLogicalWidth(
+                        styleLogicalWidth.calcSize(),
+                        maxLayoutUnit(WebCore.LayoutUnit(), logicalWidthFromAspectRatio - borderAndPaddingLogicalWidth()),
+                        containerWidthInInlineDirection
+                    ) + borderAndPaddingLogicalWidth()
+            }
+            return constrainLogicalWidthByMinMax(
+                logicalWidthFromAspectRatio,
+                containerWidthInInlineDirection,
+                containingBlock,
+                .No
+            )
+        }
+
+        let preferredWidth = computeLogicalWidthUsingGeneric(
+            usedLogicalWidthLength,
+            containerWidthInInlineDirection,
+            containingBlock
+        )
+        return constrainLogicalWidthByMinMax(preferredWidth, containerWidthInInlineDirection, containingBlock, .Yes)
+    }
+
+    fileprivate func shouldIgnoreOverconstrainedMarginImpl(
+        _ containingBlock: WebCore.RenderBoxModelObject,
+        _ containerLogicalWidth: WebCore.LayoutUnit,
+        _ hasPerpendicularContainingBlock: Bool,
+        _ computedValues: WebCore.RenderBox.LogicalExtentComputedValues
+    ) -> Bool {
+        let obj = self as WebCore.RenderObject
+        if isGridItem() || isFlexItemIncludingDeprecated() {
+            return true
+        }
+        // Is this replaced inline?
+        if obj.isFloating() || obj.isInline() {
+            return true
+        }
+        // RenderMathMLBlocks take the size of their content so we must not adjust the margin to fill the container size.
+        if (containingBlock as WebCore.RenderObject).isRenderMathMLBlock() {
+            return true
+        }
+        if hasPerpendicularContainingBlock {
+            return true
+        }
+        if shouldMarginInlineEndContributeToScrollableOverflow(self) {
+            return true
+        }
+        // A block-level box with an explicit justify-self is aligned within its containing block, so the over-constraint is resolved by alignment
+        // rather than by adjusting a margin, leaving the used margins at their specified values.
+        // https://drafts.csswg.org/css-align-3/#justify-block
+        if let blockFlow = (containingBlock as WebCore.RenderObject).asRenderBlockFlow(), !obj.isAnonymous() {
+            if hasExplicitBlockJustifySelf(blockFlow) {
+                return true
+            }
+        }
+        return containerLogicalWidth.rawValue() == 0
+            || containerLogicalWidth.rawValue()
+                == (computedValues.extent + computedValues.margins.start + computedValues.margins.end).rawValue()
+    }
+
+    fileprivate func computeLogicalWidthImpl() -> WebCore.RenderBox.LogicalExtentComputedValues {
+        let obj = self as WebCore.RenderObject
+        var computedValues = WebCore.RenderBox.LogicalExtentComputedValues()
+        computedValues.extent = logicalWidth()
+        computedValues.position = logicalLeft()
+        computedValues.margins.start = marginStart(obj.writingMode())
+        computedValues.margins.end = marginEnd(obj.writingMode())
+
+        if obj.isOutOfFlowPositioned() {
+            assert(overridingBorderBoxLogicalWidth().value == nil)
+            assert(overridingLogicalWidthForFlexBasisComputation().value == nil)
+            // FIXME: This calculation is not patched for block-flow yet.
+            // https://bugs.webkit.org/show_bug.cgi?id=46500
+            return computeOutOfFlowPositionedLogicalWidthImpl(computedValues)
+        }
+
+        // The parent box is flexing us, so it has increased or decreased our width. Use the width from the style context.
+        // FIXME: Account for block-flow in flexible boxes (webkit.org/b/46418)
+        if let parent = obj.parent(),
+            (parent as WebCore.RenderObject).isFlexibleBoxIncludingDeprecated(),
+            let overridingWidth = overridingBorderBoxLogicalWidth().value
+        {
+            computedValues.extent = overridingWidth
+            return computedValues
+        }
+
+        // FIXME: Stretching is the only reason why we don't want the box to be treated as a replaced element, so we could perhaps
+        // refactor all this logic, not only for flex and grid since alignment is intended to be applied to any block.
+        var treatAsReplaced = false
+        if let parent = obj.parent(), let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            // FIXME: Account for block-flow in flexible boxes.
+            // https://bugs.webkit.org/show_bug.cgi?id=46418
+            let parentObj = parent as WebCore.RenderObject
+            let inVerticalBox =
+                parentObj.isRenderDeprecatedFlexibleBox()
+                && parentObj[.Style].boxOrient() == .Vertical
+            let stretching = parentObj[.Style].boxAlign() == .Stretch
+            if !inVerticalBox || !stretching {
+                treatAsReplaced = !isGridItem() || !hasStretchedLogicalWidth()
+            }
+            _ = replaced
+        }
+
+        let usedLogicalWidthLength =
+            overridingLogicalWidthForFlexBasisComputation().value ?? stylePreferredSize(true, true)
+
+        let containerLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), callContainingBlockLogicalWidthForContent())
+        if obj.isInline(), let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            // just calculate margins
+            let inlineMargins = usedInlineDirectionMarginsForWidth(containerLogicalWidth)
+            computedValues.margins.start = inlineMargins.first
+            computedValues.margins.end = inlineMargins.second
+            if treatAsReplaced {
+                let evaluatedWidth = replaced.computeReplacedLogicalWidth(.No)
+                let totalWidth = evaluatedWidth + borderAndPaddingLogicalWidth()
+                computedValues.extent = maxLayoutUnit(totalWidth, callMinContentLogicalWidthContribution())
+            }
+            return computedValues
+        }
+
+        guard let containingBlock = obj.containingBlock() else {
+            return computedValues
+        }
+        let cbObj = containingBlock as WebCore.RenderObject
+        let hasPerpendicularContainingBlock = cbObj.isHorizontalWritingMode() != obj.isHorizontalWritingMode()
+
+        // Width calculations
+        computedValues.extent = computeLogicalWidthExtentImpl(
+            treatAsReplaced,
+            usedLogicalWidthLength,
+            containerLogicalWidth,
+            containingBlock,
+            hasPerpendicularContainingBlock
+        )
+
+        // Margin calculations.
+        if hasPerpendicularContainingBlock || obj.isFloating() || obj.isInline() {
+            let inlineMargins = usedInlineDirectionMarginsForWidth(containerLogicalWidth)
+            computedValues.margins.start = inlineMargins.first
+            computedValues.margins.end = inlineMargins.second
+            if hasPerpendicularContainingBlock,
+                let blockFlow = (containingBlock as WebCore.RenderObject).asRenderBlockFlow()
+            {
+                if blockFlow.shouldTrimChildMargin(.BlockStart, self) {
+                    computedValues.margins.start = WebCore.LayoutUnit()
+                }
+                if blockFlow.shouldTrimChildMargin(.BlockEnd, self) {
+                    computedValues.margins.end = WebCore.LayoutUnit()
+                }
+            }
+        } else {
+            var containerLogicalWidthForAutoMargins = containerLogicalWidth
+            if let block = cbObj.asRenderBlock(), avoidsFloatsImpl(), block.containsFloats() {
+                containerLogicalWidthForAutoMargins = block.availableLogicalWidthForLine(
+                    logicalTop(),
+                    callAvailableLogicalHeight(.IncludeMarginBorderPadding)
+                )
+            }
+            let hasInvertedDirection = cbObj.writingMode().isInlineOpposing(obj.writingMode())
+            let margins = computeInlineDirectionMarginsImpl(
+                containingBlock,
+                containerLogicalWidth,
+                containerLogicalWidthForAutoMargins,
+                computedValues.extent
+            )
+            if hasInvertedDirection {
+                computedValues.margins.end = margins.first
+                computedValues.margins.start = margins.second
+            } else {
+                computedValues.margins.start = margins.first
+                computedValues.margins.end = margins.second
+            }
+        }
+
+        if !shouldIgnoreOverconstrainedMarginImpl(
+            containingBlock,
+            containerLogicalWidth,
+            hasPerpendicularContainingBlock,
+            computedValues
+        ) {
+            let availableSpaceForMargin = containerLogicalWidth - computedValues.extent
+            let hasInvertedDirection = cbObj.writingMode().isInlineOpposing(obj.writingMode())
+            if hasInvertedDirection {
+                computedValues.margins.start = availableSpaceForMargin - computedValues.margins.end
+            } else {
+                computedValues.margins.end = availableSpaceForMargin - computedValues.margins.start
+            }
+        }
+
+        return computedValues
+    }
+
+    /// C++ `RenderBox::computeLogicalWidthSwift` implementation.
+    @cxx
+    @implementation
+    public func computeLogicalWidthSwift() -> WebCore.RenderBox.LogicalExtentComputedValues {
+        computeLogicalWidthImpl()
+    }
+
+    fileprivate func computeInlineDirectionMarginsImpl(
+        _ containingBlock: WebCore.RenderBoxModelObject,
+        _ containerWidth: WebCore.LayoutUnit,
+        _ availableSpaceAdjustedWithFloats: WebCore.LayoutUnit?,
+        _ childWidth: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        let obj = self as WebCore.RenderObject
+        let cbObj = containingBlock as WebCore.RenderObject
+        let cbWritingMode = cbObj.writingMode()
+        let zoomFactor = styleUsedZoomForLength()
+
+        var marginStartLength = styleMarginEdge(cbWritingMode, false)
+        var marginEndLength = styleMarginEdge(cbWritingMode, true)
+
+        // Floats, and inline-level boxes such as inline blocks/tables, don't have their margins increased.
+        if obj.isFloating() || obj.isInline() {
+            return WebCore.RenderBox.LayoutUnitPair(
+                first: WebCore.RenderBox.evaluateMarginEdge(marginStartLength, containerWidth, zoomFactor, true),
+                second: WebCore.RenderBox.evaluateMarginEdge(marginEndLength, containerWidth, zoomFactor, true)
+            )
+        }
+
+        if containingBlock.asRenderFlexibleBox() != nil {
+            // We need to let flexbox handle the margin adjustment - otherwise, flexbox
+            // will think we're wider than we actually are and calculate line sizes
+            // wrong. See also http://dev.w3.org/csswg/css-flexbox/#auto-margins
+            if marginStartLength.isAuto() {
+                marginStartLength = WebCore.RenderBox.zeroMarginEdge()
+            }
+            if marginEndLength.isAuto() {
+                marginEndLength = WebCore.RenderBox.zeroMarginEdge()
+            }
+        }
+
+        if WebCore.RenderBox.isRenderGridComputingTrackSizes(containingBlock) {
+            if marginStartLength.isAuto() {
+                marginStartLength = WebCore.RenderBox.zeroMarginEdge()
+            }
+            if marginEndLength.isAuto() {
+                marginEndLength = WebCore.RenderBox.zeroMarginEdge()
+            }
+        }
+
+        let containerWidthForMarginAuto = availableSpaceAdjustedWithFloats ?? containerWidth
+        // When justify-self provides a modern alignment, it is applied at positioning time with
+        // unadjusted margins and supersedes the legacy -webkit-* text-align folding here. A legacy
+        // (or normal/stretch) value yields to that folding instead.
+        // https://drafts.csswg.org/css-align-3/#justify-block
+        let blockFlowCB = (containingBlock as WebCore.RenderObject).asRenderBlockFlow()
+        let justifySelfYieldsToTextAlign: Bool
+        if let blockFlowCB, !obj.isAnonymous() {
+            justifySelfYieldsToTextAlign = !hasExplicitBlockJustifySelf(blockFlowCB)
+        } else {
+            justifySelfYieldsToTextAlign = true
+        }
+
+        // Case One: The object is being centered in the containing block's available logical width.
+        let marginAutoCenter =
+            marginStartLength.isAuto()
+            && marginEndLength.isAuto()
+            && childWidth.rawValue() < containerWidthForMarginAuto.rawValue()
+        let alignModeCenter =
+            justifySelfYieldsToTextAlign
+            && cbObj[.Style].textAlign() == .WebKitCenter
+            && !marginStartLength.isAuto()
+            && !marginEndLength.isAuto()
+        if marginAutoCenter || alignModeCenter {
+            // Other browsers center the margin box for align=center elements so we match them here.
+            let marginStartWidth = WebCore.RenderBox.evaluateMarginEdge(
+                marginStartLength,
+                containerWidthForMarginAuto,
+                zoomFactor,
+                true
+            )
+            let marginEndWidth = WebCore.RenderBox.evaluateMarginEdge(
+                marginEndLength,
+                containerWidthForMarginAuto,
+                zoomFactor,
+                true
+            )
+            let centeredMarginBoxStart = maxLayoutUnit(
+                WebCore.LayoutUnit(),
+                WebCore.LayoutUnit.fromRawValue(
+                    (containerWidthForMarginAuto - childWidth - marginStartWidth - marginEndWidth).rawValue() / 2
+                )
+            )
+            let marginStart = centeredMarginBoxStart + marginStartWidth
+            let marginEnd = containerWidthForMarginAuto - childWidth - marginStart + marginEndWidth
+            return WebCore.RenderBox.LayoutUnitPair(first: marginStart, second: marginEnd)
+        }
+
+        // Case Two: The object is being pushed to the start of the containing block's available logical width.
+        if marginEndLength.isAuto() && childWidth.rawValue() < containerWidthForMarginAuto.rawValue() {
+            let marginStart = WebCore.RenderBox.evaluateMarginEdge(
+                marginStartLength,
+                containerWidthForMarginAuto,
+                zoomFactor,
+                false
+            )
+            let marginEnd = containerWidthForMarginAuto - childWidth - marginStart
+            return WebCore.RenderBox.LayoutUnitPair(first: marginStart, second: marginEnd)
+        }
+
+        // Case Three: The object is being pushed to the end of the containing block's available logical width.
+        let isBidiLTR = cbWritingMode.isBidiLTR()
+        let pushToEndFromTextAlign =
+            justifySelfYieldsToTextAlign
+            && !marginEndLength.isAuto()
+            && ((!isBidiLTR && cbObj[.Style].textAlign() == .WebKitLeft)
+                || (isBidiLTR && cbObj[.Style].textAlign() == .WebKitRight))
+        if (marginStartLength.isAuto() || pushToEndFromTextAlign)
+            && childWidth.rawValue() < containerWidthForMarginAuto.rawValue()
+        {
+            let marginEnd = WebCore.RenderBox.evaluateMarginEdge(
+                marginEndLength,
+                containerWidthForMarginAuto,
+                zoomFactor,
+                false
+            )
+            let marginStart = containerWidthForMarginAuto - childWidth - marginEnd
+            return WebCore.RenderBox.LayoutUnitPair(first: marginStart, second: marginEnd)
+        }
+
+        // Case Four: Either no auto margins, or our width is >= the container width (css2.1, 10.3.3). In that case
+        // auto margins will just turn into 0.
+        return WebCore.RenderBox.LayoutUnitPair(
+            first: WebCore.RenderBox.evaluateMarginEdge(marginStartLength, containerWidth, zoomFactor, true),
+            second: WebCore.RenderBox.evaluateMarginEdge(marginEndLength, containerWidth, zoomFactor, true)
+        )
+    }
+
+    /// C++ `RenderBox::computeInlineDirectionMarginsSwift` implementation.
+    @cxx
+    @implementation
+    public func computeInlineDirectionMarginsSwift(
+        _ containingBlock: WebCore.RenderBoxModelObject?,
+        _ containerWidth: WebCore.LayoutUnit,
+        _ availableSpaceAdjustedWithFloats: WebCore.RenderBox.OptionalLayoutUnit,
+        _ childWidth: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        guard let containingBlock else {
+            return WebCore.RenderBox.LayoutUnitPair(first: WebCore.LayoutUnit(), second: WebCore.LayoutUnit())
+        }
+        return computeInlineDirectionMarginsImpl(
+            containingBlock,
+            containerWidth,
+            availableSpaceAdjustedWithFloats.value,
+            childWidth
+        )
+    }
+
+    fileprivate func overrideLogicalHeightForSizeContainmentImpl() {
+        let intrinsicHeight: WebCore.LayoutUnit
+        if let height = explicitIntrinsicInnerLogicalHeight().value {
+            intrinsicHeight = height
+        } else if (self as WebCore.RenderObject).isRenderMenuList() {
+            // RenderMenuList has its own theme, if there isn't explicitIntrinsicInnerLogicalHeight,
+            // as a size containment, it should be treated as if there is no content, and the height
+            // should the original logical height for theme.
+            return
+        } else {
+            intrinsicHeight = WebCore.LayoutUnit()
+        }
+
+        // We need the exact width of border and padding here, yet we can't use borderAndPadding* interfaces.
+        // Because these interfaces evetually call borderAfter/Before, and RenderBlock::borderBefore
+        // adds extra border to fieldset by adding intrinsicBorderForFieldset which is not needed here.
+        let borderAndPadding = renderBoxBorderAndPaddingLogicalHeight()
+        setLogicalHeight(intrinsicHeight + borderAndPadding + WebCore.LayoutUnit(scrollbarLogicalHeight()))
+    }
+
+    /// C++ `RenderBox::overrideLogicalHeightForSizeContainment` implementation.
+    @cxx
+    @implementation
+    public func overrideLogicalHeightForSizeContainment() {
+        overrideLogicalHeightForSizeContainmentImpl()
+    }
+
+    fileprivate func updateLogicalHeightImpl() {
+        if (self as WebCore.RenderElement).shouldApplySizeContainment()
+            && !(self as WebCore.RenderObject).isRenderGrid()
+        {
+            overrideLogicalHeightForSizeContainmentImpl()
+        }
+
+        if let parent = (self as WebCore.RenderObject).parent(),
+            let flexContainer = parent.asRenderFlexibleBox()
+        {
+            flexContainer.setFlexItemContentLogicalHeightFromLayout(self, contentBoxLogicalHeight())
+        }
+
+        let computedValues = callComputeLogicalHeight(logicalHeight(), logicalTop())
+        setLogicalHeight(computedValues.extent)
+        setLogicalTop(computedValues.position)
+        setMarginBefore(computedValues.margins.before)
+        setMarginAfter(computedValues.margins.after)
+    }
+
+    /// C++ `RenderBox::updateLogicalHeight` implementation.
+    @cxx
+    @implementation
+    public func updateLogicalHeight() {
+        updateLogicalHeightImpl()
+    }
+
+    fileprivate func usedLogicalHeightFromContextImpl(
+        _ parent: WebCore.RenderElement,
+        _ logicalHeight: WebCore.LayoutUnit
+    ) -> WebCore.LayoutUnit? {
+        let obj = self as WebCore.RenderObject
+        // Tables use the passed-in height (not the style height or the aspect ratio, which RenderTable::layout() applies) even when
+        // they are flex/grid items.
+        if obj.isRenderTable() {
+            return logicalHeight
+        }
+
+        let parentObj = parent as WebCore.RenderObject
+        if parent.asRenderFlexibleBox() != nil {
+            if overridingLogicalHeightForFlexBasisComputation().value != nil {
+                assert(overridingBorderBoxLogicalHeight().value == nil)
+                return nil
+            }
+            if let overridingHeight = overridingBorderBoxLogicalHeight().value {
+                return overridingHeight
+            }
+            if let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+                return replaced.computeReplacedLogicalHeight(.init()) + borderAndPaddingLogicalHeight()
+            }
+            return nil
+        }
+
+        if parentObj.isRenderDeprecatedFlexibleBox() {
+            if let overridingHeight = overridingBorderBoxLogicalHeight().value {
+                return overridingHeight
+            }
+
+            let inHorizontalBox = parentObj[.Style].boxOrient() == .Horizontal
+            let stretching = parentObj[.Style].boxAlign() == .Stretch
+            if let replaced = WebCore.RenderBox.asRenderReplaced(self), !inHorizontalBox || !stretching {
+                return replaced.computeReplacedLogicalHeight(.init())
+                    + borderAndPaddingLogicalHeight()
+            }
+
+            // Block children of horizontal flexible boxes fill the height of the box.
+            if stylePreferredSize(true, false).isAuto()
+                && inHorizontalBox
+                && WebCore.RenderBox.isDeprecatedFlexBoxStretchingChildren(parentObj),
+                let flexBox = parentObj.asRenderBox()
+            {
+                return flexBox.contentBoxLogicalHeight()
+                    - marginBefore(obj.writingMode())
+                    - marginAfter(obj.writingMode())
+            }
+            return nil
+        }
+
+        if parent.isRenderGrid() {
+            if let overridingHeight = overridingBorderBoxLogicalHeight().value {
+                return overridingHeight
+            }
+            if let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+                return replaced.computeReplacedLogicalHeight(.init()) + borderAndPaddingLogicalHeight()
+            }
+            return nil
+        }
+
+        // Shadow content of a replaced element, sized by RenderReplaced::layoutShadowContent().
+        if WebCore.RenderBox.asRenderReplaced(parentObj) != nil {
+            if let overridingHeight = overridingBorderBoxLogicalHeight().value {
+                return overridingHeight
+            }
+        }
+
+        if let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            return replaced.computeReplacedLogicalHeight(.init()) + borderAndPaddingLogicalHeight()
+        }
+
+        return nil
+    }
+
+    fileprivate func computeUsedLogicalHeightImpl(
+        _ parent: WebCore.RenderElement,
+        _ logicalHeight: WebCore.LayoutUnit,
+        _ computedLogicalHeight: WebCore.Style.PreferredSize,
+        _ fallbackExtent: WebCore.LayoutUnit
+    ) -> WebCore.LayoutUnit {
+        // When this box is being laid out only to measure its intrinsic size
+        // contribution (e.g. an orthogonal child probed by its block container),
+        // its own min/max block-size must resolve per the intrinsic-size rules of
+        // CSS Sizing 3 section 5.1 rather than against the not-yet-known container.
+        let isComputingIntrinsicSize: WebCore.IsComputingIntrinsicSize =
+            ((layoutContextFlags() & 2) != 0) ? .Yes : .No
+        if let heightFromFormattingContext = usedLogicalHeightFromContextImpl(parent, logicalHeight) {
+            return heightFromFormattingContext
+        }
+
+        // Callers passing LayoutUnit::max() for logicalHeight means an indefinite height, so
+        // translate this to a nullopt intrinsic height for further logical height computations.
+        var intrinsicHeight: WebCore.LayoutUnit? =
+            logicalHeight.rawValue() != WebCore.LayoutUnit.max().rawValue() ? logicalHeight : nil
+
+        if shouldComputeLogicalHeightFromAspectRatio() {
+            if let h = intrinsicHeight, self[.Style].boxSizing() == .ContentBox {
+                intrinsicHeight = h - renderBoxBorderAndPaddingLogicalHeight()
+            }
+            var heightFromAspectRatio = blockSizeFromAspectRatioForOwnStyle(logicalWidth())
+            if computedLogicalHeight.isCalcSize() {
+                let keywordContentLogicalHeight = maxLayoutUnit(
+                    WebCore.LayoutUnit(),
+                    heightFromAspectRatio - borderAndPaddingLogicalHeight()
+                )
+                heightFromAspectRatio = adjustBorderBoxLogicalHeightForBoxSizing(
+                    resolveCalcSizeLogicalHeight(
+                        computedLogicalHeight.calcSize(),
+                        keywordContentLogicalHeight,
+                        WebCore.LayoutUnit()
+                    )
+                )
+            }
+            return constrainLogicalHeightByMinMax(
+                heightFromAspectRatio,
+                intrinsicHeight.map { .init($0) } ?? .init(),
+                isComputingIntrinsicSize
+            )
+        }
+
+        if let h = intrinsicHeight {
+            intrinsicHeight = h - borderAndPaddingLogicalHeight()
+        }
+        let optIntrinsic: WebCore.RenderBox.OptionalLayoutUnit = intrinsicHeight.map { .init($0) } ?? .init()
+        let mainOrPreferredHeight =
+            computeLogicalHeightUsing(computedLogicalHeight, optIntrinsic).value ?? fallbackExtent
+        return constrainLogicalHeightByMinMax(mainOrPreferredHeight, optIntrinsic, isComputingIntrinsicSize)
+    }
+
+    fileprivate func computeLogicalHeightImpl(
+        _ logicalHeight: WebCore.LayoutUnit,
+        _ logicalTop: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        let obj = self as WebCore.RenderObject
+        var computedValues = WebCore.RenderBox.LogicalExtentComputedValues()
+        computedValues.extent = logicalHeight
+        computedValues.position = logicalTop
+
+        // Inline non-replaced elements do not support a height property.
+        if obj.isInline() && !obj.isBlockLevelReplacedOrAtomicInline() {
+            return computedValues
+        }
+
+        // Let's allow the table cell to compute its preferred size.
+        if (self as WebCore.RenderObject).isRenderTableCell() && !((WebCore.RenderBox.tableCellLayoutFlags(self) & 4) != 0) {
+            // Use the value set by table layout for orthogonal cells which in this case the logical width of the cell from the table's point of view.
+            // see RenderTableCell::setCellLogicalWidth.
+            if (WebCore.RenderBox.tableCellLayoutFlags(self) & 8) != 0 {
+                computedValues.extent = overridingBorderBoxLogicalHeight().value ?? computedValues.extent
+            }
+            return computedValues
+        }
+
+        if obj.isOutOfFlowPositioned() {
+            return computeOutOfFlowPositionedLogicalHeightImpl(computedValues)
+        }
+
+        guard let parent = obj.parent() else {
+            return computedValues
+        }
+
+        let computedLogicalHeight: WebCore.Style.PreferredSize
+        if parent.asRenderFlexibleBox() != nil,
+            let overridingHeight = overridingLogicalHeightForFlexBasisComputation().value
+        {
+            assert(overridingBorderBoxLogicalHeight().value == nil)
+            computedLogicalHeight = overridingHeight
+        } else {
+            computedLogicalHeight = stylePreferredSize(true, false)
+        }
+
+        computedValues.extent = computeUsedLogicalHeightImpl(
+            parent,
+            logicalHeight,
+            computedLogicalHeight,
+            computedValues.extent
+        )
+
+        if let containingBlock = obj.containingBlock() {
+            let cbObj = containingBlock as WebCore.RenderObject
+            let hasPerpendicularContainingBlock = cbObj.isHorizontalWritingMode() != obj.isHorizontalWritingMode()
+            let shouldFlipBeforeAfter =
+                hasPerpendicularContainingBlock
+                ? shouldFlipBeforeAfterMargins(cbObj.writingMode(), obj.writingMode())
+                : cbObj.writingMode().isBlockOpposing(obj.writingMode())
+
+            let computedMargins: WebCore.RenderBox.LayoutUnitPair
+            if hasPerpendicularContainingBlock {
+                computedMargins = computeInlineDirectionMarginsImpl(
+                    containingBlock,
+                    callContainingBlockLogicalWidthForContent(),
+                    nil,
+                    computedValues.extent
+                )
+            } else {
+                computedMargins = computeBlockDirectionMarginsImpl(containingBlock)
+            }
+            computedValues.margins.before = shouldFlipBeforeAfter ? computedMargins.second : computedMargins.first
+            computedValues.margins.after = shouldFlipBeforeAfter ? computedMargins.first : computedMargins.second
+        }
+
+        // WinIE quirk: The <html> block always fills the entire canvas in quirks mode. The <body> always fills the
+        // <html> block in quirks mode. Only apply this quirk if the block is normal flow and no height
+        // is specified. When we're printing, we also need this quirk if the body or root has a percentage
+        // height since we don't set a height in RenderView when we're printing. So without this quirk, the
+        // height has nothing to be a percentage of, and it ends up being 0. That is bad.
+        var paginatedContentNeedsBaseHeight = false
+        if obj.document().printing() && computedLogicalHeight.isPercentOrCalculated() && !obj.isInline() {
+            if obj.isDocumentElementRenderer() {
+                paginatedContentNeedsBaseHeight = true
+            } else if obj.isBody(),
+                let docElemRenderer = document().documentElement()?.renderer(),
+                WebCore.RenderObject.isSameRenderer(parent, docElemRenderer)
+            {
+                paginatedContentNeedsBaseHeight = docElemRenderer[.Style].logicalHeight().isPercentOrCalculated()
+            }
+        }
+
+        if stretchesToViewport() || paginatedContentNeedsBaseHeight {
+            let margins = collapsedMarginBefore() + collapsedMarginAfter()
+            let visibleHeight = obj.view().pageOrViewLogicalHeight()
+            if obj.isDocumentElementRenderer() {
+                computedValues.extent = maxLayoutUnit(computedValues.extent, visibleHeight - margins)
+            } else if let parentBox = (parent as WebCore.RenderObject).asRenderBox() {
+                let parentWM = (parent as WebCore.RenderObject).writingMode()
+                let marginsBordersPadding =
+                    margins
+                    + parentBox.marginBefore(parentWM)
+                    + parentBox.marginAfter(parentWM)
+                    + parentBox.borderAndPaddingLogicalHeight()
+                computedValues.extent = maxLayoutUnit(computedValues.extent, visibleHeight - marginsBordersPadding)
+            }
+        }
+
+        return computedValues
+    }
+
+    /// C++ `RenderBox::computeLogicalHeight` implementation.
+    @cxx
+    @implementation
+    public func computeLogicalHeight(
+        _ logicalHeight: WebCore.LayoutUnit,
+        _ logicalTop: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        computeLogicalHeightImpl(logicalHeight, logicalTop)
+    }
+
+    fileprivate func computeLogicalHeightForIntrinsicWidthContributionImpl() -> WebCore.LayoutUnit {
+        // FIXME:: We should probably return something other than just
+        // border + padding, but for now we have no good way to do anything else
+        // without layout, so we just use that.
+        var estimatedHeight = borderAndPaddingLogicalHeight()
+        if (self as WebCore.RenderElement).shouldApplySizeContainment() {
+            if let height = explicitIntrinsicInnerLogicalHeight().value {
+                estimatedHeight = estimatedHeight + height + WebCore.LayoutUnit(scrollbarLogicalHeight())
+            }
+        }
+        let intrinsicHeight = WebCore.RenderBox.OptionalLayoutUnit(estimatedHeight - borderAndPaddingLogicalHeight())
+        let resolvedHeight = computeLogicalHeightUsing(stylePreferredSize(true, false), intrinsicHeight).value ?? estimatedHeight
+        return constrainLogicalHeightByMinMax(resolvedHeight, intrinsicHeight, .Yes)
+    }
+
+    /// C++ `RenderBox::computeLogicalHeightForIntrinsicWidthContribution` implementation.
+    @cxx
+    @implementation
+    public func computeLogicalHeightForIntrinsicWidthContribution() -> WebCore.LayoutUnit {
+        computeLogicalHeightForIntrinsicWidthContributionImpl()
+    }
+
+    fileprivate func computeIntrinsicLogicalHeightBodyImpl() -> WebCore.LayoutUnit {
+        let obj = self as WebCore.RenderObject
+        // The block-axis size of an already-laid-out box is simply its logical height.
+        if !obj.needsLayout() {
+            return logicalHeight()
+        }
+
+        let logicalWidthSize = stylePreferredSize(true, true)
+        if let fixedWidth = logicalWidthSize.tryFixed().value, shouldComputeLogicalHeightFromAspectRatio() {
+            let resolvedWidth = WebCore.RenderBox.resolveNonnegativeLengthZoom(
+                fixedWidth,
+                styleUsedZoomForLength()
+            )
+            return blockSizeFromAspectRatioForOwnStyle(resolvedWidth)
+        }
+
+        // Lay the box out to compute its content-based logical height, then setNeedsLayout() so it lays
+        // out again during the normal layout pass. Marking only this box (OnlyThis), and not its
+        // descendants, is enough: a descendant whose logical height resolves against this box (a
+        // percentage/calc logical height, or stretch/fill-available) is added to this box's
+        // percentHeightDescendants while laying out here, so dirtyForLayoutFromPercentageHeightDescendants()
+        // marks it for layout when this box lays out again and it resolves against the final logical
+        // height. A descendant that does not resolve against this box's logical height is unaffected and need not lay out again.
+        (self as WebCore.RenderElement).layoutIfNeeded()
+        let blockSize = logicalHeight()
+        obj.setNeedsLayout(.OnlyThis)
+        return blockSize
+    }
+
+    /// C++ `RenderBox::computeIntrinsicLogicalHeightBody` implementation.
+    @cxx
+    @implementation
+    public func computeIntrinsicLogicalHeightBody() -> WebCore.LayoutUnit {
+        computeIntrinsicLogicalHeightBodyImpl()
+    }
+
+    fileprivate func minContentLogicalWidthContributionImpl() -> WebCore.LayoutUnit {
+        let raw = intrinsicLogicalWidthContributionsIgnoringMinMaxPair()
+        let constrained = callConstrainIntrinsicLogicalWidthContributionsByMinMax(raw.first, raw.second)
+        return constrained.first
+    }
+
+    /// C++ `RenderBox::minContentLogicalWidthContribution` implementation.
+    @cxx
+    @implementation
+    public func minContentLogicalWidthContribution() -> WebCore.LayoutUnit {
+        minContentLogicalWidthContributionImpl()
+    }
+
+    fileprivate func maxContentLogicalWidthContributionImpl() -> WebCore.LayoutUnit {
+        let raw = intrinsicLogicalWidthContributionsIgnoringMinMaxPair()
+        let constrained = callConstrainIntrinsicLogicalWidthContributionsByMinMax(raw.first, raw.second)
+        return constrained.second
+    }
+
+    /// C++ `RenderBox::maxContentLogicalWidthContribution` implementation.
+    @cxx
+    @implementation
+    public func maxContentLogicalWidthContribution() -> WebCore.LayoutUnit {
+        maxContentLogicalWidthContributionImpl()
+    }
+
+    fileprivate func hasFixedLogicalWidthForIntrinsicContributionImpl() -> Bool {
+        let logicalWidth = overridingLogicalWidthForFlexBasisComputation().value ?? stylePreferredSize(true, true)
+        if logicalWidth.isFitContentFunction() {
+            return logicalWidth.fitContentArgument().isFixed()
+        }
+        guard let fixedWidth = logicalWidth.tryFixed().value else {
+            return false
+        }
+        if !fixedWidth.isPositiveOrZero() {
+            return false
+        }
+        let zoomedInt = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedWidth, styleUsedZoomForLength()).toInt()
+        return !(isDeprecatedFlexItem() && zoomedInt == 0)
+    }
+
+    fileprivate func constrainIntrinsicLogicalWidthContributionsByMinMaxImpl(
+        _ initialMin: WebCore.LayoutUnit,
+        _ initialMax: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        let minLogicalWidth = styleMinimumSize(true, true)
+        let maxLogicalWidth = styleMaximumSize(true, true)
+        if minLogicalWidth.isAuto() && maxLogicalWidth.isNone() {
+            return WebCore.RenderBox.LayoutUnitPair(first: initialMin, second: initialMax)
+        }
+
+        // min-width and max-width apply to the content box.
+        let borderAndPadding = borderAndPaddingLogicalWidth()
+        var minIntrinsicLogicalWidth = initialMin - borderAndPadding
+        var maxIntrinsicLogicalWidth = initialMax - borderAndPadding
+
+        // A fixed inline width has already replaced the contributions with itself in
+        // computeIntrinsicLogicalWidthContributions(), so a keyword minimum or maximum cannot read the
+        // content based size back out of them and has to measure it again. So has a fit-content() with a
+        // fixed argument.
+        // (A zero-width deprecated flex item still flexes, so its 0 is not a usable fixed width.)
+        let hasFixedWidth = hasFixedLogicalWidthForIntrinsicContributionImpl()
+        let zoom = styleUsedZoomForLength()
+
+        // A fit-content() bound clamps its argument between the box's own min-content and max-content sizes. A percentage
+        // argument resolves to the initial value here, so "For a maximum size property, treat it as max-content. For a
+        // minimum size property, treat it as min-content." (https://drafts.csswg.org/css-sizing-4/#cyclic-percentage-contribution)
+        // Otherwise a keyword bound is the box's own min-content/max-content size, which includes the min/max sizes transferred
+        // through the aspect ratio: an indefinite maximum doesn't cap those (CSS Sizing 4 section 5.3).
+        // A stretch() bound takes its margins off, resolved against zero as the contributions resolve them.
+        let usedMaxLogicalWidth: WebCore.LayoutUnit
+        if let fixedMax = maxLogicalWidth.tryFixed().value {
+            // FIXME: We should be able to handle other values for the max logical width here.
+            let resolved = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedMax, zoom)
+            usedMaxLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(
+                maxLogicalWidth,
+                resolved,
+                .init(WebCore.LayoutUnit())
+            )
+        } else if maxLogicalWidth.isFitContentFunction() {
+            let minW = hasFixedWidth ? measureKeywordLogicalWidthInScope(false) : minIntrinsicLogicalWidth
+            let maxW = hasFixedWidth ? measureKeywordLogicalWidthInScope(true) : maxIntrinsicLogicalWidth
+            usedMaxLogicalWidth =
+                fitContentFunctionContentLogicalWidthContribution(maxLogicalWidth.fitContentArgument(), minW, maxW).value
+                ?? maxW
+        } else if maxLogicalWidth.isMinContent() || maxLogicalWidth.isMaxContent() {
+            let isMax = maxLogicalWidth.isMaxContent()
+            var keywordWidth =
+                hasFixedWidth
+                ? measureKeywordLogicalWidthInScope(isMax)
+                : (isMax ? maxIntrinsicLogicalWidth : minIntrinsicLogicalWidth)
+            if maxLogicalWidth.isCalcSize() {
+                keywordWidth = resolveCalcSizeLogicalWidth(maxLogicalWidth.calcSize(), keywordWidth, WebCore.LayoutUnit())
+            }
+            usedMaxLogicalWidth = keywordWidth
+        } else {
+            usedMaxLogicalWidth = WebCore.LayoutUnit.max()
+        }
+
+        let usedMinLogicalWidth: WebCore.LayoutUnit
+        if let fixedMin = minLogicalWidth.tryFixed().value, fixedMin.isPositive() {
+            // FIXME: We should be able to handle other values for the min logical width here.
+            let resolved = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedMin, zoom)
+            usedMinLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(
+                minLogicalWidth,
+                resolved,
+                .init(WebCore.LayoutUnit())
+            )
+        } else if minLogicalWidth.isFitContentFunction() {
+            let minW = hasFixedWidth ? measureKeywordLogicalWidthInScope(false) : minIntrinsicLogicalWidth
+            let maxW = hasFixedWidth ? measureKeywordLogicalWidthInScope(true) : maxIntrinsicLogicalWidth
+            usedMinLogicalWidth =
+                fitContentFunctionContentLogicalWidthContribution(minLogicalWidth.fitContentArgument(), minW, maxW).value
+                ?? minW
+        } else if minLogicalWidth.isMinContent() || minLogicalWidth.isMaxContent() {
+            // A min-content minimum floors the contribution at the box's own min-content size,
+            // so a smaller max-width cannot clamp it below that (min wins over max).
+            let isMax = minLogicalWidth.isMaxContent()
+            var keywordWidth =
+                hasFixedWidth
+                ? measureKeywordLogicalWidthInScope(isMax)
+                : (isMax ? maxIntrinsicLogicalWidth : minIntrinsicLogicalWidth)
+            if minLogicalWidth.isCalcSize() {
+                keywordWidth = resolveCalcSizeLogicalWidth(minLogicalWidth.calcSize(), keywordWidth, WebCore.LayoutUnit())
+            }
+            usedMinLogicalWidth = keywordWidth
+        } else {
+            usedMinLogicalWidth = WebCore.LayoutUnit()
+        }
+
+        maxIntrinsicLogicalWidth = minLayoutUnit(maxIntrinsicLogicalWidth, usedMaxLogicalWidth)
+        minIntrinsicLogicalWidth = minLayoutUnit(minIntrinsicLogicalWidth, usedMaxLogicalWidth)
+
+        maxIntrinsicLogicalWidth = maxLayoutUnit(maxIntrinsicLogicalWidth, usedMinLogicalWidth)
+        minIntrinsicLogicalWidth = maxLayoutUnit(minIntrinsicLogicalWidth, usedMinLogicalWidth)
+
+        return WebCore.RenderBox.LayoutUnitPair(
+            first: minIntrinsicLogicalWidth + borderAndPadding,
+            second: maxIntrinsicLogicalWidth + borderAndPadding
+        )
+    }
+
+    /// C++ `RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMaxSwift` implementation.
+    @cxx
+    @implementation
+    public func constrainIntrinsicLogicalWidthContributionsByMinMaxSwift(
+        _ minContribution: WebCore.LayoutUnit,
+        _ maxContribution: WebCore.LayoutUnit
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        constrainIntrinsicLogicalWidthContributionsByMinMaxImpl(minContribution, maxContribution)
+    }
+
+    fileprivate func computeBlockDirectionMarginsImpl(
+        _ containingBlock: WebCore.RenderBoxModelObject
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        // First assert that we're not calling this method on box types that don't support margins.
+        let obj = self as WebCore.RenderObject
+        assert(!obj.isRenderTableCell())
+        assert(!obj.isRenderTableRow())
+        assert(!obj.isRenderTableSection())
+        assert(!obj.isRenderTableCol())
+
+        // Margins are calculated with respect to the logical width of the containing block (8.3)
+        let availableSpace = callContainingBlockLogicalWidthForContent()
+        return usedBlockDirectionMarginsForWritingModeAndWidth(
+            (containingBlock as WebCore.RenderObject).writingMode(),
+            availableSpace
+        )
+    }
+
+    /// C++ `RenderBox::computeBlockDirectionMarginsSwift` implementation.
+    @cxx
+    @implementation
+    public func computeBlockDirectionMarginsSwift(
+        _ containingBlock: WebCore.RenderBoxModelObject?
+    ) -> WebCore.RenderBox.LayoutUnitPair {
+        guard let containingBlock else {
+            return WebCore.RenderBox.LayoutUnitPair(first: WebCore.LayoutUnit(), second: WebCore.LayoutUnit())
+        }
+        return computeBlockDirectionMarginsImpl(containingBlock)
+    }
+
+    fileprivate func computeAndSetBlockDirectionMarginsImpl(_ containingBlock: WebCore.RenderBlock) {
+        let margins = computeBlockDirectionMarginsImpl(containingBlock)
+        containingBlock.setMarginBeforeForChild(self, margins.first)
+        containingBlock.setMarginAfterForChild(self, margins.second)
+    }
+
+    /// C++ `RenderBox::computeAndSetBlockDirectionMargins` implementation.
+    @cxx
+    @implementation
+    public func computeAndSetBlockDirectionMargins(_ containingBlock: borrowing WebCore.RenderBlock) {
+        computeAndSetBlockDirectionMarginsImpl(containingBlock)
+    }
+
+    // MARK: - Positioned Layout
+
+    fileprivate func containingBlockRangeForPositionedImpl(
+        _ container: WebCore.RenderBoxModelObject,
+        _ physicalAxis: WebCore.BoxAxis
+    ) -> WebCore.LayoutRange {
+        let containerObj = container as WebCore.RenderObject
+        assert(
+            (container as WebCore.RenderElement).canContainAbsolutelyPositionedObjectsForSwift()
+                || (container as WebCore.RenderElement).canContainFixedPositionObjectsForSwift()
+        )
+
+        let isContainerInlineAxis = physicalAxis == containerObj.writingMode().inlineAxis()
+        let startEdge = isContainerInlineAxis ? container.borderLogicalLeft() : container.borderBefore()
+
+        if (self as WebCore.RenderElement).isFixedPositioned(),
+            let renderView = containerObj.asRenderView()
+        {
+            return isContainerInlineAxis
+                ? WebCore.LayoutRange(startEdge, renderView.clientLogicalWidthForFixedPosition())
+                : WebCore.LayoutRange(startEdge, renderView.clientLogicalHeightForFixedPosition())
+        }
+
+        // Inline containing blocks are formed by positioned (e.g. relative, sticky) inline boxes and by inline boxes with (backdrop-)filter.
+        // A replaced element with children (e.g. a positioned canvas with drawable content) is a containing block as well.
+        if containerObj.isInlineBox() || WebCore.RenderBox.asRenderReplaced(containerObj) != nil {
+            return isContainerInlineAxis
+                ? WebCore.LayoutRange(startEdge, container.paddingBoxLogicalWidth())
+                : WebCore.LayoutRange(startEdge, container.paddingBoxLogicalHeight())
+        }
+
+        // The block that keeps this out-of-flow box: the container itself, or the nearest non-anonymous block for a container that
+        // is not a block (e.g. a positioned table section).
+        guard let containingBlock = container.nearestNonAnonymousContainingBlockIncludingSelf() else {
+            assertionFailure()
+            return WebCore.LayoutRange()
+        }
+
+        if let firstFragmentSize = WebCore.RenderBox.fragmentedFlowFirstFragmentContentSize(containingBlock, isContainerInlineAxis).value {
+            return WebCore.LayoutRange(startEdge, firstFragmentSize)
+        }
+
+        if var size = enclosingFlowFragmentLogicalWidth(containingBlock, physicalAxis).value {
+            let cbBox = containingBlock as WebCore.RenderBox
+            if physicalAxis == .Horizontal {
+                size = size - (cbBox.borderBoxWidth() - cbBox.paddingBoxWidth())
+            } else {
+                size = size - (cbBox.borderBoxHeight() - cbBox.paddingBoxHeight())
+            }
+            return WebCore.LayoutRange(startEdge, maxLayoutUnit(WebCore.LayoutUnit(), size))
+        }
+
+        let cbBox = containingBlock as WebCore.RenderBox
+        if !self[.Style].positionAreaIsNone()
+            && cbBox.hasRenderOverflow()
+            && cbBox.hasPotentiallyScrollableOverflow()
+        {
+            return getScrollableContainingBlockRange(cbBox, physicalAxis)
+        }
+
+        return physicalAxis == .Horizontal
+            ? WebCore.LayoutRange(startEdge, cbBox.paddingBoxWidth())
+            : WebCore.LayoutRange(startEdge, cbBox.paddingBoxHeight())
+    }
+
+    /// C++ `RenderBox::containingBlockRangeForPositioned` implementation.
+    @cxx
+    @implementation
+    public func containingBlockRangeForPositioned(
+        _ container: borrowing WebCore.RenderBoxModelObject,
+        _ physicalAxis: WebCore.BoxAxis
+    ) -> WebCore.LayoutRange {
+        containingBlockRangeForPositionedImpl(container, physicalAxis)
+    }
+
+    fileprivate func computeOutOfFlowPositionedWidthFallbackImpl(
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let shrinkToFit = inlineConstraints.insetFitsContent || !inlineConstraints.stretchApplies
+        if shrinkToFit {
+            let preferredWidth = callMaxContentLogicalWidthContribution() - inlineConstraints.bordersPlusPadding
+            let preferredMinWidth = callMinContentLogicalWidthContribution() - inlineConstraints.bordersPlusPadding
+            return minLayoutUnit(maxLayoutUnit(preferredMinWidth, inlineConstraints.availableContentSpace), preferredWidth)
+        }
+        return inlineConstraints.availableContentSpace
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalWidthUsingPreferredImpl(
+        _ logicalWidth: WebCore.Style.PreferredSize,
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = inlineConstraints.bordersPlusPadding
+        let containingSize = inlineConstraints.containingSize
+        let containingInlineSize = inlineConstraints.containingInlineSize
+        let zoom = styleUsedZoomForLength()
+
+        let keywordLogicalWidth: WebCore.LayoutUnit
+        if let fixedWidth = logicalWidth.tryFixed().value {
+            let resolved = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedWidth, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if let pctWidth = logicalWidth.tryPercentage().value {
+            let resolved = WebCore.RenderBox.evaluatePercentage(pctWidth, containingSize)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalculated() && !logicalWidth.isCalcSize() {
+            let resolved = logicalWidth.evaluatePercentageHeight(availableHeight: containingSize, zoom: zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalcSize() && !logicalWidth.calcSize().behavesAsKeyword() {
+            let resolved = WebCore.RenderBox.evaluateCalcSize(logicalWidth.calcSize(), containingSize, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(resolved)
+        } else if logicalWidth.isFitContentFunction() {
+            // "The <length-percentage> argument is resolved exactly as for <length-percentage> values standing alone",
+            // so against the containing block rather than the space the insets leave.
+            let measured = computeFitContentFunctionLogicalWidthInScope(
+                logicalWidth.fitContentArgument(),
+                containingSize,
+                bordersPlusPadding
+            )
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isStretch() || logicalWidth.isFillAvailable() {
+            keywordLogicalWidth = inlineConstraints.availableContentSpace
+        } else if logicalWidth.isFitContent() || logicalWidth.isMinContent() || logicalWidth.isMaxContent() {
+            let availableSpace = containingSize - inlineConstraints.insetBeforeValue - inlineConstraints.insetAfterValue
+            let measured = computeIntrinsicSizingKeywordWidthInScope(logicalWidth, availableSpace, bordersPlusPadding)
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isIntrinsic() {
+            if shouldComputeLogicalWidthFromAspectRatio() {
+                keywordLogicalWidth = containingSize
+            } else {
+                keywordLogicalWidth = computeOutOfFlowPositionedWidthFallbackImpl(inlineConstraints)
+            }
+        } else if logicalWidth.isAuto() {
+            if shouldComputeLogicalWidthFromAspectRatio(), let cb = (self as WebCore.RenderObject).containingBlock() {
+                let widthFromAR = constrainLogicalWidthByMinMax(
+                    computeLogicalWidthFromAspectRatio(),
+                    containingSize,
+                    cb,
+                    .No
+                )
+                keywordLogicalWidth =
+                    self[.Style].boxSizingForAspectRatio() == .BorderBox
+                    ? widthFromAR
+                    : widthFromAR - bordersPlusPadding
+            } else {
+                keywordLogicalWidth = computeOutOfFlowPositionedWidthFallbackImpl(inlineConstraints)
+            }
+        } else {
+            keywordLogicalWidth = containingSize
+        }
+
+        if logicalWidth.isCalcSize() {
+            let calcSizeWidth = logicalWidth.calcSize()
+            if calcSizeWidth.behavesAsKeyword() {
+                return resolveCalcSizeLogicalWidth(calcSizeWidth, keywordLogicalWidth, containingSize)
+            }
+        }
+        return keywordLogicalWidth
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalWidthUsingMinimumImpl(
+        _ logicalWidth: WebCore.Style.MinimumSize,
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = inlineConstraints.bordersPlusPadding
+        let containingSize = inlineConstraints.containingSize
+        let containingInlineSize = inlineConstraints.containingInlineSize
+        let zoom = styleUsedZoomForLength()
+
+        let keywordLogicalWidth: WebCore.LayoutUnit
+        if let fixedWidth = logicalWidth.tryFixed().value {
+            let resolved = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedWidth, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if let pctWidth = logicalWidth.tryPercentage().value {
+            let resolved = WebCore.RenderBox.evaluatePercentage(pctWidth, containingSize)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalculated() && !logicalWidth.isCalcSize() {
+            let resolved = logicalWidth.evaluatePercentageHeight(availableHeight: containingSize, zoom: zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalcSize() && !logicalWidth.calcSize().behavesAsKeyword() {
+            let resolved = WebCore.RenderBox.evaluateCalcSize(logicalWidth.calcSize(), containingSize, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(resolved)
+        } else if logicalWidth.isFitContentFunction() {
+            let measured = computeFitContentFunctionLogicalWidthInScope(
+                logicalWidth.fitContentArgument(),
+                containingSize,
+                bordersPlusPadding
+            )
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isStretch() || logicalWidth.isFillAvailable() {
+            keywordLogicalWidth = inlineConstraints.availableContentSpace
+        } else if logicalWidth.isFitContent() || logicalWidth.isMinContent() || logicalWidth.isMaxContent() {
+            let availableSpace = containingSize - inlineConstraints.insetBeforeValue - inlineConstraints.insetAfterValue
+            let measured = computeIntrinsicSizingKeywordWidthInScope(logicalWidth, availableSpace, bordersPlusPadding)
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isIntrinsic() {
+            if shouldComputeLogicalWidthFromAspectRatio() {
+                keywordLogicalWidth = containingSize
+            } else {
+                keywordLogicalWidth = computeOutOfFlowPositionedWidthFallbackImpl(inlineConstraints)
+            }
+        } else if logicalWidth.isAuto() {
+            if shouldComputeLogicalWidthFromAspectRatio() {
+                let widths = computeIntrinsicLogicalWidthsInScope()
+                keywordLogicalWidth = widths.first
+            } else {
+                keywordLogicalWidth = WebCore.LayoutUnit()
+            }
+        } else {
+            keywordLogicalWidth = containingSize
+        }
+
+        if logicalWidth.isCalcSize() {
+            let calcSizeWidth = logicalWidth.calcSize()
+            if calcSizeWidth.behavesAsKeyword() {
+                return resolveCalcSizeLogicalWidth(calcSizeWidth, keywordLogicalWidth, containingSize)
+            }
+        }
+        return keywordLogicalWidth
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalWidthUsingMaximumImpl(
+        _ logicalWidth: WebCore.Style.MaximumSize,
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = inlineConstraints.bordersPlusPadding
+        let containingSize = inlineConstraints.containingSize
+        let containingInlineSize = inlineConstraints.containingInlineSize
+        let zoom = styleUsedZoomForLength()
+
+        let keywordLogicalWidth: WebCore.LayoutUnit
+        if let fixedWidth = logicalWidth.tryFixed().value {
+            let resolved = WebCore.RenderBox.resolveNonnegativeLengthZoom(fixedWidth, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if let pctWidth = logicalWidth.tryPercentage().value {
+            let resolved = WebCore.RenderBox.evaluatePercentage(pctWidth, containingSize)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalculated() && !logicalWidth.isCalcSize() {
+            let resolved = logicalWidth.evaluatePercentageHeight(availableHeight: containingSize, zoom: zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, resolved, .init(containingInlineSize))
+        } else if logicalWidth.isCalcSize() && !logicalWidth.calcSize().behavesAsKeyword() {
+            let resolved = WebCore.RenderBox.evaluateCalcSize(logicalWidth.calcSize(), containingSize, zoom)
+            keywordLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(resolved)
+        } else if logicalWidth.isFitContentFunction() {
+            let measured = computeFitContentFunctionLogicalWidthInScope(
+                logicalWidth.fitContentArgument(),
+                containingSize,
+                bordersPlusPadding
+            )
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isStretch() || logicalWidth.isFillAvailable() {
+            keywordLogicalWidth = inlineConstraints.availableContentSpace
+        } else if logicalWidth.isFitContent() || logicalWidth.isMinContent() || logicalWidth.isMaxContent() {
+            let availableSpace = containingSize - inlineConstraints.insetBeforeValue - inlineConstraints.insetAfterValue
+            let measured = computeIntrinsicSizingKeywordWidthInScope(logicalWidth, availableSpace, bordersPlusPadding)
+            keywordLogicalWidth = maxLayoutUnit(WebCore.LayoutUnit(), measured - bordersPlusPadding)
+        } else if logicalWidth.isIntrinsic() {
+            if shouldComputeLogicalWidthFromAspectRatio() {
+                keywordLogicalWidth = containingSize
+            } else {
+                keywordLogicalWidth = computeOutOfFlowPositionedWidthFallbackImpl(inlineConstraints)
+            }
+        } else {
+            keywordLogicalWidth = containingSize
+        }
+
+        if logicalWidth.isCalcSize() {
+            let calcSizeWidth = logicalWidth.calcSize()
+            if calcSizeWidth.behavesAsKeyword() {
+                return resolveCalcSizeLogicalWidth(calcSizeWidth, keywordLogicalWidth, containingSize)
+            }
+        }
+        return keywordLogicalWidth
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalWidthWithConstraintsImpl(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues,
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        var computedValues = initialValues
+        let obj = self as WebCore.RenderObject
+
+        // Calculate the used width. See CSS2 § 10.3.7.
+        let styleLogicalWidth = stylePreferredSize(true, true)
+        var usedWidth = computeOutOfFlowPositionedLogicalWidthUsingPreferredImpl(styleLogicalWidth, inlineConstraints)
+
+        var transferredMinSize = WebCore.LayoutUnit.min()
+        var transferredMaxSize = WebCore.LayoutUnit.max()
+        if shouldComputeLogicalHeightFromAspectRatio() {
+            let transferred = computeMinMaxLogicalWidthFromAspectRatioPair()
+            transferredMinSize = transferred.first
+            transferredMaxSize = transferred.second
+        }
+
+        // Clamp by max-width.
+        var usedMaxWidth = WebCore.LayoutUnit.max()
+        let logicalMaxWidth = styleMaximumSize(true, true)
+        if !logicalMaxWidth.isNone() {
+            usedMaxWidth = computeOutOfFlowPositionedLogicalWidthUsingMaximumImpl(logicalMaxWidth, inlineConstraints)
+        }
+        if transferredMaxSize.rawValue() < usedMaxWidth.rawValue() {
+            usedMaxWidth = computeOutOfFlowPositionedLogicalWidthUsingMaximumImpl(
+                WebCore.RenderBox.fixedMaximumSize(transferredMaxSize),
+                inlineConstraints
+            )
+        }
+        if usedWidth.rawValue() > usedMaxWidth.rawValue() {
+            usedWidth = usedMaxWidth
+        }
+
+        // Clamp by min-width.
+        var usedMinWidth = WebCore.LayoutUnit.min()
+        let logicalMinWidth = styleMinimumSize(true, true)
+        if !logicalMinWidth.isKnownZero() {
+            usedMinWidth = computeOutOfFlowPositionedLogicalWidthUsingMinimumImpl(logicalMinWidth, inlineConstraints)
+        }
+        if transferredMinSize.rawValue() > usedMinWidth.rawValue() {
+            usedMinWidth = computeOutOfFlowPositionedLogicalWidthUsingMinimumImpl(
+                WebCore.RenderBox.fixedMinimumSize(transferredMinSize.toFloat()),
+                inlineConstraints
+            )
+        }
+
+        if obj.isRenderTable() {
+            // The used width of a table is the greater of the resolved table width, and the used min-width of the table.
+            usedMinWidth = maxLayoutUnit(
+                usedMinWidth,
+                callMinContentLogicalWidthContribution() - inlineConstraints.bordersPlusPadding
+            )
+        }
+
+        if usedWidth.rawValue() < usedMinWidth.rawValue() {
+            usedWidth = usedMinWidth
+        }
+
+        let hasWidthBorderBoxAspectRatio =
+            hasStyleAspectRatio()
+            && self[.Style].boxSizingForAspectRatio() == .BorderBox
+            && styleLogicalWidth.isAuto()
+
+        // Set the final width value.
+        computedValues.extent =
+            hasWidthBorderBoxAspectRatio ? usedWidth : usedWidth + inlineConstraints.bordersPlusPadding
+
+        // Calculate the position.
+        computedValues = resolvePositionForCurrentConstraints(.Inline, computedValues)
+
+        // Adjust logicalLeft if we need to for the flipped version of our writing mode in fragments.
+        // FIXME: Add support for other types of objects as containerBlock, not only RenderBlock.
+        if (enclosingFragmentedFlow() != nil) && (self as WebCore.RenderElement).isWritingModeRoot() && inlineConstraints.isOrthogonal {
+            if let container = inlineConstraints.container?.asRenderBlock() {
+                let cbPageOffset = container.offsetFromLogicalTopOfFirstPage()
+                if let fragmentLogicalLeft = WebCore.RenderBox.fragmentLogicalLeftForBlock(container, cbPageOffset).value {
+                    computedValues.position = computedValues.position + fragmentLogicalLeft
+                }
+            }
+        }
+
+        return computedValues
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalWidthImpl(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        assert((self as WebCore.RenderObject).isOutOfFlowPositioned())
+        if let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            return computeReplacedOutOfFlowPositionedValues(replaced, .Inline, initialValues)
+        }
+        // QUESTIONS
+        // FIXME 1: Should we still deal with these the cases of 'left' or 'right' having
+        // the type 'static' in determining whether to calculate the static distance?
+        // NOTE: 'static' is not a legal value for 'left' or 'right' as of CSS 2.1.
+        // FIXME 2: Can perhaps optimize out cases when max-width/min-width are greater
+        // than or less than the computed width(). Be careful of box-sizing and
+        // percentage issues.
+        // The following is based off of the W3C Working Draft from April 11, 2006 of
+        // CSS 2.1: Section 10.3.7 "Absolutely positioned, non-replaced elements"
+        // <http://www.w3.org/TR/CSS21/visudet.html#abs-non-replaced-width>
+        // (block-style-comments in this function and in computeOutOfFlowPositionedLogicalWidthUsing()
+        // correspond to text from the spec)
+        return runWithPositionedLayoutConstraints(.Inline, initialValues)
+    }
+
+    /// C++ `RenderBox::computeOutOfFlowPositionedLogicalWidthWithConstraintsSwift` implementation.
+    @cxx
+    @implementation
+    public func computeOutOfFlowPositionedLogicalWidthWithConstraintsSwift(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues,
+        _ inlineConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        computeOutOfFlowPositionedLogicalWidthWithConstraintsImpl(initialValues, inlineConstraints)
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalHeightUsingPreferredImpl(
+        _ logicalHeight: WebCore.Style.PreferredSize,
+        _ computedHeight: WebCore.LayoutUnit,
+        _ blockConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = blockConstraints.bordersPlusPadding
+        let contentLogicalHeight = computedHeight - bordersPlusPadding
+
+        // Table height is determined by content when height is auto (tables don't stretch to fill insets).
+        if (self as WebCore.RenderObject).isRenderTable() && logicalHeight.isAuto() {
+            return contentLogicalHeight
+        }
+
+        let fromAspectRatio = shouldComputeLogicalHeightFromAspectRatio()
+        let logicalHeightIsAuto = logicalHeight.isAuto() && !fromAspectRatio
+
+        if !logicalHeightIsAuto {
+            if logicalHeight.isFillAvailable() {
+                let keywordHeight =
+                    computeSizingKeywordLogicalContentHeightUsing(
+                        logicalHeight,
+                        .init(contentLogicalHeight),
+                        bordersPlusPadding
+                    )
+                    .value ?? WebCore.LayoutUnit()
+                return adjustContentBoxLogicalHeightForBoxSizing(.init(keywordHeight))
+            }
+            if logicalHeight.isStretch() {
+                return blockConstraints.availableContentSpace
+            }
+            // Intrinsic sizing keywords behave as auto in the block axis, so they resolve through the aspect ratio too.
+            if fromAspectRatio {
+                let resolvedLogicalHeight = blockSizeFromAspectRatioForOwnStyle(logicalWidth())
+                return maxLayoutUnit(WebCore.LayoutUnit(), resolvedLogicalHeight - bordersPlusPadding)
+            }
+            if logicalHeight.isIntrinsic() {
+                let keywordHeight =
+                    computeSizingKeywordLogicalContentHeightUsing(
+                        logicalHeight,
+                        .init(contentLogicalHeight),
+                        bordersPlusPadding
+                    )
+                    .value ?? WebCore.LayoutUnit()
+                return adjustContentBoxLogicalHeightForBoxSizing(.init(keywordHeight))
+            }
+            let evaluated = WebCore.RenderBox.evaluatePreferredSize(
+                logicalHeight,
+                blockConstraints.containingSize,
+                styleUsedZoomForLength()
+            )
+            return adjustContentBoxLogicalHeightForBoxSizing(
+                logicalHeight,
+                evaluated,
+                .init(blockConstraints.containingInlineSize)
+            )
+        }
+
+        let shrinkToFit = blockConstraints.insetFitsContent || !blockConstraints.stretchApplies
+        if !shrinkToFit {
+            return blockConstraints.availableContentSpace
+        }
+
+        return contentLogicalHeight
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalHeightUsingMinimumImpl(
+        _ originalLogicalHeight: WebCore.Style.MinimumSize,
+        _ computedHeight: WebCore.LayoutUnit,
+        _ blockConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = blockConstraints.bordersPlusPadding
+        let contentLogicalHeight = computedHeight - bordersPlusPadding
+
+        var logicalHeight = originalLogicalHeight
+        if logicalHeight.isAuto() {
+            if shouldComputeLogicalHeightFromAspectRatio() {
+                logicalHeight = WebCore.RenderBox.fixedMinimumSize(computedHeight.toFloat())
+            } else {
+                logicalHeight = WebCore.RenderBox.fixedMinimumSize(0)
+            }
+        }
+
+        if logicalHeight.isFillAvailable() || logicalHeight.isIntrinsic() {
+            let keywordHeight =
+                computeSizingKeywordLogicalContentHeightUsing(
+                    logicalHeight,
+                    .init(contentLogicalHeight),
+                    bordersPlusPadding
+                )
+                .value ?? WebCore.LayoutUnit()
+            return adjustContentBoxLogicalHeightForBoxSizing(.init(keywordHeight))
+        }
+        if logicalHeight.isStretch() {
+            return blockConstraints.availableContentSpace
+        }
+        let evaluated = WebCore.RenderBox.evaluateMinimumSize(
+            logicalHeight,
+            blockConstraints.containingSize,
+            styleUsedZoomForLength()
+        )
+        return adjustContentBoxLogicalHeightForBoxSizing(
+            logicalHeight,
+            evaluated,
+            .init(blockConstraints.containingInlineSize)
+        )
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalHeightUsingMaximumImpl(
+        _ logicalHeight: WebCore.Style.MaximumSize,
+        _ computedHeight: WebCore.LayoutUnit,
+        _ blockConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.LayoutUnit {
+        let bordersPlusPadding = blockConstraints.bordersPlusPadding
+        let contentLogicalHeight = computedHeight - bordersPlusPadding
+
+        if logicalHeight.isFillAvailable() || logicalHeight.isIntrinsic() {
+            let keywordHeight =
+                computeSizingKeywordLogicalContentHeightUsing(
+                    logicalHeight,
+                    .init(contentLogicalHeight),
+                    bordersPlusPadding
+                )
+                .value ?? WebCore.LayoutUnit()
+            return adjustContentBoxLogicalHeightForBoxSizing(.init(keywordHeight))
+        }
+        if logicalHeight.isStretch() {
+            return blockConstraints.availableContentSpace
+        }
+        let evaluated = WebCore.RenderBox.evaluateMaximumSize(
+            logicalHeight,
+            blockConstraints.containingSize,
+            styleUsedZoomForLength()
+        )
+        return adjustContentBoxLogicalHeightForBoxSizing(
+            logicalHeight,
+            evaluated,
+            .init(blockConstraints.containingInlineSize)
+        )
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalHeightWithConstraintsImpl(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues,
+        _ blockConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        var computedValues = initialValues
+        let obj = self as WebCore.RenderObject
+
+        // Calculate the used height. See CSS2 § 10.6.4.
+        let computedHeight = computedValues.extent
+        var usedHeight = computeOutOfFlowPositionedLogicalHeightUsingPreferredImpl(
+            stylePreferredSize(true, false),
+            computedHeight,
+            blockConstraints
+        )
+
+        // Clamp by max-height.
+        let logicalMaxHeight = styleMaximumSize(true, false)
+        if !logicalMaxHeight.isNone() {
+            let usedMaxHeight = computeOutOfFlowPositionedLogicalHeightUsingMaximumImpl(
+                logicalMaxHeight,
+                computedHeight,
+                blockConstraints
+            )
+            if usedHeight.rawValue() > usedMaxHeight.rawValue() {
+                usedHeight = usedMaxHeight
+            }
+        }
+
+        // Clamp by min-height.
+        let logicalMinHeight = styleMinimumSize(true, false)
+        if logicalMinHeight.isAuto() || !logicalMinHeight.isKnownZero() {
+            let usedMinHeight = computeOutOfFlowPositionedLogicalHeightUsingMinimumImpl(
+                logicalMinHeight,
+                computedHeight,
+                blockConstraints
+            )
+            if usedHeight.rawValue() < usedMinHeight.rawValue() {
+                usedHeight = usedMinHeight
+            }
+        }
+
+        // Set the final height value.
+        if obj.isRenderTable() {
+            // Table content can expand the table beyond the specified height. The out-of-flow constraint
+            // equation can produce a height smaller than content (e.g. height: 100% of a 0px
+            // containing block). In-flow tables don't need this because their logicalHeight
+            // is the accumulated section height and nothing overrides it.
+            usedHeight = maxLayoutUnit(usedHeight, computedValues.extent - blockConstraints.bordersPlusPadding)
+        }
+
+        computedValues.extent = usedHeight + blockConstraints.bordersPlusPadding
+
+        // Calculate the position.
+        computedValues = resolvePositionForCurrentConstraints(.Block, computedValues)
+
+        // Adjust logicalTop if we need to for perpendicular writing modes in fragments.
+        // FIXME: Add support for other types of objects as containerBlock, not only RenderBlock.
+        if (enclosingFragmentedFlow() != nil) && blockConstraints.isOrthogonal {
+            if let container = blockConstraints.container?.asRenderBlock() {
+                let cbPageOffset = container.offsetFromLogicalTopOfFirstPage() - logicalLeft()
+                if let fragmentLogicalLeft = WebCore.RenderBox.fragmentLogicalLeftForBlock(container, cbPageOffset).value {
+                    computedValues.position = computedValues.position + fragmentLogicalLeft
+                }
+            }
+        }
+
+        return computedValues
+    }
+
+    fileprivate func computeOutOfFlowPositionedLogicalHeightImpl(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        assert((self as WebCore.RenderObject).isOutOfFlowPositioned())
+        if let replaced = WebCore.RenderBox.asRenderReplaced(self) {
+            return computeReplacedOutOfFlowPositionedValues(replaced, .Block, initialValues)
+        }
+        return runWithPositionedLayoutConstraints(.Block, initialValues)
+    }
+
+    /// C++ `RenderBox::computeOutOfFlowPositionedLogicalHeightWithConstraintsSwift` implementation.
+    @cxx
+    @implementation
+    public func computeOutOfFlowPositionedLogicalHeightWithConstraintsSwift(
+        _ initialValues: WebCore.RenderBox.LogicalExtentComputedValues,
+        _ blockConstraints: WebCore.RenderBox.PositionedConstraintsSnapshot
+    ) -> WebCore.RenderBox.LogicalExtentComputedValues {
+        computeOutOfFlowPositionedLogicalHeightWithConstraintsImpl(initialValues, blockConstraints)
+    }
+
+    // MARK: - Hit Testing, Floats, Overflow & Layers
+
+    fileprivate func positionForPointImpl(
+        _ point: WebCore.LayoutPoint,
+        _ source: WebCore.HitTestSource,
+        _ fragment: WebCore.RenderFragmentContainer?
+    ) -> WebCore.PositionWithAffinity {
+        let obj = self as WebCore.RenderObject
+        // no children...return this render object's element, if there is one, and offset 0
+        if (self as WebCore.RenderElement).firstChild() == nil {
+            return createBoundaryPositionForNonPseudoElement(false, false)
+        }
+
+        if obj.isRenderTable() && (nonPseudoElement() != nil) {
+            let right = contentBoxRect().width() + horizontalBorderAndPaddingExtent()
+            let bottom = contentBoxRect().height() + verticalBorderAndPaddingExtent()
+
+            if point.x().rawValue() < 0
+                || point.x().rawValue() > right.rawValue()
+                || point.y().rawValue() < 0
+                || point.y().rawValue() > bottom.rawValue()
+            {
+                if point.x().rawValue() <= right.rawValue() / 2 {
+                    return createBoundaryPositionForNonPseudoElement(false, true)
+                }
+                return createBoundaryPositionForNonPseudoElement(true, false)
+            }
+        }
+
+        // Pass off to the closest child.
+        var minDist = WebCore.LayoutUnit.max()
+        var closestRenderer: WebCore.RenderBox?
+        var child = (self as WebCore.RenderElement).firstChild()
+        while let current = child {
+            if let renderer = current.asRenderBox() {
+                if shouldSkipChildInFlowFragment(renderer, fragment) {
+                    child = current.nextSibling()
+                    continue
+                }
+
+                let rendererObj = renderer as WebCore.RenderObject
+                let hasNoContent =
+                    (renderer as WebCore.RenderElement).firstChild() == nil
+                    && !rendererObj.isInline()
+                    && rendererObj.asRenderBlockFlow() == nil
+                let isInvisible =
+                    source == .Script
+                    ? renderer[.Style].visibility() != .Visible
+                    : !(!renderer.isForceHiddenByLineClamp()
+                        && !renderer[.Style].isForceHidden()
+                        && renderer[.Style].visibility() == .Visible)
+                if hasNoContent || isInvisible {
+                    child = current.nextSibling()
+                    continue
+                }
+
+                let top = renderer.borderTop() + renderer.paddingTop() + renderer.y()
+                let bottom = top + renderer.contentBoxHeight()
+                let left = renderer.borderLeft() + renderer.paddingLeft() + renderer.x()
+                let right = left + renderer.contentBoxWidth()
+
+                if point.x().rawValue() <= right.rawValue()
+                    && point.x().rawValue() >= left.rawValue()
+                    && point.y().rawValue() >= top.rawValue()
+                    && point.y().rawValue() <= bottom.rawValue()
+                {
+                    return (renderer as WebCore.RenderObject)
+                        .positionForPoint(
+                            point - renderer.locationOffset(),
+                            source,
+                            fragment
+                        )
+                }
+
+                // Find the distance from (x, y) to the box. Split the space around the box into 8 pieces
+                // and use a different compare depending on which piece (x, y) is in.
+                let cmp: WebCore.LayoutPoint
+                if point.x().rawValue() > right.rawValue() {
+                    if point.y().rawValue() < top.rawValue() {
+                        cmp = WebCore.LayoutPoint(right, top)
+                    } else if point.y().rawValue() > bottom.rawValue() {
+                        cmp = WebCore.LayoutPoint(right, bottom)
+                    } else {
+                        cmp = WebCore.LayoutPoint(right, point.y())
+                    }
+                } else if point.x().rawValue() < left.rawValue() {
+                    if point.y().rawValue() < top.rawValue() {
+                        cmp = WebCore.LayoutPoint(left, top)
+                    } else if point.y().rawValue() > bottom.rawValue() {
+                        cmp = WebCore.LayoutPoint(left, bottom)
+                    } else {
+                        cmp = WebCore.LayoutPoint(left, point.y())
+                    }
+                } else {
+                    if point.y().rawValue() < top.rawValue() {
+                        cmp = WebCore.LayoutPoint(point.x(), top)
+                    } else {
+                        cmp = WebCore.LayoutPoint(point.x(), bottom)
+                    }
+                }
+
+                let difference = cmp - point
+                let dist = difference.width() * difference.width() + difference.height() * difference.height()
+                if dist.rawValue() < minDist.rawValue() {
+                    closestRenderer = renderer
+                    minDist = dist
+                }
+            }
+            child = current.nextSibling()
+        }
+
+        if let closestRenderer {
+            return (closestRenderer as WebCore.RenderObject)
+                .positionForPoint(
+                    point - closestRenderer.locationOffset(),
+                    source,
+                    fragment
+                )
+        }
+
+        return createBoundaryPositionForNonPseudoElement(false, true)
+    }
+
+    /// C++ `RenderBox::positionForPointBody` implementation.
+    @cxx
+    @implementation
+    public func positionForPointBody(
+        _ point: WebCore.LayoutPoint,
+        _ source: WebCore.HitTestSource,
+        _ fragment: WebCore.RenderFragmentContainer?
+    ) -> WebCore.PositionWithAffinity {
+        positionForPointImpl(point, source, fragment)
+    }
+
+    fileprivate func shrinkToAvoidFloatsImpl() -> Bool {
+        // Floating objects don't shrink. Objects that don't avoid floats don't shrink. Non-inline box type of inline level elements don't shrink.
+        let obj = self as WebCore.RenderObject
+        if obj.isInline() || obj.isFloating() || !avoidsFloatsImpl() {
+            return false
+        }
+
+        // Only auto width objects can possibly shrink to avoid floats.
+        return stylePreferredSize(false, true).isAuto()
+    }
+
+    /// C++ `RenderBox::shrinkToAvoidFloats` implementation.
+    @cxx
+    @implementation
+    public func shrinkToAvoidFloats() -> Bool {
+        shrinkToAvoidFloatsImpl()
+    }
+
+    fileprivate func avoidsFloatsImpl() -> Bool {
+        if WebCore.RenderBox.asRenderReplaced(self) != nil
+            || (self as WebCore.RenderObject).isLegend()
+            || isFormControlElementForSelf()
+        {
+            return true
+        }
+
+        if (self as WebCore.RenderObject).isRenderMathMLBlock() {
+            return true
+        }
+
+        if let renderBlock = (self as WebCore.RenderObject).asRenderBlock() {
+            return renderBlock.createsNewFormattingContext()
+        }
+
+        return false
+    }
+
+    /// C++ `RenderBox::avoidsFloats` implementation.
+    @cxx
+    @implementation
+    public func avoidsFloats() -> Bool {
+        avoidsFloatsImpl()
+    }
+
+    fileprivate func addOverflowFromFloatBoxImpl(_ floatBox: WebCore.FloatingObjectView) {
+        guard let floatRenderer = floatBox.renderer() else {
+            return
+        }
+        let blockFlow = (self as WebCore.RenderObject).asRenderBlockFlow()
+        let options: WebCore.RenderBox.ComputeOverflowOptionSet =
+            (blockFlow?.establishesLineClampContainer() ?? false)
+            ? WebCore.RenderBox.doesNotContributeToScrollableOverflowOption()
+            : WebCore.RenderBox.ComputeOverflowOptionSet()
+        addOverflowWithRendererOffset(floatRenderer, floatBox.locationOffsetOfBorderBox(), options)
+    }
+
+    /// C++ `RenderBox::addOverflowFromFloatBoxSwift` implementation.
+    @cxx
+    @implementation
+    public func addOverflowFromFloatBoxSwift(_ floatBox: WebCore.FloatingObjectView) {
+        addOverflowFromFloatBoxImpl(floatBox)
+    }
+
+    fileprivate func blockStartRelativeToPhysicalLayoutRectImpl(
+        _ initialRect: WebCore.LayoutRect
+    ) -> WebCore.LayoutRect {
+        let obj = self as WebCore.RenderObject
+        if !obj.writingMode().isBlockFlipped() {
+            return initialRect
+        }
+
+        var rect = initialRect
+        if obj.isHorizontalWritingMode() {
+            rect.setY(borderBoxHeight() - rect.maxY())
+        } else {
+            rect.setX(borderBoxWidth() - rect.maxX())
+        }
+        return rect
+    }
+
+    /// C++ `RenderBox::blockStartRelativeToPhysicalLayoutRectSwift` implementation.
+    @cxx
+    @implementation
+    public func blockStartRelativeToPhysicalLayoutRectSwift(
+        _ rect: WebCore.LayoutRect
+    ) -> WebCore.LayoutRect {
+        blockStartRelativeToPhysicalLayoutRectImpl(rect)
+    }
+
+    fileprivate func blockStartRelativeToPhysicalFloatRectImpl(
+        _ initialRect: WebCore.FloatRect
+    ) -> WebCore.FloatRect {
+        let obj = self as WebCore.RenderObject
+        if !obj.writingMode().isBlockFlipped() {
+            return initialRect
+        }
+
+        var rect = initialRect
+        if obj.isHorizontalWritingMode() {
+            rect.setY(borderBoxHeight().toFloat() - rect.maxY())
+        } else {
+            rect.setX(borderBoxWidth().toFloat() - rect.maxX())
+        }
+        return rect
+    }
+
+    /// C++ `RenderBox::blockStartRelativeToPhysicalFloatRectSwift` implementation.
+    @cxx
+    @implementation
+    public func blockStartRelativeToPhysicalFloatRectSwift(
+        _ rect: WebCore.FloatRect
+    ) -> WebCore.FloatRect {
+        blockStartRelativeToPhysicalFloatRectImpl(rect)
+    }
+
+    fileprivate func blockStartRelativeToPhysicalRepaintRectsImpl(
+        _ initialRects: WebCore.RenderObject.RepaintRects
+    ) -> WebCore.RenderObject.RepaintRects {
+        let obj = self as WebCore.RenderObject
+        if !obj.writingMode().isBlockFlipped() {
+            return initialRects
+        }
+
+        var rects = initialRects
+        rects.blockStartRelativeToPhysical(borderBoxSize(), obj.isHorizontalWritingMode())
+        return rects
+    }
+
+    /// C++ `RenderBox::blockStartRelativeToPhysicalRepaintRectsSwift` implementation.
+    @cxx
+    @implementation
+    public func blockStartRelativeToPhysicalRepaintRectsSwift(
+        _ rects: WebCore.RenderObject.RepaintRects
+    ) -> WebCore.RenderObject.RepaintRects {
+        blockStartRelativeToPhysicalRepaintRectsImpl(rects)
+    }
+
+    fileprivate func offsetFromLogicalTopOfFirstPageImpl() -> WebCore.LayoutUnit {
+        let obj = self as WebCore.RenderObject
+        if (layoutContextFlags() & 4) != 0 {
+            if (layoutContextFlags() & 8) == 0 {
+                return WebCore.LayoutUnit()
+            }
+        } else if enclosingFragmentedFlow() == nil {
+            return WebCore.LayoutUnit()
+        }
+
+        if let containerObj = obj.container(),
+            let inlineBox = containerObj.asRenderBoxModelObject(),
+            (containerObj as WebCore.RenderObject).isInlineBox() && obj.isOutOfFlowPositioned()
+        {
+            // The box is positioned relative to the inline box, which is positioned in its block container.
+            let inlineBoxOffset = WebCore.toLayoutSize(inlineBox.blockStartRelativeFirstFragmentBorderBoxRect().location())
+            let logicalTopInBlockContainer =
+                logicalTop() + (containerObj.isHorizontalWritingMode() ? inlineBoxOffset.height() : inlineBoxOffset.width())
+            if let blockContainer = WebCore.RenderBlock.inlineBoxBlockContainer(inlineBox) {
+                return blockContainer.offsetFromLogicalTopOfFirstPage() + logicalTopInBlockContainer
+            }
+            return logicalTopInBlockContainer
+        }
+
+        if let cb = obj.containingBlock() {
+            return cb.offsetFromLogicalTopOfFirstPage() + logicalTop()
+        }
+        return logicalTop()
+    }
+
+    /// C++ `RenderBox::offsetFromLogicalTopOfFirstPageBody` implementation.
+    @cxx
+    @implementation
+    public func offsetFromLogicalTopOfFirstPage() -> WebCore.LayoutUnit {
+        offsetFromLogicalTopOfFirstPageImpl()
+    }
+
+    // hasAutoZIndex only returns true if the element is positioned or a flex-item since
+    // position:static elements that are not flex-items get their z-index coerced to auto.
+    fileprivate func requiresLayerImpl() -> Bool {
+        let obj = self as WebCore.RenderObject
+        return callRenderBoxModelObjectRequiresLayer()
+            || obj.isDocumentElementRenderer()
+            || obj.hasTransformRelatedProperty()
+            || (self as WebCore.RenderElement).hasHiddenBackface()
+            || obj.hasReflection()
+            || obj.isRenderViewTransitionCapture()
+            || obj.hasNonVisibleOverflow()
+            || self[.Style].specifiesColumns()
+            || self[.Style].usedContainLayout()
+            || isSpatialPortalStyleForSelf()
+            || !self[.Style].usedZIndexIsAuto()
+    }
+
+    /// C++ `RenderBox::requiresLayerBody` implementation.
+    @cxx
+    @implementation
+    override public func requiresLayer() -> Bool {
+        requiresLayerImpl()
+    }
+
+    fileprivate func fixedElementLaysOutRelativeToFrameImpl(_ frameView: WebCore.LocalFrameView) -> Bool {
+        let obj = self as WebCore.RenderObject
+        guard (self as WebCore.RenderElement).isFixedPositioned(), let container = obj.container() else {
+            return false
+        }
+        return container.isRenderView() && frameView.fixedElementsLayoutRelativeToFrame()
+    }
+
+    @inline(always)
+    internal func hasRelativePhysicalHeightForSwift() -> Bool {
+        stylePreferredSize(false, false).isPercentOrCalculated()
+            || styleMinimumSize(false, false).isPercentOrCalculated()
+            || styleMaximumSize(false, false).isPercentOrCalculated()
+    }
+
+    /// C++ `RenderBox::fixedElementLaysOutRelativeToFrameSwift` implementation.
+    @cxx
+    @implementation
+    public func fixedElementLaysOutRelativeToFrameSwift(_ frameView: WebCore.LocalFrameView?) -> Bool {
+        guard let frameView else {
+            return false
+        }
+        return fixedElementLaysOutRelativeToFrameImpl(frameView)
     }
 }

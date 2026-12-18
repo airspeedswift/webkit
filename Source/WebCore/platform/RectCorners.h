@@ -67,6 +67,7 @@ public:
     T& bottomRight() { return at(BoxCorner::BottomRight); }
 
     const T& at(BoxCorner corner) const LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
+    T valueAt(BoxCorner corner) const { return m_corners[static_cast<size_t>(corner)]; }
     const T& operator[](BoxCorner corner) const LIFETIME_BOUND { return m_corners[static_cast<size_t>(corner)]; }
     const T& topLeft() const { return at(BoxCorner::TopLeft); }
     const T& topRight() const { return at(BoxCorner::TopRight); }

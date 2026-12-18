@@ -27,8 +27,10 @@
 
 #include "LayoutPoint.h"
 #include "RenderBlock.h"
+#include <type_traits>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -58,7 +60,7 @@ namespace Paint {
 //
 // The iterator only knows the tree and the geometry. Paint state such as PaintInfo belongs to
 // the consumer.
-class PaintOrderIterator {
+class SWIFT_SELF_CONTAINED SWIFT_NONSENDABLE PaintOrderIterator {
 public:
     enum class Event : uint8_t {
         EnterBlock,
@@ -76,6 +78,10 @@ public:
 
     // The paint offset is the one RenderBlock::paint() receives, before adding the block's location.
     PaintOrderIterator(RenderBlock& root, const LayoutPoint& paintOffset, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    PaintOrderIterator(const PaintOrderIterator&) = delete;
+    PaintOrderIterator(PaintOrderIterator&&) = default;
+    PaintOrderIterator& operator=(const PaintOrderIterator&) = delete;
+    ~PaintOrderIterator() = default;
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }
@@ -101,7 +107,8 @@ public:
     RenderBox& child() const;
     LayoutPoint childPaintOffset() const;
 
-    PaintOrderIterator& traverseNext();
+    SWIFT_UNAVAILABLE_IN_SWIFT PaintOrderIterator& traverseNext();
+    void advance() { traverseNext(); }
 
     // From EnterBlock: continue after the block without reporting its contents or LeaveBlock.
     void skipBlock();
@@ -148,6 +155,8 @@ private:
     const Direction m_direction;
     const FloatOrder m_floatOrder;
 };
+static_assert(!std::is_trivially_destructible_v<PaintOrderIterator>);
+static_assert(!std::is_copy_constructible_v<PaintOrderIterator>);
 
 } // namespace Paint
 } // namespace WebCore

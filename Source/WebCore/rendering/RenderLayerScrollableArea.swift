@@ -1500,7 +1500,7 @@ extension WebCore.RenderLayerScrollableArea {
 
         // Just schedule a full repaint of our object.
         if requiresRepaint {
-            renderer.repaintUsingContainerForSwift(repaintContainer, rectForRepaint)
+            renderer.repaintUsingContainerSwift(repaintContainer, rectForRepaint)
             // We also have to repaint any descendant composited layers that have fixed backgrounds.
             layer.compositor().repaintSlowRepaintObjectsScrolledByLayer(layer)
         }

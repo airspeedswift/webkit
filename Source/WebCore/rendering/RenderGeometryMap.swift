@@ -671,7 +671,7 @@ private func canMapBetweenRenderersViaLayers(
 
 // Private main-thread registry of active C++ RenderGeometryMap instances.
 @MainActor
-private final class RenderGeometryMapRegistry {
+internal final class RenderGeometryMapRegistry {
     static let shared = RenderGeometryMapRegistry()
 
     private struct Slot {

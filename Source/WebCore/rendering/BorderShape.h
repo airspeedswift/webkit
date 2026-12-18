@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "CornerShapeUtilities.h"
 #include "FloatRoundedRect.h"
 #include "LayoutRoundedRect.h"
 #include "PathOperation.h"
@@ -38,6 +39,7 @@
 #include "RenderStyleConstants.h"
 #include "StyleZoomPrimitives.h"
 #include <optional>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -45,7 +47,10 @@ namespace WebCore {
 class Color;
 class GraphicsContext;
 class FloatRect;
+class BorderShapeView;
 class HitTestLocation;
+class HitTestLocationView;
+class LentGraphicsContext;
 class Path;
 
 class UsedStyle;
@@ -54,6 +59,7 @@ class UsedStyle;
 // In future, this may be a more complex shape than a rounded rect, so accessors that return rounded rects
 // are deprecated.
 class BorderShape {
+    friend class BorderShapeView;
 public:
     static BorderShape shapeForBorderRect(const UsedStyle&, const LayoutRect& borderRect, RectEdges<bool> closedEdges = { true });
     // overrideBorderWidths describe custom insets from the border box, used instead of the border widths from the style.
@@ -87,7 +93,7 @@ public:
     LayoutRect innerEdgeRect() const { return m_innerEdgeRect.rect(); }
 
     // Takes `closedEdges` into account.
-    const RectEdges<LayoutUnit>& borderWidths() const LIFETIME_BOUND { return m_borderWidths; }
+    RectEdges<LayoutUnit> borderWidths() const { return m_borderWidths; }
 
     NODELETE LayoutRoundedRect deprecatedRoundedRect() const;
     NODELETE LayoutRoundedRect deprecatedInnerRoundedRect() const;
@@ -115,10 +121,10 @@ public:
     // meaning border painting can use simpler rectangular paths.
     NODELETE bool allCornersClippedOut(const LayoutRect&) const;
 
-    const LayoutRoundedRectRadii& radii() const LIFETIME_BOUND { return m_borderRect.radii(); }
+    LayoutRoundedRectRadii radii() const { return m_borderRect.radii(); }
     void setRadii(const LayoutRoundedRectRadii& radii) { m_borderRect.setRadii(radii); }
 
-    const RectCorners<float>& cornerCurvatures() const LIFETIME_BOUND { return m_cornerCurvatures; }
+    RectCorners<float> cornerCurvatures() const { return m_cornerCurvatures; }
 
     // Note that the inner edge isn't necessarily a rounded rect, but the radii still represent where the straight edge sections terminate.
     const LayoutRoundedRectRadii& innerEdgeRadii() const LIFETIME_BOUND { return m_innerEdgeRect.radii(); }
@@ -160,21 +166,75 @@ public:
 
     void fillRectWithInnerHoleShape(GraphicsContext&, const LayoutRect& outerRect, const Color&, float deviceScaleFactor) const;
 
+    using LayoutUnitEdges = RectEdges<LayoutUnit>;
+    using BoolEdges = RectEdges<bool>;
+    using FloatCorners = RectCorners<float>;
+    using CornerInputCorners = RectCorners<CornerInput>;
+    using OptionalPath = std::optional<Path>;
+    using OptionalFloatRect = std::optional<FloatRect>;
+    using FloatPointVector = Vector<FloatPoint>;
+
+    struct BorderContourPathResult {
+        Path path;
+        ContourResult result;
+    };
+
 private:
+    // FIXME: Move borderContourPath wrapper to Swift when CornerShapeUtilities takes std::optional<FloatRect> instead of const FloatRect*.
+    static BorderContourPathResult makeBorderContourPath(CornerInputCorners corners, OptionalFloatRect targetRect, ContourStart start = ContourStart::FirstCorner)
+    {
+        Path path;
+        auto result = borderContourPath(path, corners, targetRect ? &*targetRect : nullptr, start);
+        return { WTF::move(path), result };
+    }
+
+    // FIXME: (rdar://192229333) Remove value-copying accessors once Swift C++ interop imports const-reference value getters safely without UnsafePointer.
+    static FloatRect rectValue(FloatRoundedRect r) { return r.rect(); }
+    static CornerRadii radiiValue(FloatRoundedRect r) { return r.radii(); }
+    static LayoutRect rectValue(LayoutRoundedRect r) { return r.rect(); }
+    static LayoutRoundedRectRadii radiiValue(LayoutRoundedRect r) { return r.radii(); }
+    static LayoutSize topLeftValue(LayoutRoundedRectRadii r) { return r.topLeft(); }
+    static LayoutSize topRightValue(LayoutRoundedRectRadii r) { return r.topRight(); }
+    static LayoutSize bottomLeftValue(LayoutRoundedRectRadii r) { return r.bottomLeft(); }
+    static LayoutSize bottomRightValue(LayoutRoundedRectRadii r) { return r.bottomRight(); }
+    static FloatSize topLeftValue(CornerRadii r) { return r.topLeft(); }
+    static FloatSize topRightValue(CornerRadii r) { return r.topRight(); }
+    static FloatSize bottomLeftValue(CornerRadii r) { return r.bottomLeft(); }
+    static FloatSize bottomRightValue(CornerRadii r) { return r.bottomRight(); }
+
+    static float constrainedRadiiScaleImpl(LayoutRect, LayoutRoundedRectRadii, FloatCorners);
+    static BorderShape makeShapeForBorderRect(LayoutRect, LayoutUnitEdges, BoolEdges, bool, LayoutRoundedRectRadii, FloatCorners);
+    static BorderShape makeShapeForOffsetRect(LayoutRect, LayoutRect, LayoutUnitEdges, BoolEdges, bool, LayoutRoundedRectRadii, FloatCorners);
+    static LayoutRoundedRect computeInnerEdgeRoundedRectImpl(LayoutRoundedRect, LayoutUnitEdges);
+    static FloatRoundedRect deprecatedPixelSnappedRoundedRectImpl(BorderShapeView, float);
+    static FloatRoundedRect deprecatedPixelSnappedInnerRoundedRectImpl(BorderShapeView, float);
+    static FloatRect snappedOuterRectImpl(BorderShapeView, float);
+    static FloatRect snappedInnerRectImpl(BorderShapeView, float);
+    static bool innerShapeContainsImpl(BorderShapeView, LayoutRect);
+    static bool outerShapeContainsImpl(BorderShapeView, LayoutRect);
+    static bool shapeIntersectsHitTestLocationImpl(BorderShapeView, HitTestLocationView, float);
+    static bool allCornersClippedOutImpl(BorderShapeView, LayoutRect);
+    static bool outerShapeIsRectangularImpl(BorderShapeView);
+    static bool innerShapeIsRectangularImpl(BorderShapeView);
+    static bool hasNonRoundCornerShapeImpl(BorderShapeView);
+    static FloatPointVector outerShapeAsPolygonImpl(BorderShapeView, float);
+    static FloatPointVector innerShapeAsPolygonImpl(BorderShapeView, float);
+    static OptionalPath pathForShapedRectImpl(FloatRoundedRect, FloatCorners);
+    static FloatRect borderShapeReferenceRectImpl(BorderShapeView, CSSBoxType, bool, float);
+    static Path pathForOuterShapeImpl(BorderShapeView, float);
+    static Path pathForInnerShapeImpl(BorderShapeView, float);
+    static Path addOuterShapeToPathImpl(BorderShapeView, Path, float);
+    static Path addInnerShapeToPathImpl(BorderShapeView, Path, float);
+    static OptionalPath pathForBorderAreaImpl(BorderShapeView, float);
+    static void clipToOuterShapeImpl(BorderShapeView, LentGraphicsContext, float);
+    static void clipToInnerShapeImpl(BorderShapeView, LentGraphicsContext, float);
+    static void clipOutOuterShapeImpl(BorderShapeView, LentGraphicsContext, float);
+    static void clipOutInnerShapeImpl(BorderShapeView, LentGraphicsContext, float);
+    static void fillOuterShapeImpl(BorderShapeView, LentGraphicsContext, Color, float);
+    static void fillInnerShapeImpl(BorderShapeView, LentGraphicsContext, Color, float);
+    static void fillRectWithInnerHoleShapeImpl(BorderShapeView, LentGraphicsContext, LayoutRect, Color, float);
+    void setOffsetReferenceRect(LayoutRoundedRect rect) { m_offsetReferenceRect = rect; }
     static LayoutRoundedRect computeInnerEdgeRoundedRect(const LayoutRoundedRect& borderRoundedRect, const RectEdges<LayoutUnit>& borderWidths);
-
-    // Insets the snapped outer rect by device-rounded widths so opposite sides stay equal thickness.
-    FloatRoundedRect snappedInnerEdgeRectForPainting(float deviceScaleFactor) const;
-
-    std::optional<FloatRoundedRect> snappedOffsetReferenceRect(float deviceScaleFactor) const;
-    // Only for use in contexts where pixel snapping doesn't matter.
-    std::optional<FloatRoundedRect> offsetReferenceRect() const;
-
-    Path pathForOuterRoundedRect(const FloatRoundedRect& outerSnapped) const;
-    Path pathForInnerRoundedRect(const FloatRoundedRect& innerSnapped) const;
-
-    Path pathForOuterCornerShape(const FloatRoundedRect& outerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const;
-    Path pathForInnerCornerShape(const FloatRoundedRect& outerSnapped, const FloatRoundedRect& innerSnapped, const std::optional<FloatRoundedRect>& snappedOffsetReference) const;
 
     LayoutRoundedRect m_borderRect;
     LayoutRoundedRect m_innerEdgeRect;
@@ -188,9 +248,9 @@ private:
     Path pathForBorderShape(const PathOperation&, bool isInnerShape, float deviceScaleFactor) const;
 
     // From the `border-shape` property. Both null when the property is `none`; the inner one is only set for the two-shape form.
-    RefPtr<PathOperation> m_outerPathOperation;
-    RefPtr<PathOperation> m_innerPathOperation;
+    SWIFT_UNAVAILABLE_IN_SWIFT RefPtr<PathOperation> m_outerPathOperation;
+    SWIFT_UNAVAILABLE_IN_SWIFT RefPtr<PathOperation> m_innerPathOperation;
     Style::ZoomFactor m_zoom { Style::ZoomFactor::none() };
-};
+} SWIFT_PRIVATE_FILEID("WebCore/BorderShape.swift");
 
 } // namespace WebCore

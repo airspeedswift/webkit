@@ -62,7 +62,9 @@
 #include "RenderCoreSwiftViews.h"
 #include "RenderCounter.h"
 #include "RenderElementInlines.h"
+#include "RenderBlockFlow.h"
 #include "RenderElementStyleInlines.h"
+#include "RenderFlexibleBox.h"
 #include "RenderFragmentedFlow.h"
 #include "RenderGrid.h"
 #include "RenderHTMLCanvas.h"
@@ -223,23 +225,6 @@ bool RenderObject::isExtrinsicallySizedGrid() const
     return renderGrid && renderGrid->isExtrinsicallySized();
 }
 
-bool RenderObject::isFieldSizingContent() const
-{
-    return style().fieldSizing() == FieldSizing::Content;
-}
-
-bool RenderObject::hasAutoOrPercentHeightOrAutoWidthForLayoutBoundary() const
-{
-    auto& style = this->style();
-    return style.width().isSizingKeywordOrAuto() || style.height().isSizingKeywordOrAuto() || style.height().isPercentOrCalculated();
-}
-
-bool RenderObject::createsNewFormattingContextForLayoutBoundary() const
-{
-    auto* renderBlock = dynamicDowncast<RenderBlock>(*this);
-    return renderBlock && renderBlock->createsNewFormattingContext();
-}
-
 RenderObject* RenderObject::rendererOwningScrollbarForContainingBlock() const
 {
     auto* part = dynamicDowncast<RenderScrollbarPart>(*this);
@@ -248,117 +233,58 @@ RenderObject* RenderObject::rendererOwningScrollbarForContainingBlock() const
 
 RenderElement* RenderObject::firstNonAnonymousAncestor() const
 {
-    auto* ancestor = parent();
-    while (ancestor && ancestor->isAnonymous())
-        ancestor = ancestor->parent();
-    return ancestor;
+    return downcast<RenderElement>(firstNonAnonymousAncestorBody().renderer());
 }
 
 RenderObject* RenderObject::nextInPreOrder() const
 {
-    if (RenderObject* o = firstChildSlow())
-        return o;
-
-    return nextInPreOrderAfterChildren();
+    return nextInPreOrderBody().renderer();
 }
 
 RenderObject* RenderObject::nextInPreOrderAfterChildren() const
 {
-    RenderObject* o;
-    if (!(o = nextSibling())) {
-        o = parent();
-        while (o && !o->nextSibling())
-            o = o->parent();
-        if (o)
-            o = o->nextSibling();
-    }
-
-    return o;
+    return nextInPreOrderAfterChildrenBody().renderer();
 }
 
 RenderObject* RenderObject::nextInPreOrder(const RenderObject* stayWithin) const
 {
-    if (RenderObject* o = firstChildSlow())
-        return o;
-
-    return nextInPreOrderAfterChildren(stayWithin);
+    return nextInPreOrderWithStopBody(stayWithin).renderer();
 }
 
 RenderObject* RenderObject::nextInPreOrderAfterChildren(const RenderObject* stayWithin) const
 {
-    if (this == stayWithin)
-        return nullptr;
-
-    const RenderObject* current = this;
-    RenderObject* next;
-    while (!(next = current->nextSibling())) {
-        current = current->parent();
-        if (!current || current == stayWithin)
-            return nullptr;
-    }
-    return next;
+    return nextInPreOrderAfterChildrenWithStopBody(stayWithin).renderer();
 }
 
 RenderObject* RenderObject::previousInPreOrder() const
 {
-    if (RenderObject* o = previousSibling()) {
-        while (CheckedPtr last = o->lastChildSlow())
-            o = last;
-        return o;
-    }
-
-    return parent();
+    return previousInPreOrderBody().renderer();
 }
 
 RenderObject* RenderObject::previousInPreOrder(const RenderObject* stayWithin) const
 {
-    if (this == stayWithin)
-        return nullptr;
-
-    return previousInPreOrder();
+    return previousInPreOrderWithStopBody(stayWithin).renderer();
 }
 
 RenderObject* RenderObject::childAt(unsigned index) const
 {
-    RenderObject* child = firstChildSlow();
-    for (unsigned i = 0; child && i < index; i++)
-        child = child->nextSibling();
-    return child;
+    return childAtBody(index).renderer();
 }
 
 RenderObject* RenderObject::firstLeafChild() const
 {
-    RenderObject* r = firstChildSlow();
-    while (r) {
-        CheckedPtr<RenderObject> n;
-        n = r->firstChildSlow();
-        if (!n)
-            break;
-        r = n;
-    }
-    return r;
+    return firstLeafChildBody().renderer();
 }
 
 RenderObject* RenderObject::lastLeafChild() const
 {
-    RenderObject* r = lastChildSlow();
-    while (r) {
-        CheckedPtr<RenderObject> n;
-        n = r->lastChildSlow();
-        if (!n)
-            break;
-        r = n;
-    }
-    return r;
+    return lastLeafChildBody().renderer();
 }
 
 RenderLayer* RenderObject::enclosingLayer() const
 {
-    for (auto& renderer : lineageOfType<RenderLayerModelObject>(*this)) {
-        if (renderer.hasLayer())
-            return renderer.layer();
-    }
-    return nullptr;
+    auto* owner = downcast<RenderLayerModelObject>(enclosingLayerOwnerBody().renderer());
+    return owner ? owner->layer() : nullptr;
 }
 
 RenderBox& RenderObject::enclosingBox() const
@@ -373,21 +299,7 @@ RenderBoxModelObject& RenderObject::enclosingBoxModelObject() const
 
 RenderBox* RenderObject::enclosingScrollableContainer() const
 {
-    // Walk up the container chain to find the scrollable container that contains
-    // this RenderObject. The important thing here is that `container()` respects
-    // the containing block chain for positioned elements. This is important because
-    // scrollable overflow does not establish a new containing block for children.
-    for (auto* candidate = container(); candidate; candidate = candidate->container()) {
-        // Currently the RenderView can look like it has scrollable overflow, but we never
-        // want to return this as our container. Instead we should use the root element.
-        if (candidate->isRenderView())
-            break;
-        if (candidate->hasPotentiallyScrollableOverflow())
-            return downcast<RenderBox>(candidate);
-    }
-
-    // If we reach the root, then the root element is the scrolling container.
-    return document().documentElement() ? document().documentElement()->renderBox() : nullptr;
+    return downcast<RenderBox>(enclosingScrollableContainerBody().renderer());
 }
 
 RenderElement* RenderObject::markContainingBlocksForLayout(RenderElement* layoutRoot)
@@ -508,14 +420,6 @@ void RenderObject::notifyInspectorOfLayoutInvalidate()
     InspectorInstrumentation::willInvalidateLayout(*this);
 }
 
-RenderBlock* RenderElement::nearestNonAnonymousContainingBlockIncludingSelf() const
-{
-    auto* renderer = const_cast<RenderElement*>(this);
-    while (renderer && (!is<RenderBlock>(*renderer) || renderer->isAnonymousBlock()))
-        renderer = renderer->containingBlock();
-    return downcast<RenderBlock>(renderer);
-}
-
 const RenderSVGModelObject* RenderObject::asRenderSVGModelObject() const
 {
     return dynamicDowncast<RenderSVGModelObject>(*this);
@@ -529,6 +433,21 @@ const RenderImage* RenderObject::asRenderImage() const
 const RenderMultiColumnFlow* RenderObject::asRenderMultiColumnFlow() const
 {
     return dynamicDowncast<RenderMultiColumnFlow>(*this);
+}
+
+const RenderBlockFlow* RenderObject::asRenderBlockFlow() const
+{
+    return dynamicDowncast<RenderBlockFlow>(*this);
+}
+
+const RenderText* RenderObject::asRenderText() const
+{
+    return dynamicDowncast<RenderText>(*this);
+}
+
+const RenderFlexibleBox* RenderObject::asRenderFlexibleBox() const
+{
+    return dynamicDowncast<RenderFlexibleBox>(*this);
 }
 
 FloatQuad RenderObject::localToAbsoluteQuadForSwift(const FloatQuad& quad) const
@@ -690,11 +609,6 @@ RenderObject::RepaintContainerStatus RenderObject::containerForRepaint() const
     return { result.flag, downcast<RenderLayerModelObject>(result.renderer()) };
 }
 
-void RenderObject::repaintUsingContainerForSwift(const RenderLayerModelObject* repaintContainer, LayoutRect rect) const
-{
-    repaintUsingContainer(repaintContainer, rect);
-}
-
 void RenderObject::repaintUsingContainer(SingleThreadWeakPtr<const RenderLayerModelObject>&& repaintContainer, const LayoutRect& r, ClipRepaintToLayer clipRepaintToLayer, RepaintRectIsPartial rectIsPartial) const
 {
     repaintUsingContainerBody(repaintContainer.get(), r, clipRepaintToLayer, rectIsPartial);
@@ -718,12 +632,6 @@ void RenderObject::repaintRectangle(LayoutRect repaintRect, ClipRepaintToLayer s
         forceRepaint,
         additionalRepaintOutsets ? OptionalLayoutBoxExtent(*additionalRepaintOutsets) : OptionalLayoutBoxExtent()
     );
-}
-
-void RenderObject::repaintRectangle(const LayoutRect& repaintRect, bool shouldClipToLayer) const
-{
-    ASSERT(isDescendantOf(&view()) || is<RenderScrollbarPart>(this));
-    repaintRectangle(repaintRect, shouldClipToLayer ? ClipRepaintToLayer::Yes : ClipRepaintToLayer::No, ForceRepaint::No);
 }
 
 auto RenderObject::localRectsForRepaint(RepaintOutlineBounds) const -> RepaintRects
@@ -872,11 +780,6 @@ RenderObject* RenderObject::columnSpannerPlaceholderForPreviousMultiColumnSet() 
         return enclosingMultiColumnFlow ? enclosingMultiColumnFlow->findColumnSpannerPlaceholder(*box) : nullptr;
     }
     return nullptr;
-}
-
-bool RenderObject::isOutlineStyleAuto() const
-{
-    return style().outlineStyle() == OutlineStyle::Auto;
 }
 
 float RenderObject::usedStyleOutlineSize() const
@@ -1501,13 +1404,6 @@ void RenderObject::setRareDataBooleanFlag(uint8_t which, bool value)
     }
 }
 
-bool RenderObject::isOutsideListMarker() const
-{
-    // An inside marker is an inline box, so a block with the ::marker style can only be an outside one.
-    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*this);
-    return blockFlow && blockFlow->style().isListMarkerStyle();
-}
-
 void RenderObject::destroy()
 {
     RELEASE_ASSERT(!m_parent);
@@ -1526,139 +1422,50 @@ void RenderObject::destroy()
     delete this;
 }
 
-Position RenderObject::positionForPoint(const LayoutPoint& point, HitTestSource source)
+void RenderObject::repaintRectangle(const LayoutRect& repaintRect, bool shouldClipToLayer) const
 {
-    return positionForPoint(point, source, nullptr).position();
+    repaintRectangleBoolSwift(repaintRect, shouldClipToLayer);
 }
 
-PositionWithAffinity RenderObject::positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*)
+Position RenderObject::positionForPoint(const LayoutPoint& point, HitTestSource source)
 {
-    return createPositionWithAffinity(caretMinOffset(), Affinity::Downstream);
+    return positionForPointSimpleSwift(point, source);
+}
+
+PositionWithAffinity RenderObject::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer* fragment)
+{
+    return positionForPointSwift(point, source, fragment);
 }
 
 VisiblePosition RenderObject::visiblePositionForPoint(const LayoutPoint& point, HitTestSource source, AllowUserSelectNone allowUserSelectNone)
 {
-    auto positionWithAffinity = positionForPoint(point, source, nullptr);
-    return VisiblePosition(positionWithAffinity.position(), positionWithAffinity.affinity(), allowUserSelectNone);
+    return visiblePositionForPointSwift(point, source, allowUserSelectNone);
+}
+
+PositionWithAffinity RenderObject::createPositionWithAffinity(const Position& position) const
+{
+    return createPositionWithAffinitySwift(position);
 }
 
 bool RenderObject::hitTest(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestFilter hitTestFilter)
 {
-    bool inside = false;
-    if (hitTestFilter != HitTestFilter::Self) {
-        // First test the foreground layer (lines and inlines).
-        inside = nodeAtPoint(request, result, locationInContainer, accumulatedOffset, HitTestAction::Foreground);
-
-        // Test floats next.
-        if (!inside)
-            inside = nodeAtPoint(request, result, locationInContainer, accumulatedOffset, HitTestAction::Float);
-
-        // Finally test to see if the mouse is in the background (within a child block's background).
-        if (!inside)
-            inside = nodeAtPoint(request, result, locationInContainer, accumulatedOffset, HitTestAction::ChildBlockBackgrounds);
-    }
-
-    // See if the mouse is inside us but not any of our descendants
-    if (hitTestFilter != HitTestFilter::Descendants && !inside)
-        inside = nodeAtPoint(request, result, locationInContainer, accumulatedOffset, HitTestAction::BlockBackground);
-
-    return inside;
+    return hitTestSwift(request, HitTestResultView(result), locationInContainer, accumulatedOffset, hitTestFilter);
 }
 
 Node* RenderObject::nodeForHitTest() const
 {
-    auto* node = this->node();
-    // If we hit the anonymous renderers inside generated content we should
-    // actually hit the generated content so walk up to the PseudoElement.
-    // A marker has no element of its own, so hitting it or its content is hitting the list item.
-    if (!node && (isOutsideListMarker() || (parent() && (parent()->isBeforeOrAfterContent() || parent()->style().isListMarkerStyle())))) {
-        for (auto* renderer = parent(); renderer && !node; renderer = renderer->parent())
-            node = renderer->element();
-    }
-    return node;
+    auto slot = nodeForHitTestBody();
+    return slot.renderer() ? (slot.flag ? downcast<RenderElement>(*slot.renderer()).element() : slot.renderer()->node()) : nullptr;
 }
 
 void RenderObject::updateHitTestResult(HitTestResult& result, const LayoutPoint& point) const
 {
-    if (result.innerNode())
-        return;
-
-    if (RefPtr node = nodeForHitTest()) {
-        result.setInnerNode(node.get());
-        if (!result.innerNonSharedNode())
-            result.setInnerNonSharedNode(node.get());
-        // Text in generated content like ::before or ::marker reports the pseudo-element of its parent.
-        result.setPseudoElementIdentifier((isRenderText() ? parent()->style() : style()).pseudoElementIdentifier());
-        result.setLocalPoint(point);
-    }
+    updateHitTestResultSwift(HitTestResultView(result), point);
 }
 
 bool RenderObject::nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& /*locationInContainer*/, const LayoutPoint& /*accumulatedOffset*/, HitTestAction)
 {
     return false;
-}
-
-PositionWithAffinity RenderObject::createPositionWithAffinity(int offset, Affinity affinity) const
-{
-    // If this is a non-anonymous renderer in an editable area, then it's simple.
-    if (RefPtr node = nonPseudoNode()) {
-        if (!node->hasEditableStyle()) {
-            // If it can be found, we prefer a visually equivalent position that is editable. 
-            Position position = makeDeprecatedLegacyPosition(node.get(), convertOffsetInTextFragmentToNodeOffset(*this, offset));
-            Position candidate = position.downstream(EditingBoundaryCrossingRule::CanCross);
-            if (protect(candidate.deprecatedNode())->hasEditableStyle())
-                return PositionWithAffinity(candidate, affinity);
-            candidate = position.upstream(EditingBoundaryCrossingRule::CanCross);
-            if (protect(candidate.deprecatedNode())->hasEditableStyle())
-                return PositionWithAffinity(candidate, affinity);
-        }
-        // FIXME: Eliminate legacy editing positions
-        return PositionWithAffinity(makeDeprecatedLegacyPosition(node.get(), convertOffsetInTextFragmentToNodeOffset(*this, offset)), affinity);
-    }
-
-    // We don't want to cross the boundary between editable and non-editable
-    // regions of the document, but that is either impossible or at least
-    // extremely unlikely in any normal case because we stop as soon as we
-    // find a single non-anonymous renderer.
-
-    // Find a nearby non-anonymous renderer.
-    CheckedPtr child = this;
-    while (CheckedPtr parent = child->parent()) {
-        // Find non-anonymous content after.
-        CheckedPtr renderer = child;
-        while ((renderer = renderer->nextInPreOrder(parent.get()))) {
-            if (RefPtr node = renderer->nonPseudoNode())
-                return PositionWithAffinity(firstPositionInOrBeforeNode(node.get()));
-        }
-
-        // Find non-anonymous content before.
-        renderer = child;
-        while ((renderer = renderer->previousInPreOrder())) {
-            if (renderer == parent)
-                break;
-            if (RefPtr node = renderer->nonPseudoNode())
-                return PositionWithAffinity(lastPositionInOrAfterNode(node.get()));
-        }
-
-        // Use the parent itself unless it too is anonymous.
-        if (RefPtr element = parent->nonPseudoElement())
-            return PositionWithAffinity(firstPositionInOrBeforeNode(element.get()));
-
-        // Repeat at the next level up.
-        child = WTF::move(parent);
-    }
-
-    // Everything was anonymous. Give up.
-    return PositionWithAffinity();
-}
-
-PositionWithAffinity RenderObject::createPositionWithAffinity(const Position& position) const
-{
-    if (position.isNotNull())
-        return PositionWithAffinity(position);
-
-    ASSERT(!node());
-    return createPositionWithAffinity(0, Affinity::Downstream);
 }
 
 CursorDirective RenderObject::getCursor(const LayoutPoint&, Cursor&) const
@@ -1671,22 +1478,27 @@ void RenderObject::setSelectionState(HighlightState state)
     m_stateBitfields.setSelectionState(state);
 }
 
+const AffineTransform& RenderObject::localToParentTransform() const
+{
+    return identity;
+}
+
 FloatRect RenderObject::objectBoundingBox() const
 {
     ASSERT_NOT_REACHED();
-    return FloatRect();
+    return { };
 }
 
 FloatRect RenderObject::strokeBoundingBox() const
 {
     ASSERT_NOT_REACHED();
-    return FloatRect();
+    return { };
 }
 
 FloatRect RenderObject::repaintRectInLocalCoordinates(RepaintRectCalculation) const
 {
     ASSERT_NOT_REACHED();
-    return FloatRect();
+    return { };
 }
 
 FloatRect RenderObject::decoratedBoundingBox() const
@@ -1697,12 +1509,7 @@ FloatRect RenderObject::decoratedBoundingBox() const
 
 AffineTransform RenderObject::localTransform() const
 {
-    return AffineTransform();
-}
-
-const AffineTransform& RenderObject::localToParentTransform() const
-{
-    return identity;
+    return { };
 }
 
 bool RenderObject::nodeAtFloatPoint(const HitTestRequest&, HitTestResult&, const FloatPoint&, HitTestAction)
@@ -1713,8 +1520,7 @@ bool RenderObject::nodeAtFloatPoint(const HitTestRequest&, HitTestResult&, const
 
 RenderFragmentedFlow* RenderObject::locateEnclosingFragmentedFlow() const
 {
-    CheckedPtr containingBlock = this->containingBlock();
-    return containingBlock ? containingBlock->enclosingFragmentedFlow() : nullptr;
+    return downcast<RenderFragmentedFlow>(locateEnclosingFragmentedFlowBody().renderer());
 }
 
 RenderObject::RareDataMap& RenderObject::rareDataMap()
@@ -1947,64 +1753,12 @@ ScrollAnchoringController* RenderObject::searchParentChainForScrollAnchoringCont
 
 void RenderObject::RepaintRects::transform(const TransformationMatrix& matrix)
 {
-    clippedOverflowRect = matrix.mapRect(clippedOverflowRect);
-    if (outlineBoundsRect)
-        *outlineBoundsRect = matrix.mapRect(*outlineBoundsRect);
+    *this = RenderObject::transformRepaintRectsSwift(*this, matrix);
 }
 
 void RenderObject::RepaintRects::transform(const TransformationMatrix& matrix, float deviceScaleFactor)
 {
-    bool identicalRects = outlineBoundsRect && *outlineBoundsRect == clippedOverflowRect;
-    clippedOverflowRect = LayoutRect(encloseRectToDevicePixels(matrix.mapRect(clippedOverflowRect), deviceScaleFactor));
-    if (identicalRects)
-        *outlineBoundsRect = clippedOverflowRect;
-    else if (outlineBoundsRect)
-        *outlineBoundsRect = LayoutRect(encloseRectToDevicePixels(matrix.mapRect(*outlineBoundsRect), deviceScaleFactor));
-}
-
-NODELETE static bool intervalsSufficientlyOverlap(int startA, int endA, int startB, int endB)
-{
-    if (endA <= startA || endB <= startB)
-        return false;
-
-    const float sufficientOverlap = .75;
-
-    int lengthA = endA - startA;
-    int lengthB = endB - startB;
-
-    int maxStart = std::max(startA, startB);
-    int minEnd = std::min(endA, endB);
-
-    if (maxStart > minEnd)
-        return false;
-
-    return minEnd - maxStart >= sufficientOverlap * std::min(lengthA, lengthB);
-}
-
-static inline void adjustLineHeightOfSelectionGeometries(Vector<SelectionGeometry>& geometries, size_t numberOfGeometries, int lineNumber, int lineTop, int lineHeight)
-{
-    ASSERT(geometries.size() >= numberOfGeometries);
-    for (size_t i = numberOfGeometries; i; ) {
-        --i;
-        if (geometries[i].lineNumber())
-            break;
-        if (geometries[i].behavior() == SelectionRenderingBehavior::UseIndividualQuads)
-            continue;
-        geometries[i].setLineNumber(lineNumber);
-        geometries[i].setLogicalTop(lineTop);
-        geometries[i].setLogicalHeight(lineHeight);
-    }
-}
-
-static SelectionGeometry coalesceSelectionGeometries(const SelectionGeometry& original, const SelectionGeometry& previous)
-{
-    SelectionGeometry result({ unionRect(previous.rect(), original.rect()) }, SelectionRenderingBehavior::CoalesceBoundingRects, original.isHorizontal(), original.pageNumber());
-    result.setDirection(original.containsStart() || original.containsEnd() ? original.direction() : previous.direction());
-    result.setContainsStart(previous.containsStart() || original.containsStart());
-    result.setContainsEnd(previous.containsEnd() || original.containsEnd());
-    result.setIsFirstOnLine(previous.isFirstOnLine() || original.isFirstOnLine());
-    result.setIsLastOnLine(previous.isLastOnLine() || original.isLastOnLine());
-    return result;
+    *this = RenderObject::transformRepaintRectsWithScaleSwift(*this, matrix, deviceScaleFactor);
 }
 
 Vector<SelectionGeometry> RenderObject::collectSelectionGeometriesWithoutUnionInteriorLines(const SimpleRange& range)
@@ -2177,40 +1931,6 @@ static void adjustTextDirectionForCoalescedGeometries(const SelectionEndpointDir
     }
 }
 
-NODELETE static bool shouldRenderSelectionOnSeparateLine(const RenderObject* currentRenderer)
-{
-    if (!currentRenderer)
-        return false;
-
-    if (currentRenderer->isOutOfFlowPositioned())
-        return true;
-
-    if (auto* blockFlow = dynamicDowncast<const RenderBlockFlow>(*currentRenderer))
-        return blockFlow->multiColumnFlow();
-
-    return false;
-}
-
-NODELETE static bool hasAncestorWithSelectionOnSeparateLine(RenderObject* descendant, const RenderObject* stayWithin)
-{
-    for (auto* current = descendant; current; current = current->parent()) {
-        if (current->isOutOfFlowPositioned())
-            return true;
-        if (current->isRenderMultiColumnFlow())
-            return true;
-        if (current == stayWithin)
-            break;
-    }
-    return false;
-}
-
-NODELETE static bool shouldRenderPreviousSelectionOnSeparateLine(RenderObject* previousRenderer, const RenderObject* stayWithin)
-{
-    if (!previousRenderer || !stayWithin)
-        return false;
-    return hasAncestorWithSelectionOnSeparateLine(previousRenderer, stayWithin);
-}
-
 static std::optional<PlatformLayerIdentifier> primaryLayerID(const RenderObject& renderer)
 {
     CheckedPtr layerRenderer = dynamicDowncast<RenderLayerModelObject>(renderer);
@@ -2252,7 +1972,7 @@ auto RenderObject::collectSelectionGeometriesInternal(const SimpleRange& range) 
             intersectingLayerIDs.append(WTF::move(*layerID));
 
         if (!separateFromPreviousLine)
-            separateFromPreviousLine = shouldRenderSelectionOnSeparateLine(renderer.get()) || shouldRenderPreviousSelectionOnSeparateLine(previousRenderer.get(), renderer->previousSibling());
+            separateFromPreviousLine = shouldRenderSelectionOnSeparateLineSwift(renderer.get()) || shouldRenderPreviousSelectionOnSeparateLineSwift(previousRenderer.get(), renderer->previousSibling());
         previousRenderer = renderer.get();
 
         // Only ask leaf render objects for their line box rects.
@@ -2311,231 +2031,14 @@ auto RenderObject::collectSelectionGeometriesInternal(const SimpleRange& range) 
             geometries.last().setIsLineBreak(true);
     }
 
-    int lineTop = std::numeric_limits<int>::max();
-    int lineBottom = std::numeric_limits<int>::min();
-    int lastLineTop = lineTop;
-    int lastLineBottom = lineBottom;
-    int lineNumber = 0;
-
-    for (size_t i = 0; i < numberOfGeometries; ++i) {
-        int currentRectTop = geometries[i].logicalTop();
-        int currentRectBottom = currentRectTop + geometries[i].logicalHeight();
-
-        if (intervalsSufficientlyOverlap(currentRectTop, currentRectBottom, lineTop, lineBottom)) {
-            // Grow the current line bounds.
-            lineTop = std::min(lineTop, currentRectTop);
-            lineBottom = std::max(lineBottom, currentRectBottom);
-            // Avoid overlap with the previous line.
-            if (!hasFlippedWritingMode)
-                lineTop = std::max(lastLineBottom, lineTop);
-            else
-                lineBottom = std::min(lastLineTop, lineBottom);
-        } else {
-            adjustLineHeightOfSelectionGeometries(geometries, i, lineNumber, lineTop, lineBottom - lineTop);
-            if (geometries[i].separateFromPreviousLine()) {
-                lastLineTop = std::numeric_limits<int>::max();
-                lastLineBottom = std::numeric_limits<int>::min();
-                lineTop = currentRectTop;
-                lineBottom = currentRectBottom;
-            } else if (!hasFlippedWritingMode) {
-                lastLineTop = lineTop;
-                if (currentRectBottom >= lastLineTop) {
-                    lastLineBottom = lineBottom;
-                    lineTop = lastLineBottom;
-                } else {
-                    lineTop = currentRectTop;
-                    lastLineBottom = std::numeric_limits<int>::min();
-                }
-                lineBottom = currentRectBottom;
-            } else {
-                lastLineBottom = lineBottom;
-                if (currentRectTop <= lastLineBottom && i && geometries[i].pageNumber() == geometries[i - 1].pageNumber()) {
-                    lastLineTop = lineTop;
-                    lineBottom = lastLineTop;
-                } else {
-                    lastLineTop = std::numeric_limits<int>::max();
-                    lineBottom = currentRectBottom;
-                }
-                lineTop = currentRectTop;
-            }
-            ++lineNumber;
-        }
-    }
-
-    adjustLineHeightOfSelectionGeometries(geometries, numberOfGeometries, lineNumber, lineTop, lineBottom - lineTop);
-
-    // When using SelectionRenderingBehavior::CoalesceBoundingRects, sort the rectangles and make sure there are no gaps.
-    //
-    // Note that for selection geometries with SelectionRenderingBehavior::UseIndividualQuads, we avoid sorting in order to
-    // preserve the fact that the resulting geometries correspond to the order in which the quads are discovered during DOM
-    // traversal. This allows us to efficiently coalesce adjacent selection quads.
-    size_t firstRectWithCurrentLineNumber = 0;
-    for (size_t currentRect = 1; currentRect < numberOfGeometries; ++currentRect) {
-        if (geometries[currentRect].lineNumber() != geometries[currentRect - 1].lineNumber()) {
-            firstRectWithCurrentLineNumber = currentRect;
-            continue;
-        }
-        if (geometries[currentRect].logicalLeft() >= geometries[currentRect - 1].logicalLeft())
-            continue;
-
-        if (geometries[currentRect].behavior() != SelectionRenderingBehavior::CoalesceBoundingRects)
-            continue;
-
-        auto selectionRect = geometries[currentRect];
-        size_t i;
-        for (i = currentRect; i > firstRectWithCurrentLineNumber && selectionRect.logicalLeft() < geometries[i - 1].logicalLeft(); --i)
-            geometries[i] = geometries[i - 1];
-        geometries[i] = selectionRect;
-    }
-
-    bool visuallyContiguousBidiTextSelection = usesVisuallyContiguousBidiTextSelection(range);
-    for (size_t j = 1; j < numberOfGeometries; ++j) {
-        if (geometries[j].lineNumber() != geometries[j - 1].lineNumber())
-            continue;
-        if (geometries[j].behavior() == SelectionRenderingBehavior::UseIndividualQuads)
-            continue;
-        auto& previousRect = geometries[j - 1];
-        bool previousRectMayNotReachRightEdge = (previousRect.direction() == TextDirection::LTR && previousRect.containsEnd()) || (previousRect.direction() == TextDirection::RTL && previousRect.containsStart());
-        if (previousRectMayNotReachRightEdge)
-            continue;
-        int adjustedWidth = geometries[j].logicalLeft() - previousRect.logicalLeft();
-        if (adjustedWidth > previousRect.logicalWidth() && (!visuallyContiguousBidiTextSelection || previousRect.direction() == geometries[j].direction()))
-            previousRect.setLogicalWidth(adjustedWidth);
-    }
-
-    int maxLineNumber = lineNumber;
-
-    // Extend rects out to edges as needed.
-    for (size_t i = 0; i < numberOfGeometries; ++i) {
-        auto& selectionGeometry = geometries[i];
-        if (!selectionGeometry.isLineBreak() && selectionGeometry.lineNumber() >= maxLineNumber)
-            continue;
-        if (selectionGeometry.behavior() == SelectionRenderingBehavior::UseIndividualQuads)
-            continue;
-        if (selectionGeometry.direction() == TextDirection::RTL && selectionGeometry.isFirstOnLine()) {
-            selectionGeometry.setLogicalWidth(selectionGeometry.logicalWidth() + selectionGeometry.logicalLeft() - selectionGeometry.minX());
-            selectionGeometry.setLogicalLeft(selectionGeometry.minX());
-        } else if (selectionGeometry.direction() == TextDirection::LTR && selectionGeometry.isLastOnLine())
-            selectionGeometry.setLogicalWidth(selectionGeometry.maxX() - selectionGeometry.logicalLeft());
-    }
-
-    return { WTF::move(geometries), maxLineNumber, hasRightToLeftText && hasLeftToRightText, WTF::move(intersectingLayerIDs) };
-}
-
-static bool coalesceSelectionGeometryWithAdjacentQuadsIfPossible(SelectionGeometry& current, const SelectionGeometry& next)
-{
-    auto nextQuad = next.quad();
-    if (nextQuad.isEmpty())
-        return true;
-
-    auto areCloseEnoughToCoalesce = [](const FloatPoint& first, const FloatPoint& second) {
-        constexpr float maxDistanceBetweenBoundaryPoints = 8;
-        return (first - second).diagonalLengthSquared() <= maxDistanceBetweenBoundaryPoints * maxDistanceBetweenBoundaryPoints;
-    };
-
-    auto currentQuad = current.quad();
-
-    if (std::abs(rotatedBoundingRectWithMinimumAngleOfRotation(currentQuad).angleInRadians - rotatedBoundingRectWithMinimumAngleOfRotation(nextQuad).angleInRadians) > radiansPerDegreeFloat)
-        return false;
-
-    if (!areCloseEnoughToCoalesce(currentQuad.p2(), nextQuad.p1()) || !areCloseEnoughToCoalesce(currentQuad.p3(), nextQuad.p4()))
-        return false;
-
-    currentQuad.setP2(nextQuad.p2());
-    currentQuad.setP3(nextQuad.p3());
-    current.setQuad(currentQuad);
-    current.setDirection(current.containsStart() || current.containsEnd() ? current.direction() : next.direction());
-    current.setContainsStart(current.containsStart() || next.containsStart());
-    current.setContainsEnd(current.containsEnd() || next.containsEnd());
-    current.setIsFirstOnLine(current.isFirstOnLine() || next.isFirstOnLine());
-    current.setIsLastOnLine(current.isLastOnLine() || next.isLastOnLine());
-    return true;
-}
-
-static bool canCoalesceGeometries(const SimpleRange& range, const SelectionGeometry& first, const SelectionGeometry& second)
-{
-    auto firstRect = first.rect();
-    auto secondRect = second.rect();
-    if (firstRect.intersects(secondRect))
-        return true;
-
-    if (first.logicalTop() == second.logicalTop() && first.isHorizontal() == second.isHorizontal() && usesVisuallyContiguousBidiTextSelection(range)) {
-        if (first.logicalLeftExtent() == second.logicalLeft())
-            return true;
-
-        if (second.logicalLeftExtent() == first.logicalLeft())
-            return true;
-    }
-
-    return false;
+    auto finalized = finalizeSelectionGeometriesSwift(geometries, hasFlippedWritingMode, usesVisuallyContiguousBidiTextSelection(range));
+    return { WTF::move(finalized.geometries), finalized.maxLineNumber, hasRightToLeftText && hasLeftToRightText, WTF::move(intersectingLayerIDs) };
 }
 
 auto RenderObject::collectSelectionGeometries(const SimpleRange& range) -> SelectionGeometries
 {
     auto [geometries, maxLineNumber, hasBidirectionalText, intersectingLayerIDs] = RenderObject::collectSelectionGeometriesInternal(range);
-    auto numberOfGeometries = geometries.size();
-
-    // Union all the rectangles on interior lines (i.e. not first or last).
-    // On first and last lines, just avoid having overlaps by merging intersecting rectangles.
-    Vector<SelectionGeometry> coalescedGeometries;
-    IntRect interiorUnionRect;
-    for (size_t i = 0; i < numberOfGeometries; ++i) {
-        auto& currentGeometry = geometries[i];
-        if (currentGeometry.behavior() == SelectionRenderingBehavior::UseIndividualQuads) {
-            if (currentGeometry.quad().isEmpty())
-                continue;
-
-            if (coalescedGeometries.isEmpty() || !coalesceSelectionGeometryWithAdjacentQuadsIfPossible(coalescedGeometries.last(), currentGeometry))
-                coalescedGeometries.append(currentGeometry);
-            continue;
-        }
-
-        if (currentGeometry.lineNumber() == 1) {
-            ASSERT(interiorUnionRect.isEmpty());
-            if (!coalescedGeometries.isEmpty()) {
-                auto& previousGeometry = coalescedGeometries.last();
-                if (canCoalesceGeometries(range, previousGeometry, currentGeometry)) {
-                    previousGeometry = coalesceSelectionGeometries(currentGeometry, previousGeometry);
-                    continue;
-                }
-            }
-            // Couldn't merge with previous rect, so just appending.
-            coalescedGeometries.append(currentGeometry);
-        } else if (currentGeometry.lineNumber() < maxLineNumber) {
-            if (interiorUnionRect.isEmpty()) {
-                // Start collecting interior rects.
-                interiorUnionRect = currentGeometry.rect();
-            } else if (!currentGeometry.separateFromPreviousLine()
-                && (interiorUnionRect.intersects(currentGeometry.rect())
-                    || interiorUnionRect.maxX() == currentGeometry.rect().x()
-                    || interiorUnionRect.maxY() == currentGeometry.rect().y()
-                    || interiorUnionRect.x() == currentGeometry.rect().maxX()
-                    || interiorUnionRect.y() == currentGeometry.rect().maxY())) {
-                // Only union the lines that are attached.
-                // For Apple Books, the interior lines may cross multiple horizontal pages.
-                interiorUnionRect.unite(currentGeometry.rect());
-            } else {
-                coalescedGeometries.append(SelectionGeometry({ interiorUnionRect }, SelectionRenderingBehavior::CoalesceBoundingRects, currentGeometry.isHorizontal(), currentGeometry.pageNumber()));
-                interiorUnionRect = currentGeometry.rect();
-            }
-        } else {
-            // Processing last line.
-            if (!interiorUnionRect.isEmpty()) {
-                coalescedGeometries.append(SelectionGeometry({ interiorUnionRect }, SelectionRenderingBehavior::CoalesceBoundingRects, currentGeometry.isHorizontal(), currentGeometry.pageNumber()));
-                interiorUnionRect = IntRect();
-            }
-
-            ASSERT(!coalescedGeometries.isEmpty());
-            auto& previousGeometry = coalescedGeometries.last();
-            if (previousGeometry.logicalTop() == currentGeometry.logicalTop() && canCoalesceGeometries(range, previousGeometry, currentGeometry)) {
-                // previousRect is also on the last line, and intersects the current one.
-                previousGeometry = coalesceSelectionGeometries(currentGeometry, previousGeometry);
-                continue;
-            }
-            // Couldn't merge with previous rect, so just appending.
-            coalescedGeometries.append(currentGeometry);
-        }
-    }
+    auto coalescedGeometries = coalesceCollectedSelectionGeometriesSwift(geometries, maxLineNumber, usesVisuallyContiguousBidiTextSelection(range));
 
     if (hasBidirectionalText) {
         auto directions = computeSelectionEndpointDirections(range);

@@ -33,6 +33,7 @@
 #include "RenderObjectEnums.h"
 #include "RenderStyleConstants.h"
 #include <wtf/OptionSet.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -52,6 +53,8 @@ public:
     const Color& color() const LIFETIME_BOUND { return m_color; }
     bool isTransparent() const { return m_isTransparent; }
     bool isPresent() const { return m_isPresent; }
+    float devicePixelRatio() const { return m_devicePixelRatio; }
+    Color colorValue() const { return m_color; }
 
     inline bool hasVisibleColorAndStyle() const { return isVisibleBorderStyle(m_style) && !m_isTransparent; }
     inline bool shouldRender() const { return m_isPresent && widthForPainting() && hasVisibleColorAndStyle(); }
@@ -61,7 +64,26 @@ public:
     NODELETE bool obscuresBackgroundEdge(float scale) const;
     NODELETE bool obscuresBackground() const;
 
+    using FloatEdges = RectEdges<float>;
+    using ColorEdges = RectEdges<Color>;
+    using BorderStyleEdges = RectEdges<BorderStyle>;
+    using BoolEdges = RectEdges<bool>;
+
+    struct DoubleBorderStripeWidths {
+        LayoutUnit outerWidth;
+        LayoutUnit innerWidth;
+    };
+
 private:
+    friend BorderEdges borderEdges(const UsedStyle&, float, RectEdges<bool>, LayoutSize, bool);
+    friend BorderEdges borderEdgesForOutline(const UsedStyle&, const Color&, BorderStyle, float);
+
+    static RectEdges<BorderEdge> makeBorderEdgesImpl(FloatEdges, ColorEdges, BorderStyleEdges, BoolEdges, BoolEdges, LayoutSize, bool, float);
+    static RectEdges<BorderEdge> borderEdgesForOutlineImpl(float, Color, BorderStyle, float);
+    static bool obscuresBackgroundEdgeImpl(BorderEdge, float);
+    static bool obscuresBackgroundImpl(BorderEdge);
+    static DoubleBorderStripeWidths doubleBorderStripeWidthsImpl(BorderEdge);
+
     inline float borderWidthInDevicePixel(int logicalPixels) const { return LayoutUnit(logicalPixels / m_devicePixelRatio).toFloat(); }
 
     Color m_color;
@@ -71,7 +93,7 @@ private:
     BorderStyle m_style { BorderStyle::Hidden };
     bool m_isTransparent { false };
     bool m_isPresent { false };
-};
+} SWIFT_PRIVATE_FILEID("WebCore/BorderShape.swift");
 
 using BorderEdges = RectEdges<BorderEdge>;
 

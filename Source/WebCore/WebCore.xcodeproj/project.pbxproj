@@ -841,7 +841,15 @@
 		9AB8AC29E7094142A8466E5E /* RenderElementLayers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE529DB816954AC98AB8DA68 /* RenderElementLayers.swift */; };
 		E42AA877345D2E2731E3681F /* RenderCoreSwiftViews.h in Headers */ = {isa = PBXBuildFile; fileRef = 4F95CD523473330589CBADD2 /* RenderCoreSwiftViews.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ADB84032E331D0107E95BA15 /* RenderLayerModelObjectInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = BC913ABD2EDF542D009E3349 /* RenderLayerModelObjectInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		E7150D6585AA278719CE30E0 /* BorderShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0B0B486A3B0F3EA56F51A2 /* BorderShape.swift */; };
+		A57327C6D36895AC0B668B9B /* BackgroundPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20FA7AB49EE9EFF6A1210EDD /* BackgroundPainter.swift */; };
+		348633329F733F9DAD264ACE /* BlockPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F301BFACAD6C91BE31A5267 /* BlockPainter.swift */; };
+		0972A6E42800B70A5BD8BBE5 /* BorderPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1702CA8F3E40F955EC91E2A6 /* BorderPainter.swift */; };
+		5960D154ED85FC28107FECF0 /* BoxDecorationPainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E974204F5C99C6DB4A525D /* BoxDecorationPainter.swift */; };
+		EC459DA9118685265032A041 /* NinePieceImagePainter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC9F607A6C3E7F0D0FA44113 /* NinePieceImagePainter.swift */; };
 		A227CEE03618B26AFA62F798 /* LayerAncestorClippingStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04C0D70B13898E48ED4E643 /* LayerAncestorClippingStack.swift */; };
+		08A3DC49E531D7EFAD0BEA4C /* RenderBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3F660B0B0C2CA87D90D934F /* RenderBlock.swift */; };
+		A1F4B8C2D9E04716B3A5C8E1 /* RenderBlockFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E5C9D3E0F15827C4B6D9F2 /* RenderBlockFlow.swift */; };
 		A1E12EFB57EFF883CF3A9684 /* RenderBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = B71A6D24CA654A5AFF24FEEB /* RenderBox.swift */; };
 		1C55C066BA66ABB16A9687CC /* RenderBoxModelObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 819790B41736D9F87D2EA889 /* RenderBoxModelObject.swift */; };
 		0552CDF453CB760F87A94F2F /* RenderGeometryMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE5E622219C7759A14BA5FC0 /* RenderGeometryMap.swift */; };
@@ -3153,7 +3161,8 @@
 		580371621A66F00A00BAF519 /* ClipRect.h in Headers */ = {isa = PBXBuildFile; fileRef = 580371601A66F00A00BAF519 /* ClipRect.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		580371641A66F1D300BAF519 /* LayerFragment.h in Headers */ = {isa = PBXBuildFile; fileRef = 580371631A66F1D300BAF519 /* LayerFragment.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		582DE3251C30C85400BE02A8 /* TextDecorationPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 582DE3231C30C85400BE02A8 /* TextDecorationPainter.h */; };
-		589556ED18D4A44000764B03 /* BorderEdge.h in Headers */ = {isa = PBXBuildFile; fileRef = 589556EC18D4A44000764B03 /* BorderEdge.h */; };
+		589556ED18D4A44000764B03 /* BorderEdge.h in Headers */ = {isa = PBXBuildFile; fileRef = 589556EC18D4A44000764B03 /* BorderEdge.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		42FC527C6A675C3154F7BF68 /* BorderShape.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F29D8732C6EFE3B00CEA122 /* BorderShape.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		58B2F9F42232D45300938D63 /* ResizeObservation.h in Headers */ = {isa = PBXBuildFile; fileRef = 58B2F9F32232D43F00938D63 /* ResizeObservation.h */; };
 		58B2F9F52232D45800938D63 /* ResizeObserver.h in Headers */ = {isa = PBXBuildFile; fileRef = 58B2F9EC2232D43B00938D63 /* ResizeObserver.h */; };
 		58B2F9F62232D45C00938D63 /* ResizeObserverCallback.h in Headers */ = {isa = PBXBuildFile; fileRef = 58B2F9F02232D43E00938D63 /* ResizeObserverCallback.h */; };
@@ -7638,16 +7647,16 @@
 		E440DF5626EB53E0004AF06B /* TextBoxPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E440DF5426EB53DF004AF06B /* TextBoxPainter.h */; };
 		E440FD5325A4AFDF00F7C849 /* StyledMarkedText.h in Headers */ = {isa = PBXBuildFile; fileRef = E440FD5125A4AFDF00F7C849 /* StyledMarkedText.h */; };
 		E44129A82C86E3D10047598D /* SVGTextBoxPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E44129A62C81E3B40047598D /* SVGTextBoxPainter.h */; };
-		E444B0A128C7437900CA560E /* BorderPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E444B0A028C7437900CA560E /* BorderPainter.h */; };
-		9E73BBA26303CDD5AC0FC2BD /* BoxDecorationPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E9EFE3E593EFEB8A7D082769 /* BoxDecorationPainter.h */; };
+		E444B0A128C7437900CA560E /* BorderPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E444B0A028C7437900CA560E /* BorderPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		9E73BBA26303CDD5AC0FC2BD /* BoxDecorationPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E9EFE3E593EFEB8A7D082769 /* BoxDecorationPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DED455D86AFC6F27CAED7FD0 /* MaskPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 67DCCCAC39DA40C5774677AC /* MaskPainter.h */; };
 		EAFC07D2A3474D9770485DDB /* BlockHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */; };
 		F92E55C5C6AE375293694BC3 /* TableHitTester.h in Headers */ = {isa = PBXBuildFile; fileRef = EF0F861A4E49AEFC67F49ECD /* TableHitTester.h */; };
 		E2DCBC42335344CF1E3576DC /* TablePainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 6455CD5D7AD6A0B89F12F372 /* TablePainter.h */; };
-		9234214D6BA65E79F2D23B59 /* PaintOrderIterator.h in Headers */ = {isa = PBXBuildFile; fileRef = 2B0934FEEB82F0746DB18450 /* PaintOrderIterator.h */; };
-		37E7335109FD761165A999E6 /* BlockPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = B141E4BFEA47122D7DBF2559 /* BlockPainter.h */; };
+		9234214D6BA65E79F2D23B59 /* PaintOrderIterator.h in Headers */ = {isa = PBXBuildFile; fileRef = 2B0934FEEB82F0746DB18450 /* PaintOrderIterator.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		37E7335109FD761165A999E6 /* BlockPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = B141E4BFEA47122D7DBF2559 /* BlockPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		D5BED17B11A73E7021AA8090 /* TextPaintStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 273211FAAB837343D620CB8D /* TextPaintStyle.h */; };
-		E444B0A928C8B19A00CA560E /* BackgroundPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E444B0A828C8B19900CA560E /* BackgroundPainter.h */; };
+		E444B0A928C8B19A00CA560E /* BackgroundPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = E444B0A828C8B19900CA560E /* BackgroundPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E44613A20CD6331000FADA75 /* HTMLAudioElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E44613900CD6331000FADA75 /* HTMLAudioElement.h */; };
 		E44613A50CD6331000FADA75 /* HTMLMediaElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E44613930CD6331000FADA75 /* HTMLMediaElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E44613A80CD6331000FADA75 /* HTMLSourceElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E44613960CD6331000FADA75 /* HTMLSourceElement.h */; };
@@ -7880,6 +7889,7 @@
 		ED2BA83C09A24B91006C0AC4 /* DocumentMarker.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2BA83B09A24B91006C0AC4 /* DocumentMarker.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EDB04F3A278E5539008D3678 /* libwebrtc.dylib in Product Dependencies */ = {isa = PBXBuildFile; fileRef = EDB04F39278E5531008D3678 /* libwebrtc.dylib */; platformFilters = (ios, macos, tvos, ); };
 		EDCBD2C43FF775B2FF40A33D /* NinePieceGeometry.h in Headers */ = {isa = PBXBuildFile; fileRef = 424D1B489B71DA74BDCDF10C /* NinePieceGeometry.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		BCEF43DD0E674012001C1287 /* NinePieceImagePainter.h in Headers */ = {isa = PBXBuildFile; fileRef = BCEF43DC0E674012001C1287 /* NinePieceImagePainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EDE3A5000C7A430600956A37 /* ColorMac.h in Headers */ = {isa = PBXBuildFile; fileRef = EDE3A4FF0C7A430600956A37 /* ColorMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EDEC98030AED7E170059137F /* WebCorePrefix.h in Headers */ = {isa = PBXBuildFile; fileRef = EDEC98020AED7E170059137F /* WebCorePrefix.h */; };
 		EE042903F1A0DE0100A1B2C3 /* JSDOMBindingFacade.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EE042901F1A0DE0100A1B2C3 /* JSDOMBindingFacade.cpp */; };
@@ -21805,7 +21815,15 @@
 		DCA9B22F8A1D41B6A0D9E699 /* RenderLayerSVGAdditions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderLayerSVGAdditions.swift; sourceTree = "<group>"; };
 		CE529DB816954AC98AB8DA68 /* RenderElementLayers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderElementLayers.swift; sourceTree = "<group>"; };
 		4F95CD523473330589CBADD2 /* RenderCoreSwiftViews.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RenderCoreSwiftViews.h; sourceTree = "<group>"; };
+		BA0B0B486A3B0F3EA56F51A2 /* BorderShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BorderShape.swift; sourceTree = "<group>"; };
+		20FA7AB49EE9EFF6A1210EDD /* BackgroundPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundPainter.swift; sourceTree = "<group>"; };
+		2F301BFACAD6C91BE31A5267 /* BlockPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockPainter.swift; sourceTree = "<group>"; };
+		1702CA8F3E40F955EC91E2A6 /* BorderPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BorderPainter.swift; sourceTree = "<group>"; };
+		B2E974204F5C99C6DB4A525D /* BoxDecorationPainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxDecorationPainter.swift; sourceTree = "<group>"; };
+		BC9F607A6C3E7F0D0FA44113 /* NinePieceImagePainter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinePieceImagePainter.swift; sourceTree = "<group>"; };
 		A04C0D70B13898E48ED4E643 /* LayerAncestorClippingStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayerAncestorClippingStack.swift; sourceTree = "<group>"; };
+		C3F660B0B0C2CA87D90D934F /* RenderBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBlock.swift; sourceTree = "<group>"; };
+		B2E5C9D3E0F15827C4B6D9F2 /* RenderBlockFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBlockFlow.swift; sourceTree = "<group>"; };
 		B71A6D24CA654A5AFF24FEEB /* RenderBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBox.swift; sourceTree = "<group>"; };
 		819790B41736D9F87D2EA889 /* RenderBoxModelObject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBoxModelObject.swift; sourceTree = "<group>"; };
 		FE5E622219C7759A14BA5FC0 /* RenderGeometryMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderGeometryMap.swift; sourceTree = "<group>"; };
@@ -29265,14 +29283,18 @@
 			children = (
 				E444B0AA28C8B1A800CA560E /* BackgroundPainter.cpp */,
 				E444B0A828C8B19900CA560E /* BackgroundPainter.h */,
+				20FA7AB49EE9EFF6A1210EDD /* BackgroundPainter.swift */,
 				3AB22090812BA6BF98DEC93D /* BlockHitTester.cpp */,
 				CFC04BA537D7C75DF1DE04B9 /* BlockHitTester.h */,
 				6A8FE8033371680FCD6A824D /* BlockPainter.cpp */,
 				B141E4BFEA47122D7DBF2559 /* BlockPainter.h */,
+				2F301BFACAD6C91BE31A5267 /* BlockPainter.swift */,
 				E444B0A228C7438400CA560E /* BorderPainter.cpp */,
 				E444B0A028C7437900CA560E /* BorderPainter.h */,
+				1702CA8F3E40F955EC91E2A6 /* BorderPainter.swift */,
 				8F270972C8C362869283E6B3 /* BoxDecorationPainter.cpp */,
 				E9EFE3E593EFEB8A7D082769 /* BoxDecorationPainter.h */,
+				B2E974204F5C99C6DB4A525D /* BoxDecorationPainter.swift */,
 				CA7E9B4824361DC5004E89F6 /* ContentfulPaintChecker.cpp */,
 				CA7E9B4724361DC5004E89F6 /* ContentfulPaintChecker.h */,
 				6FD1EBC128AEECDA00FFF5D2 /* EllipsisBoxPainter.cpp */,
@@ -29283,6 +29305,7 @@
 				67DCCCAC39DA40C5774677AC /* MaskPainter.h */,
 				BCEF43DF0E674110001C1287 /* NinePieceImagePainter.cpp */,
 				BCEF43DC0E674012001C1287 /* NinePieceImagePainter.h */,
+				BC9F607A6C3E7F0D0FA44113 /* NinePieceImagePainter.swift */,
 				E48359572ED73A1700F72EF6 /* OutlinePainter.cpp */,
 				E48359552ED73A0D00F72EF6 /* OutlinePainter.h */,
 				C11FFA7E5C09E00000000001 /* PaintClipPathScope.cpp */,
@@ -43829,6 +43852,7 @@
 				589556EC18D4A44000764B03 /* BorderEdge.h */,
 				0F29D8742C6EFE3C00CEA122 /* BorderShape.cpp */,
 				0F29D8732C6EFE3B00CEA122 /* BorderShape.h */,
+				BA0B0B486A3B0F3EA56F51A2 /* BorderShape.swift */,
 				BCEA4815097D93020094C9E4 /* BreakablePositions.cpp */,
 				BCEA4816097D93020094C9E4 /* BreakablePositions.h */,
 				E4F0BE3025710A76009E7431 /* CaretRectComputation.cpp */,
@@ -43918,6 +43942,8 @@
 				BCFB45F317D8E39200444446 /* RenderBlockFlow.h */,
 				9331BAC629EC95E000137ED2 /* RenderBlockFlowInlines.h */,
 				9331BAC029EC8D9800137ED2 /* RenderBlockInlines.h */,
+				C3F660B0B0C2CA87D90D934F /* RenderBlock.swift */,
+				B2E5C9D3E0F15827C4B6D9F2 /* RenderBlockFlow.swift */,
 				BCEA4822097D93020094C9E4 /* RenderBox.cpp */,
 				BCEA4823097D93020094C9E4 /* RenderBox.h */,
 				B71A6D24CA654A5AFF24FEEB /* RenderBox.swift */,
@@ -46261,6 +46287,7 @@
 				BC5EB5E10E81BE8700B25965 /* BorderData.h in Headers */,
 				589556ED18D4A44000764B03 /* BorderEdge.h in Headers */,
 				E444B0A128C7437900CA560E /* BorderPainter.h in Headers */,
+				42FC527C6A675C3154F7BF68 /* BorderShape.h in Headers */,
 				BC5EB5DB0E81B7EA00B25965 /* BorderValue.h in Headers */,
 				9316DE00240C64F9009340AA /* BoundaryPoint.h in Headers */,
 				27E7CA912D7572C600554A77 /* BoundaryPointInlines.h in Headers */,
@@ -49756,6 +49783,7 @@
 				41E9DCE92319CA7600F35949 /* NetworkSendQueue.h in Headers */,
 				1A7FA6190DDA3B3A0028F8A5 /* NetworkStateNotifier.h in Headers */,
 				EDCBD2C43FF775B2FF40A33D /* NinePieceGeometry.h in Headers */,
+				BCEF43DD0E674012001C1287 /* NinePieceImagePainter.h in Headers */,
 				14115B5209F84B7100CA4FC1 /* Node.h in Headers */,
 				CD06644D2E72415A00B7D658 /* NodeDocument.h in Headers */,
 				854FE7310A2297BE0058D7AD /* NodeFilter.h in Headers */,
@@ -53557,6 +53585,14 @@
 				3FA70E296FD58C1B5F656119 /* RangeResponseGenerator.swift in Sources */,
 				D0A79ED299B74E33A4B59AC9 /* ReferrerPolicy.swift in Sources */,
 				4F2A7C1E9B3D4E5F8A6C0D11 /* RegularExpressionSyntaxParser.swift in Sources */,
+				E7150D6585AA278719CE30E0 /* BorderShape.swift in Sources */,
+				A57327C6D36895AC0B668B9B /* BackgroundPainter.swift in Sources */,
+				348633329F733F9DAD264ACE /* BlockPainter.swift in Sources */,
+				0972A6E42800B70A5BD8BBE5 /* BorderPainter.swift in Sources */,
+				5960D154ED85FC28107FECF0 /* BoxDecorationPainter.swift in Sources */,
+				EC459DA9118685265032A041 /* NinePieceImagePainter.swift in Sources */,
+				08A3DC49E531D7EFAD0BEA4C /* RenderBlock.swift in Sources */,
+				A1F4B8C2D9E04716B3A5C8E1 /* RenderBlockFlow.swift in Sources */,
 				A1E12EFB57EFF883CF3A9684 /* RenderBox.swift in Sources */,
 				1C55C066BA66ABB16A9687CC /* RenderBoxModelObject.swift in Sources */,
 				9AB8AC29E7094142A8466E5E /* RenderElementLayers.swift in Sources */,

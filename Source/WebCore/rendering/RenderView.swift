@@ -325,7 +325,7 @@ extension WebCore.RenderView {
         // Always use layoutOverflowRect() to fix rdar://problem/27182267.
         // This should be cleaned up via webkit.org/b/159913 and webkit.org/b/159914.
         let repaintContainer = containerForRepaint().renderer.get()
-        repaintUsingContainerForSwift(repaintContainer, computeRectForRepaint(layoutOverflowRect(), repaintContainer))
+        repaintUsingContainerSwift(repaintContainer, computeRectForRepaint(layoutOverflowRect(), repaintContainer))
     }
 
     /// Repaints a rectangle in view coordinates, propagating to the owner renderer for subframes.

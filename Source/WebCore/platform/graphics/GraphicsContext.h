@@ -41,6 +41,7 @@
 #include <WebCore/PlatformGraphicsContext.h>
 #include <WebCore/RasterDrawingOptions.h>
 #include <WebCore/RenderingMode.h>
+#include <type_traits>
 #include <wtf/Function.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
@@ -468,12 +469,16 @@ private:
 // A GraphicsContext that C++ lends to Swift for the duration of a call. Swift cannot import
 // GraphicsContext, which is neither copyable nor movable, so it calls the members it needs here.
 // Made from a reference, so it is never null; operator* is the context.
-class LentGraphicsContext {
+class __attribute__((swift_attr("~Sendable"))) LentGraphicsContext {
 public:
-    explicit LentGraphicsContext(GraphicsContext& context LIFETIME_BOUND)
+    LentGraphicsContext() = delete;
+    SWIFT_UNAVAILABLE_IN_SWIFT explicit LentGraphicsContext(GraphicsContext& context LIFETIME_BOUND)
         : m_context(&context)
     {
     }
+    LentGraphicsContext(const LentGraphicsContext&) = default;
+    LentGraphicsContext& operator=(const LentGraphicsContext&) = delete;
+    ~LentGraphicsContext() { }
 
     SWIFT_UNAVAILABLE_IN_SWIFT GraphicsContext& operator*() const LIFETIME_BOUND
     {
@@ -485,15 +490,44 @@ public:
     bool invalidatingControlTints() const { return (**this).invalidatingControlTints(); }
     bool detectingContentfulPaint() const { return (**this).detectingContentfulPaint(); }
     bool contentfulPaintDetected() const { return (**this).contentfulPaintDetected(); }
+    void setContentfulPaintDetected() const { (**this).setContentfulPaintDetected(); }
+    bool invalidatingImagesWithAsyncDecodes() const { return (**this).invalidatingImagesWithAsyncDecodes(); }
+    RenderingMode renderingMode() const { return (**this).renderingMode(); }
     bool shouldSubpixelQuantizeFonts() const { return (**this).shouldSubpixelQuantizeFonts(); }
     void setShouldSubpixelQuantizeFonts(bool value) const { (**this).setShouldSubpixelQuantizeFonts(value); }
     float alpha() const { return (**this).alpha(); }
     void setAlpha(float alpha) const { (**this).setAlpha(alpha); }
     CompositeOperator compositeOperation() const { return (**this).compositeOperation(); }
+    void setCompositeOperation(CompositeOperator operation) const { (**this).setCompositeOperation(operation); }
     void setCompositeOperation(CompositeOperator operation, BlendMode blendMode) const { (**this).setCompositeOperation(operation, blendMode); }
+    void setFillColor(const Color& color) const { (**this).setFillColor(color); }
+    void setFillRule(WindRule rule) const { (**this).setFillRule(rule); }
+    StrokeStyle strokeStyle() const { return (**this).strokeStyle(); }
+    void setStrokeColor(const Color& color) const { (**this).setStrokeColor(color); }
+    void setStrokeStyle(StrokeStyle style) const { (**this).setStrokeStyle(style); }
+    void setStrokeThickness(float thickness) const { (**this).setStrokeThickness(thickness); }
+    void setLineDashPair(float dashLength, float gapLength, float dashOffset) const { (**this).setLineDash(DashArray { dashLength, gapLength }, dashOffset); }
+    bool shouldAntialias() const { return (**this).shouldAntialias(); }
+    void setShouldAntialias(bool antialias) const { (**this).setShouldAntialias(antialias); }
+    void setDropShadow(const GraphicsDropShadow& shadow) const { (**this).setDropShadow(shadow); }
+    void clearDropShadow() const { (**this).clearDropShadow(); }
     void save() const { (**this).save(); }
     void restore() const { (**this).restore(); }
     void clip(FloatRect rect) const { (**this).clip(rect); }
+    void clipRoundedRect(const FloatRoundedRect& rect) const { (**this).clipRoundedRect(rect); }
+    void clipPath(const Path& path, WindRule rule = WindRule::EvenOdd) const { (**this).clipPath(path, rule); }
+    void clipOut(const FloatRect& rect) const { (**this).clipOut(rect); }
+    void clipOut(const Path& path) const { (**this).clipOut(path); }
+    void clipOutRoundedRect(const FloatRoundedRect& rect) const { (**this).clipOutRoundedRect(rect); }
+    void fillRect(const FloatRect& rect, const Color& color) const { (**this).fillRect(rect, color); }
+    void fillRect(const FloatRect& rect, const Color& color, CompositeOperator op) const { (**this).fillRect(rect, color, op); }
+    void clearRect(const FloatRect& rect) const { (**this).clearRect(rect); }
+    void fillRoundedRect(const FloatRoundedRect& rect, const Color& color) const { (**this).fillRoundedRect(rect, color); }
+    void fillRectWithRoundedHole(const FloatRect& rect, const FloatRoundedRect& holeRect, const Color& color) const { (**this).fillRectWithRoundedHole(rect, holeRect, color); }
+    void fillPath(const Path& path) const { (**this).fillPath(path); }
+    void strokePath(const Path& path) const { (**this).strokePath(path); }
+    void drawRect(const FloatRect& rect, float borderThickness = 1) const { (**this).drawRect(rect, borderThickness); }
+    void drawLine(const FloatPoint& p1, const FloatPoint& p2) const { (**this).drawLine(p1, p2); }
     void translate(FloatSize size) const { (**this).translate(size); }
     void concatCTM(const AffineTransform& transform) const { (**this).concatCTM(transform); }
     void setCTM(const AffineTransform& transform) const { (**this).setCTM(transform); }
@@ -507,6 +541,7 @@ public:
 private:
     LentGraphicsContextTarget* m_context;
 } SWIFT_VIEW;
+static_assert(!std::is_trivially_destructible_v<LentGraphicsContext>);
 
 } // namespace WebCore
 
