@@ -87,7 +87,7 @@ IPC::Connection* WebSWClientConnection::messageSenderConnection() const
     return &WebProcess::singleton().ensureNetworkProcessConnection().connection();
 }
 
-void WebSWClientConnection::scheduleJobInServer(const ServiceWorkerJobData& jobData)
+void WebSWClientConnection::scheduleJobInServer(ServiceWorkerJobData jobData)
 {
     runOrDelayTaskForImport([weakThis = WeakPtr { *this }, jobData] {
         if (RefPtr protectedThis = weakThis.get())
@@ -95,8 +95,9 @@ void WebSWClientConnection::scheduleJobInServer(const ServiceWorkerJobData& jobD
     });
 }
 
-void WebSWClientConnection::finishFetchingScriptInServer(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, ServiceWorkerRegistrationKey&& registrationKey, WorkerFetchResult&& result)
+void WebSWClientConnection::finishFetchingScriptInServer(ServiceWorkerJobDataIdentifier jobDataIdentifier, ServiceWorkerRegistrationKey registrationKey, WorkerFetchResultArgument resultArg)
 {
+    auto result = resultArg.take();
     send(Messages::WebSWServerConnection::FinishFetchingScriptInServer { jobDataIdentifier, registrationKey, result });
 }
 
@@ -131,8 +132,9 @@ void WebSWClientConnection::unregisterServiceWorkerInServer(ServiceWorkerIdentif
     }
 }
 
-void WebSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegistrationIdentifier registrationIdentifier, WebCore::ServiceWorkerOrClientIdentifier documentIdentifier, CompletionHandler<void(ExceptionOr<bool>&&)>&& completionHandler)
+void WebSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegistrationIdentifier registrationIdentifier, WebCore::ServiceWorkerOrClientIdentifier documentIdentifier, ExceptionOrBoolCallbackArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::ScheduleUnregisterJobInServer { ServiceWorkerJobIdentifier::generate(), registrationIdentifier, documentIdentifier }, [completionHandler = WTF::move(completionHandler)](auto&& result) mutable {
         if (!result.has_value())
             return completionHandler(result.error().toException());
@@ -140,7 +142,7 @@ void WebSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegistrat
     });
 }
 
-void WebSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier destinationIdentifier, MessageWithMessagePorts&& message, const ServiceWorkerOrClientIdentifier& sourceIdentifier)
+void WebSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier destinationIdentifier, MessageWithMessagePorts message, ServiceWorkerOrClientIdentifier sourceIdentifier)
 {
     for (auto& port : borrow(message.transferredPorts))
         WebMessagePortChannelProvider::singleton().messagePortSentToRemote(port.first);
@@ -155,9 +157,10 @@ void WebSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier d
     send(Messages::WebSWServerConnection::PostMessageToServiceWorker { destinationIdentifier, WTF::move(message), sourceIdentifier, WTF::move(blobURLs) });
 }
 
-void WebSWClientConnection::postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationContextIdentifier, MessageWithMessagePorts&& message, ServiceWorkerData&& source, const SecurityOriginData& sourceOrigin)
+void WebSWClientConnection::postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationContextIdentifier, MessageWithPortsArg messageArg, ServiceWorkerData source, SecurityOriginData sourceOrigin)
 {
-    dispatchMessageToServiceWorkerClient(destinationContextIdentifier, WTF::move(message), WTF::move(source), sourceOrigin, { });
+    auto message = messageArg.take();
+    dispatchMessageToServiceWorkerClient(destinationContextIdentifier, WTF::move(message), WTF::move(source), sourceOrigin, CompletionHandlerCallingScope { });
 }
 
 void WebSWClientConnection::postMessageToServiceWorkerClientAndNotifyWhenDispatched(ScriptExecutionContextIdentifier destinationContextIdentifier, MessageWithMessagePorts&& message, ServiceWorkerData&& source, const SecurityOriginData& sourceOrigin, CompletionHandler<void()>&& completionHandler)
@@ -167,7 +170,7 @@ void WebSWClientConnection::postMessageToServiceWorkerClientAndNotifyWhenDispatc
     }, CompletionHandlerCallThread::AnyThread } });
 }
 
-void WebSWClientConnection::registerServiceWorkerClient(const ClientOrigin& clientOrigin, WebCore::ServiceWorkerClientData&& data, const std::optional<WebCore::ServiceWorkerRegistrationIdentifier>& controllingServiceWorkerRegistrationIdentifier, String&& userAgent)
+void WebSWClientConnection::registerServiceWorkerClient(ClientOrigin clientOrigin, WebCore::ServiceWorkerClientData data, std::optional<WebCore::ServiceWorkerRegistrationIdentifier> controllingServiceWorkerRegistrationIdentifier, String userAgent)
 {
     send(Messages::WebSWServerConnection::RegisterServiceWorkerClient { clientOrigin, data, controllingServiceWorkerRegistrationIdentifier, userAgent });
 }
@@ -177,12 +180,12 @@ void WebSWClientConnection::unregisterServiceWorkerClient(ScriptExecutionContext
     send(Messages::WebSWServerConnection::UnregisterServiceWorkerClient { contextIdentifier });
 }
 
-void WebSWClientConnection::didResolveRegistrationPromise(const ServiceWorkerRegistrationKey& key)
+void WebSWClientConnection::didResolveRegistrationPromise(ServiceWorkerRegistrationKey key)
 {
     send(Messages::WebSWServerConnection::DidResolveRegistrationPromise { key });
 }
 
-bool WebSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(const SecurityOriginData& origin) const
+bool WebSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(SecurityOriginData origin) const
 {
     if (!m_swOriginTable->isImported())
         return true;
@@ -190,8 +193,9 @@ bool WebSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(const Securi
     return m_swOriginTable->contains(origin);
 }
 
-void WebSWClientConnection::setSWOriginTableSharedMemory(SharedMemory::Handle&& handle)
+void WebSWClientConnection::setSWOriginTableSharedMemory(SharedMemoryHandleArg handleArg)
 {
+    auto handle = handleArg.take();
     m_swOriginTable->setSharedMemory(WTF::move(handle));
 }
 
@@ -202,8 +206,9 @@ void WebSWClientConnection::setSWOriginTableIsImported()
         m_tasksPendingOriginImport.takeFirst()();
 }
 
-void WebSWClientConnection::matchRegistration(SecurityOriginData&& topOrigin, const URL& clientURL, RegistrationCallback&& callback)
+void WebSWClientConnection::matchRegistration(SecurityOriginData topOrigin, URL clientURL, RegistrationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     ASSERT(isMainRunLoop());
 
     if (!mayHaveServiceWorkerRegisteredForOrigin(topOrigin)) {
@@ -229,8 +234,9 @@ void WebSWClientConnection::runOrDelayTaskForImport(Function<void()>&& task)
     m_tasksPendingOriginImport.append(WTF::move(task));
 }
 
-void WebSWClientConnection::whenRegistrationReady(const SecurityOriginData& topOrigin, const URL& clientURL, WhenRegistrationReadyCallback&& callback)
+void WebSWClientConnection::whenRegistrationReady(SecurityOriginData topOrigin, URL clientURL, WhenRegistrationReadyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::WhenRegistrationReady { topOrigin, clientURL }, [callback = WTF::move(callback)](auto result) mutable {
         if (result)
             callback(*WTF::move(result));
@@ -255,8 +261,9 @@ void WebSWClientConnection::setServiceWorkerClientIsControlled(ScriptExecutionCo
     completionHandler(false);
 }
 
-void WebSWClientConnection::getRegistrations(SecurityOriginData&& topOrigin, const URL& clientURL, GetRegistrationsCallback&& callback)
+void WebSWClientConnection::getRegistrations(SecurityOriginData topOrigin, URL clientURL, GetRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     ASSERT(isMainRunLoop());
 
     if (!mayHaveServiceWorkerRegisteredForOrigin(topOrigin)) {
@@ -289,13 +296,15 @@ void WebSWClientConnection::clear()
     m_tasksPendingOriginImport.clear();
 }
 
-void WebSWClientConnection::terminateWorkerForTesting(ServiceWorkerIdentifier identifier, CompletionHandler<void()>&& callback)
+void WebSWClientConnection::terminateWorkerForTesting(ServiceWorkerIdentifier identifier, WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::TerminateWorkerFromClient { identifier }, WTF::move(callback));
 }
 
-void WebSWClientConnection::whenServiceWorkerIsTerminatedForTesting(ServiceWorkerIdentifier identifier, CompletionHandler<void()>&& callback)
+void WebSWClientConnection::whenServiceWorkerIsTerminatedForTesting(ServiceWorkerIdentifier identifier, WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::WhenServiceWorkerIsTerminatedForTesting { identifier }, WTF::move(callback));
 }
 
@@ -305,8 +314,9 @@ void WebSWClientConnection::updateThrottleState()
     send(Messages::WebSWServerConnection::SetThrottleState { m_isThrottleable });
 }
 
-void WebSWClientConnection::storeRegistrationsOnDiskForTesting(CompletionHandler<void()>&& callback)
+void WebSWClientConnection::storeRegistrationsOnDiskForTesting(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::StoreRegistrationsOnDisk { }, WTF::move(callback));
 }
 
@@ -319,29 +329,33 @@ template<typename C, typename U> void callExceptionOrResultCallback(NOESCAPE C&&
     callback(WTF::move(*valueOrException));
 }
 
-void WebSWClientConnection::subscribeToPushService(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, const Vector<uint8_t>& applicationServerKey, SubscribeToPushServiceCallback&& callback)
+void WebSWClientConnection::subscribeToPushService(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<uint8_t> applicationServerKey, SubscribeToPushServiceCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::SubscribeToPushService { registrationIdentifier, applicationServerKey }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), std::forward<decltype(result)>(result));
     });
 }
 
-void WebSWClientConnection::unsubscribeFromPushService(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, WebCore::PushSubscriptionIdentifier subscriptionIdentifier, UnsubscribeFromPushServiceCallback&& callback)
+void WebSWClientConnection::unsubscribeFromPushService(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, WebCore::PushSubscriptionIdentifier subscriptionIdentifier, ExceptionOrBoolCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::UnsubscribeFromPushService { registrationIdentifier, subscriptionIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::getPushSubscription(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushSubscriptionCallback&& callback)
+void WebSWClientConnection::getPushSubscription(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushSubscriptionCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::GetPushSubscription { registrationIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::getPushPermissionState(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushPermissionStateCallback&& callback)
+void WebSWClientConnection::getPushPermissionState(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushPermissionStateCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::GetPushPermissionState { registrationIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         if (!result.has_value())
             return callback(result.error().toException());
@@ -350,8 +364,9 @@ void WebSWClientConnection::getPushPermissionState(WebCore::ServiceWorkerRegistr
 }
 
 #if ENABLE(NOTIFICATION_EVENT)
-void WebSWClientConnection::getNotifications(const URL& registrationURL, const String& tag, GetNotificationsCallback&& callback)
+void WebSWClientConnection::getNotifications(URL registrationURL, String tag, GetNotificationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
     if (DeprecatedGlobalSettings::builtInNotificationsEnabled()) {
         sendWithAsyncReply(Messages::WebSWServerConnection::GetNotifications { registrationURL, tag }, [callback = WTF::move(callback)](auto&& result) mutable {
@@ -369,8 +384,9 @@ void WebSWClientConnection::getNotifications(const URL& registrationURL, const S
 }
 #endif
 
-void WebSWClientConnection::enableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallback&& callback)
+void WebSWClientConnection::enableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::EnableNavigationPreload { registrationIdentifier }, [callback = WTF::move(callback)](auto&& error) mutable {
         if (error)
             return callback(error->toException());
@@ -378,8 +394,9 @@ void WebSWClientConnection::enableNavigationPreload(WebCore::ServiceWorkerRegist
     });
 }
 
-void WebSWClientConnection::disableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallback&& callback)
+void WebSWClientConnection::disableNavigationPreload(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::DisableNavigationPreload { registrationIdentifier }, [callback = WTF::move(callback)](auto&& error) mutable {
         if (error)
             return callback(error->toException());
@@ -387,8 +404,9 @@ void WebSWClientConnection::disableNavigationPreload(WebCore::ServiceWorkerRegis
     });
 }
 
-void WebSWClientConnection::setNavigationPreloadHeaderValue(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String&& headerValue, ExceptionOrVoidCallback&& callback)
+void WebSWClientConnection::setNavigationPreloadHeaderValue(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, String headerValue, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::SetNavigationPreloadHeaderValue { registrationIdentifier, headerValue }, [callback = WTF::move(callback)](auto&& error) mutable {
         if (error)
             return callback(error->toException());
@@ -396,57 +414,65 @@ void WebSWClientConnection::setNavigationPreloadHeaderValue(WebCore::ServiceWork
     });
 }
 
-void WebSWClientConnection::getNavigationPreloadState(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrNavigationPreloadStateCallback&& callback)
+void WebSWClientConnection::getNavigationPreloadState(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrNavigationPreloadStateCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::GetNavigationPreloadState { registrationIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, Vector<BackgroundFetchRequest>&& requests, BackgroundFetchOptions&& options, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void WebSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, Vector<BackgroundFetchRequest> requests, BackgroundFetchOptions options, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::StartBackgroundFetch { registrationIdentifier, backgroundFetchIdentifier, requests, options }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void WebSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::BackgroundFetchInformation { registrationIdentifier, backgroundFetchIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, BackgroundFetchIdentifiersCallback&& callback)
+void WebSWClientConnection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, BackgroundFetchIdentifiersCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::BackgroundFetchIdentifiers { registrationIdentifier }, WTF::move(callback));
 }
 
-void WebSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, AbortBackgroundFetchCallback&& callback)
+void WebSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, AbortBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::AbortBackgroundFetch { registrationIdentifier, backgroundFetchIdentifier }, WTF::move(callback));
 }
 
-void WebSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, RetrieveRecordsOptions&& recordOptions, MatchBackgroundFetchCallback&& callback)
+void WebSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, RetrieveRecordsOptions recordOptions, MatchBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::MatchBackgroundFetch { registrationIdentifier, backgroundFetchIdentifier, recordOptions }, WTF::move(callback));
 }
 
-void WebSWClientConnection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallback&& callback)
+void WebSWClientConnection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::RetrieveRecordResponse { recordIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });
 }
 
-void WebSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallback&& callback)
+void WebSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto identifier = RetrieveRecordResponseBodyCallbackIdentifier::generate();
     m_retrieveRecordResponseBodyCallbacks.add(identifier, WTF::move(callback));
     send(Messages::WebSWServerConnection::RetrieveRecordResponseBody { recordIdentifier, identifier });
 }
 
-void WebSWClientConnection::notifyRecordResponseBodyChunk(RetrieveRecordResponseBodyCallbackIdentifier identifier, IPC::SharedBufferReference&& data)
+void WebSWClientConnection::notifyRecordResponseBodyChunk(RetrieveRecordResponseBodyCallbackIdentifier identifier, IPC::SharedBufferReference data)
 {
     auto callback = m_retrieveRecordResponseBodyCallbacks.take(identifier);
     if (!callback)
@@ -458,7 +484,7 @@ void WebSWClientConnection::notifyRecordResponseBodyChunk(RetrieveRecordResponse
         m_retrieveRecordResponseBodyCallbacks.add(identifier, WTF::move(callback));
 }
 
-void WebSWClientConnection::notifyRecordResponseBodyEnd(RetrieveRecordResponseBodyCallbackIdentifier identifier, WebCore::ResourceError&& error)
+void WebSWClientConnection::notifyRecordResponseBodyEnd(RetrieveRecordResponseBodyCallbackIdentifier identifier, WebCore::ResourceError error)
 {
     if (auto callback = m_retrieveRecordResponseBodyCallbacks.take(identifier))
         callback(makeUnexpected(WTF::move(error)));
@@ -519,8 +545,9 @@ void WebSWClientConnection::focusServiceWorkerClient(ScriptExecutionContextIdent
     });
 }
 
-void WebSWClientConnection::addCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<WebCore::CookieChangeSubscription>&& subscriptions, ExceptionOrVoidCallback&& callback)
+void WebSWClientConnection::addCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<WebCore::CookieChangeSubscription> subscriptions, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::AddCookieChangeSubscriptions { registrationIdentifier, subscriptions }, [callback = WTF::move(callback)](auto&& error) mutable {
         if (error)
             return callback(error->toException());
@@ -528,8 +555,9 @@ void WebSWClientConnection::addCookieChangeSubscriptions(WebCore::ServiceWorkerR
     });
 }
 
-void WebSWClientConnection::removeCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<WebCore::CookieChangeSubscription>&& subscriptions, ExceptionOrVoidCallback&& callback)
+void WebSWClientConnection::removeCookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<WebCore::CookieChangeSubscription> subscriptions, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::RemoveCookieChangeSubscriptions { registrationIdentifier, subscriptions }, [callback = WTF::move(callback)](auto&& error) mutable {
         if (error)
             return callback(error->toException());
@@ -537,8 +565,9 @@ void WebSWClientConnection::removeCookieChangeSubscriptions(WebCore::ServiceWork
     });
 }
 
-void WebSWClientConnection::cookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallback&& callback)
+void WebSWClientConnection::cookieChangeSubscriptions(WebCore::ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     sendWithAsyncReply(Messages::WebSWServerConnection::CookieChangeSubscriptions { registrationIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callExceptionOrResultCallback(WTF::move(callback), WTF::move(result));
     });

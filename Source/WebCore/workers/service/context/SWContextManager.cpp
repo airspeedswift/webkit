@@ -50,7 +50,7 @@ SWContextManager& SWContextManager::singleton()
     return *sharedManager;
 }
 
-void SWContextManager::setConnection(Ref<Connection>&& connection)
+void SWContextManager::setConnection(RefConnection connection)
 {
     ASSERT(!m_connection || m_connection->isClosed());
     if (RefPtr connection = m_connection)
@@ -63,8 +63,9 @@ auto SWContextManager::connection() const -> Connection*
     return m_connection.get();
 }
 
-void SWContextManager::registerServiceWorkerThreadForInstall(Ref<ServiceWorkerThreadProxy>&& serviceWorkerThreadProxy, Function<void()>&& debuggerTasksStartedCallback)
+void SWContextManager::registerServiceWorkerThreadForInstall(RefServiceWorkerThreadProxy serviceWorkerThreadProxy, VoidFunctionArgument debuggerTasksStartedCallbackArg)
 {
+    auto debuggerTasksStartedCallback = debuggerTasksStartedCallbackArg.take();
     ASSERT(isMainThread());
 
     auto serviceWorkerIdentifier = serviceWorkerThreadProxy->identifier();
@@ -90,7 +91,7 @@ void SWContextManager::registerServiceWorkerThreadForInstall(Ref<ServiceWorkerTh
         m_serviceWorkerCreationCallback(serviceWorkerIdentifier.toUInt64());
 }
 
-void SWContextManager::startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier> jobDataIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, const String& exceptionMessage, bool doesHandleFetch)
+void SWContextManager::startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier> jobDataIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, String exceptionMessage, bool doesHandleFetch)
 {
     if (!exceptionMessage.isEmpty()) {
         protect(connection())->serviceWorkerFailedToStart(jobDataIdentifier, serviceWorkerIdentifier, exceptionMessage);
@@ -135,8 +136,9 @@ void SWContextManager::fireActivateEvent(ServiceWorkerIdentifier identifier)
     serviceWorker->fireActivateEvent();
 }
 
-void SWContextManager::firePushEvent(ServiceWorkerIdentifier identifier, std::optional<Vector<uint8_t>>&& data, std::optional<NotificationPayload>&& proposedPayload, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&& callback)
+void SWContextManager::firePushEvent(ServiceWorkerIdentifier identifier, OptionalByteVector data, OptionalNotificationPayload proposedPayload, PushEventCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWContextManager::firePushEvent but service worker %" PRIu64 " not found", identifier.toUInt64());
@@ -147,7 +149,7 @@ void SWContextManager::firePushEvent(ServiceWorkerIdentifier identifier, std::op
     serviceWorker->firePushEvent(WTF::move(data), WTF::move(proposedPayload), WTF::move(callback));
 }
 
-void SWContextManager::firePushSubscriptionChangeEvent(ServiceWorkerIdentifier identifier, std::optional<PushSubscriptionData>&& newSubscriptionData, std::optional<PushSubscriptionData>&& oldSubscriptionData)
+void SWContextManager::firePushSubscriptionChangeEvent(ServiceWorkerIdentifier identifier, OptionalPushSubscriptionData newSubscriptionData, OptionalPushSubscriptionData oldSubscriptionData)
 {
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker) {
@@ -158,8 +160,9 @@ void SWContextManager::firePushSubscriptionChangeEvent(ServiceWorkerIdentifier i
     serviceWorker->firePushSubscriptionChangeEvent(WTF::move(newSubscriptionData), WTF::move(oldSubscriptionData));
 }
 
-void SWContextManager::fireNotificationEvent(ServiceWorkerIdentifier identifier, NotificationData&& data, NotificationEventType eventType, CompletionHandler<void(bool)>&& callback)
+void SWContextManager::fireNotificationEvent(ServiceWorkerIdentifier identifier, NotificationData data, NotificationEventType eventType, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWContextManager::fireNotificationEvent but service worker %" PRIu64 " not found", identifier.toUInt64());
@@ -170,8 +173,9 @@ void SWContextManager::fireNotificationEvent(ServiceWorkerIdentifier identifier,
     serviceWorker->fireNotificationEvent(WTF::move(data), eventType, WTF::move(callback));
 }
 
-void SWContextManager::fireBackgroundFetchEvent(ServiceWorkerIdentifier identifier, BackgroundFetchInformation&& info, CompletionHandler<void(bool)>&& callback)
+void SWContextManager::fireBackgroundFetchEvent(ServiceWorkerIdentifier identifier, BackgroundFetchInformation info, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWContextManager::fireBackgroundFetchEvent but service worker %" PRIu64 " not found", identifier.toUInt64());
@@ -182,8 +186,9 @@ void SWContextManager::fireBackgroundFetchEvent(ServiceWorkerIdentifier identifi
     serviceWorker->fireBackgroundFetchEvent(WTF::move(info), WTF::move(callback));
 }
 
-void SWContextManager::fireBackgroundFetchClickEvent(ServiceWorkerIdentifier identifier, BackgroundFetchInformation&& info, CompletionHandler<void(bool)>&& callback)
+void SWContextManager::fireBackgroundFetchClickEvent(ServiceWorkerIdentifier identifier, BackgroundFetchInformation info, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker) {
         RELEASE_LOG_ERROR(ServiceWorker, "SWContextManager::fireBackgroundFetchClickEvent but service worker %" PRIu64 " not found", identifier.toUInt64());
@@ -194,8 +199,9 @@ void SWContextManager::fireBackgroundFetchClickEvent(ServiceWorkerIdentifier ide
     serviceWorker->fireBackgroundFetchClickEvent(WTF::move(info), WTF::move(callback));
 }
 
-void SWContextManager::terminateWorker(ServiceWorkerIdentifier identifier, Seconds timeout, Function<void()>&& completionHandler)
+void SWContextManager::terminateWorker(ServiceWorkerIdentifier identifier, Seconds timeout, VoidFunctionArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RELEASE_LOG(ServiceWorker, "SWContextManager::terminateWorker %" PRIu64, identifier.toUInt64());
 
     RefPtr<ServiceWorkerThreadProxy> serviceWorker;
@@ -242,8 +248,9 @@ void SWContextManager::forEachServiceWorker(NOESCAPE const Function<Function<voi
         worker->thread().runLoop().postTask(createTask());
 }
 
-bool SWContextManager::postTaskToServiceWorker(ServiceWorkerIdentifier identifier, Function<void(ServiceWorkerGlobalScope&)>&& task)
+bool SWContextManager::postTaskToServiceWorker(ServiceWorkerIdentifier identifier, GlobalScopeTaskArgument taskArg)
 {
+    auto task = taskArg.take();
     RefPtr serviceWorker = serviceWorkerThreadProxy(identifier);
     if (!serviceWorker)
         return false;
@@ -317,7 +324,7 @@ void SWContextManager::setInspectable(bool inspectable)
 }
 
 
-void SWContextManager::updateRegistrationState(ServiceWorkerRegistrationIdentifier identifier, ServiceWorkerRegistrationState state, const std::optional<ServiceWorkerData>& serviceWorkerData)
+void SWContextManager::updateRegistrationState(ServiceWorkerRegistrationIdentifier identifier, ServiceWorkerRegistrationState state, OptionalServiceWorkerData serviceWorkerData)
 {
     forEachServiceWorker([identifier, state, &serviceWorkerData] {
         return [identifier, state, serviceWorkerData = crossThreadCopy(serviceWorkerData)] (auto& context) mutable {

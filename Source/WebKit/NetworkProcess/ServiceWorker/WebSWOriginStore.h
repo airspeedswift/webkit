@@ -52,8 +52,8 @@ private:
 
     void sendStoreHandle(WebSWServerConnection&);
 
-    void addToStore(const WebCore::SecurityOriginData&) final;
-    void removeFromStore(const WebCore::SecurityOriginData&) final;
+    void addToStore(WebCore::SecurityOriginData) final;
+    void removeFromStore(WebCore::SecurityOriginData) final;
     void clearStore() final;
 
     // SharedStringHashStore::Client.

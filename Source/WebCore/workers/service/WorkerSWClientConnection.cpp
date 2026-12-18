@@ -33,6 +33,7 @@
 #include "CacheQueryOptions.h"
 #include "CookieChangeSubscription.h"
 #include "ExceptionOr.h"
+#include "MessageWithMessagePorts.h"
 #include "NotificationData.h"
 #include "RetrieveRecordsOptions.h"
 #include "SecurityOrigin.h"
@@ -126,8 +127,9 @@ WorkerSWClientConnection::~WorkerSWClientConnection()
         callback(Exception { ExceptionCode::AbortError, "context stopped"_s });
 }
 
-void WorkerSWClientConnection::matchRegistration(SecurityOriginData&& topOrigin, const URL& clientURL, RegistrationCallback&& callback)
+void WorkerSWClientConnection::matchRegistration(SecurityOriginData topOrigin, URL clientURL, RegistrationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_matchRegistrationRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -142,8 +144,9 @@ void WorkerSWClientConnection::matchRegistration(SecurityOriginData&& topOrigin,
     });
 }
 
-void WorkerSWClientConnection::getRegistrations(SecurityOriginData&& topOrigin, const URL& clientURL, GetRegistrationsCallback&& callback)
+void WorkerSWClientConnection::getRegistrations(SecurityOriginData topOrigin, URL clientURL, GetRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getRegistrationsRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -158,8 +161,9 @@ void WorkerSWClientConnection::getRegistrations(SecurityOriginData&& topOrigin, 
     });
 }
 
-void WorkerSWClientConnection::whenRegistrationReady(const SecurityOriginData& topOrigin, const URL& clientURL, WhenRegistrationReadyCallback&& callback)
+void WorkerSWClientConnection::whenRegistrationReady(SecurityOriginData topOrigin, URL clientURL, WhenRegistrationReadyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_whenRegistrationReadyRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -200,7 +204,7 @@ void WorkerSWClientConnection::unregisterServiceWorkerInServer(ServiceWorkerIden
     ASSERT_NOT_REACHED();
 }
 
-void WorkerSWClientConnection::didResolveRegistrationPromise(const ServiceWorkerRegistrationKey& key)
+void WorkerSWClientConnection::didResolveRegistrationPromise(ServiceWorkerRegistrationKey key)
 {
     callOnMainThread([key = crossThreadCopy(key)]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
@@ -208,7 +212,7 @@ void WorkerSWClientConnection::didResolveRegistrationPromise(const ServiceWorker
     });
 }
 
-void WorkerSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier destination, MessageWithMessagePorts&& ports, const ServiceWorkerOrClientIdentifier& source)
+void WorkerSWClientConnection::postMessageToServiceWorker(ServiceWorkerIdentifier destination, MessageWithMessagePorts ports, ServiceWorkerOrClientIdentifier source)
 {
     callOnMainThreadAndWait([&] {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
@@ -226,13 +230,13 @@ SWServerConnectionIdentifier WorkerSWClientConnection::serverConnectionIdentifie
     return *identifier;
 }
 
-bool WorkerSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(const SecurityOriginData&) const
+bool WorkerSWClientConnection::mayHaveServiceWorkerRegisteredForOrigin(SecurityOriginData) const
 {
     ASSERT_NOT_REACHED();
     return true;
 }
 
-void WorkerSWClientConnection::registerServiceWorkerClient(const ClientOrigin& clientOrigin, ServiceWorkerClientData&& data, const std::optional<ServiceWorkerRegistrationIdentifier>& identifier, String&& userAgent)
+void WorkerSWClientConnection::registerServiceWorkerClient(ClientOrigin clientOrigin, ServiceWorkerClientData data, std::optional<ServiceWorkerRegistrationIdentifier> identifier, String userAgent)
 {
     callOnMainThread([clientOrigin = clientOrigin.isolatedCopy(), data = crossThreadCopy(WTF::move(data)), identifier, userAgent = crossThreadCopy(WTF::move(userAgent))]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
@@ -248,15 +252,16 @@ void WorkerSWClientConnection::unregisterServiceWorkerClient(ScriptExecutionCont
     });
 }
 
-void WorkerSWClientConnection::finishFetchingScriptInServer(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, ServiceWorkerRegistrationKey&& registrationKey, WorkerFetchResult&& result)
+void WorkerSWClientConnection::finishFetchingScriptInServer(ServiceWorkerJobDataIdentifier jobDataIdentifier, ServiceWorkerRegistrationKey registrationKey, WorkerFetchResultArgument resultArg)
 {
+    auto result = resultArg.take();
     callOnMainThread([jobDataIdentifier, registrationKey = crossThreadCopy(WTF::move(registrationKey)), result = crossThreadCopy(WTF::move(result))]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->finishFetchingScriptInServer(jobDataIdentifier, WTF::move(registrationKey), WTF::move(result));
     });
 }
 
-void WorkerSWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier identifier, const ServiceWorkerJobData& data)
+void WorkerSWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier identifier, ServiceWorkerJobData data)
 {
     callOnMainThread([identifier, data = crossThreadCopy(data)]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
@@ -264,8 +269,9 @@ void WorkerSWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier ident
     });
 }
 
-void WorkerSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegistrationIdentifier registrationIdentifier, ServiceWorkerOrClientIdentifier contextIdentifier, CompletionHandler<void(ExceptionOr<bool>&&)>&& callback)
+void WorkerSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegistrationIdentifier registrationIdentifier, ServiceWorkerOrClientIdentifier contextIdentifier, ExceptionOrBoolCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_unregisterRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -280,13 +286,14 @@ void WorkerSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegist
     });
 }
 
-void WorkerSWClientConnection::scheduleJobInServer(const ServiceWorkerJobData&)
+void WorkerSWClientConnection::scheduleJobInServer(ServiceWorkerJobData)
 {
     ASSERT_NOT_REACHED();
 }
 
-void WorkerSWClientConnection::subscribeToPushService(ServiceWorkerRegistrationIdentifier registrationIdentifier, const Vector<uint8_t>& applicationServerKey, SubscribeToPushServiceCallback&& callback)
+void WorkerSWClientConnection::subscribeToPushService(ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<uint8_t> applicationServerKey, SubscribeToPushServiceCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_subscribeToPushServiceRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -301,8 +308,9 @@ void WorkerSWClientConnection::subscribeToPushService(ServiceWorkerRegistrationI
     });
 }
 
-void WorkerSWClientConnection::unsubscribeFromPushService(ServiceWorkerRegistrationIdentifier registrationIdentifier, PushSubscriptionIdentifier subscriptionIdentifier, UnsubscribeFromPushServiceCallback&& callback)
+void WorkerSWClientConnection::unsubscribeFromPushService(ServiceWorkerRegistrationIdentifier registrationIdentifier, PushSubscriptionIdentifier subscriptionIdentifier, ExceptionOrBoolCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_unsubscribeFromPushServiceRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -317,8 +325,9 @@ void WorkerSWClientConnection::unsubscribeFromPushService(ServiceWorkerRegistrat
     });
 }
 
-void WorkerSWClientConnection::getPushSubscription(ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushSubscriptionCallback&& callback)
+void WorkerSWClientConnection::getPushSubscription(ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushSubscriptionCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getPushSubscriptionRequests.add(requestIdentifier, WTF::move(callback));
 
@@ -333,8 +342,9 @@ void WorkerSWClientConnection::getPushSubscription(ServiceWorkerRegistrationIden
     });
 }
 
-void WorkerSWClientConnection::getPushPermissionState(ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushPermissionStateCallback&& callback)
+void WorkerSWClientConnection::getPushPermissionState(ServiceWorkerRegistrationIdentifier registrationIdentifier, GetPushPermissionStateCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getPushPermissionStateCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -350,8 +360,9 @@ void WorkerSWClientConnection::getPushPermissionState(ServiceWorkerRegistrationI
 }
 
 #if ENABLE(NOTIFICATION_EVENT)
-void WorkerSWClientConnection::getNotifications(const URL& serviceWorkerRegistrationURL, const String& tag, GetNotificationsCallback&& callback)
+void WorkerSWClientConnection::getNotifications(URL serviceWorkerRegistrationURL, String tag, GetNotificationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getNotificationsCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -367,8 +378,9 @@ void WorkerSWClientConnection::getNotifications(const URL& serviceWorkerRegistra
 }
 #endif
 
-void WorkerSWClientConnection::enableNavigationPreload(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallback&& callback)
+void WorkerSWClientConnection::enableNavigationPreload(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -383,8 +395,9 @@ void WorkerSWClientConnection::enableNavigationPreload(ServiceWorkerRegistration
     });
 }
 
-void WorkerSWClientConnection::disableNavigationPreload(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallback&& callback)
+void WorkerSWClientConnection::disableNavigationPreload(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -399,8 +412,9 @@ void WorkerSWClientConnection::disableNavigationPreload(ServiceWorkerRegistratio
     });
 }
 
-void WorkerSWClientConnection::setNavigationPreloadHeaderValue(ServiceWorkerRegistrationIdentifier registrationIdentifier, String&& headerValue, ExceptionOrVoidCallback&& callback)
+void WorkerSWClientConnection::setNavigationPreloadHeaderValue(ServiceWorkerRegistrationIdentifier registrationIdentifier, String headerValue, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -415,8 +429,9 @@ void WorkerSWClientConnection::setNavigationPreloadHeaderValue(ServiceWorkerRegi
     });
 }
 
-void WorkerSWClientConnection::getNavigationPreloadState(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrNavigationPreloadStateCallback&& callback)
+void WorkerSWClientConnection::getNavigationPreloadState(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrNavigationPreloadStateCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_navigationPreloadStateCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -431,8 +446,9 @@ void WorkerSWClientConnection::getNavigationPreloadState(ServiceWorkerRegistrati
     });
 }
 
-void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, Vector<BackgroundFetchRequest>&& requests, BackgroundFetchOptions&& options, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, Vector<BackgroundFetchRequest> requests, BackgroundFetchOptions options, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchInformationCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -447,8 +463,9 @@ void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIde
     });
 }
 
-void WorkerSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void WorkerSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchInformationCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -463,8 +480,9 @@ void WorkerSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrat
     });
 }
 
-void WorkerSWClientConnection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, BackgroundFetchIdentifiersCallback&& callback)
+void WorkerSWClientConnection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, BackgroundFetchIdentifiersCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchIdentifiersCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -479,8 +497,9 @@ void WorkerSWClientConnection::backgroundFetchIdentifiers(ServiceWorkerRegistrat
     });
 }
 
-void WorkerSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, AbortBackgroundFetchCallback&& callback)
+void WorkerSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, AbortBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_abortBackgroundFetchCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -495,8 +514,9 @@ void WorkerSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIde
     });
 }
 
-void WorkerSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, RetrieveRecordsOptions&& recordOptions, MatchBackgroundFetchCallback&& callback)
+void WorkerSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, RetrieveRecordsOptions recordOptions, MatchBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_matchBackgroundFetchCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -525,8 +545,9 @@ static ExceptionOr<ResourceResponse> fromCrossThreadData(ExceptionOr<ResourceRes
     return ResourceResponse::fromCrossThreadData(data.releaseReturnValue());
 }
 
-void WorkerSWClientConnection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallback&& callback)
+void WorkerSWClientConnection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_retrieveRecordResponseCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -541,8 +562,9 @@ void WorkerSWClientConnection::retrieveRecordResponse(BackgroundFetchRecordIdent
     });
 }
 
-void WorkerSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallback&& callback)
+void WorkerSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_retrieveRecordResponseBodyCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -573,8 +595,9 @@ void WorkerSWClientConnection::retrieveRecordResponseBody(BackgroundFetchRecordI
     });
 }
 
-void WorkerSWClientConnection::addCookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<CookieChangeSubscription>&& subscriptions, ExceptionOrVoidCallback&& callback)
+void WorkerSWClientConnection::addCookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<CookieChangeSubscription> subscriptions, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -589,8 +612,9 @@ void WorkerSWClientConnection::addCookieChangeSubscriptions(ServiceWorkerRegistr
     });
 }
 
-void WorkerSWClientConnection::removeCookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<CookieChangeSubscription>&& subscriptions, ExceptionOrVoidCallback&& callback)
+void WorkerSWClientConnection::removeCookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, Vector<CookieChangeSubscription> subscriptions, ExceptionOrVoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
@@ -605,8 +629,9 @@ void WorkerSWClientConnection::removeCookieChangeSubscriptions(ServiceWorkerRegi
     });
 }
 
-void WorkerSWClientConnection::cookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallback&& callback)
+void WorkerSWClientConnection::cookieChangeSubscriptions(ServiceWorkerRegistrationIdentifier registrationIdentifier, ExceptionOrCookieChangeSubscriptionsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_cookieChangeSubscriptionsCallback.add(requestIdentifier, WTF::move(callback));
 

@@ -26,13 +26,18 @@
 #pragma once
 
 #include "MessageReceiver.h"
+#include "SwiftStateKey.h"
 #include "WebProcessSupplement.h"
 #include <WebCore/NotificationClient.h>
+#include <WebCore/NotificationData.h>
+#include <WebCore/NotificationResources.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
+#include <WebCore/SecurityOriginData.h>
 #include <optional>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashMap.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UUID.h>
@@ -64,18 +69,18 @@ public:
 
     static ASCIILiteral supplementName();
     
-    bool show(WebCore::NotificationData&&, RefPtr<WebCore::NotificationResources>&&, WebPage*, CompletionHandler<void()>&&);
-    void cancel(WebCore::NotificationData&&, WebPage*);
+    bool show(WebCore::NotificationData, RefPtr<WebCore::NotificationResources>, WebPage*, VoidCallbackArgument);
+    void cancel(WebCore::NotificationData, WebPage*);
 
-    void requestPermission(WebCore::SecurityOriginData&&, RefPtr<WebPage>, CompletionHandler<void(bool)>&&);
+    void requestPermission(WebCore::SecurityOriginData, WebPage*, BoolCallbackArgument);
 
     // This callback comes from WebCore, not messaged from the UI process.
-    void didDestroyNotification(WebCore::NotificationData&&, WebPage*);
+    void didDestroyNotification(WebCore::NotificationData, WebPage*);
 
-    void didUpdateNotificationDecision(const String& originString, bool allowed);
+    void didUpdateNotificationDecision(String originString, bool allowed);
 
     // Looks in local cache for permission. If not found, returns DefaultDenied.
-    WebCore::NotificationClient::Permission policyForOrigin(const String& originString, WebPage* = nullptr) const;
+    WebCore::NotificationClient::Permission policyForOrigin(String originString, WebPage* = nullptr) const;
 
     void removeAllPermissionsForTesting();
 

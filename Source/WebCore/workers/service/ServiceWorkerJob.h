@@ -56,8 +56,8 @@ public:
     SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
     SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
-    void failedWithException(const Exception&);
-    void resolvedWithRegistration(ServiceWorkerRegistrationData&&, ShouldNotifyWhenResolved);
+    void failedWithException(Exception);
+    void resolvedWithRegistration(ServiceWorkerRegistrationData, ShouldNotifyWhenResolved);
     void resolvedWithUnregistrationResult(bool);
     void startScriptFetch(FetchOptions::Cache);
 
@@ -73,7 +73,7 @@ public:
 
     bool cancelPendingLoad();
 
-    WEBCORE_EXPORT static ResourceError validateServiceWorkerResponse(const ServiceWorkerJobData&, const ResourceResponse&);
+    WEBCORE_EXPORT static ResourceError validateServiceWorkerResponse(ServiceWorkerJobData, ResourceResponse);
 
     NODELETE bool isRegistering() const;
 

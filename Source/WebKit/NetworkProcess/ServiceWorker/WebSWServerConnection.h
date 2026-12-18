@@ -121,17 +121,17 @@ private:
     WebSWServerConnection(NetworkConnectionToWebProcess&, WebCore::SWServer&, IPC::Connection&, WebCore::ProcessIdentifier);
 
     // Implement SWServer::Connection (Messages to the client WebProcess)
-    void rejectJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ExceptionData&) final;
-    void resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationData&, WebCore::ShouldNotifyWhenResolved) final;
-    void resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationKey&, bool unregistrationResult) final;
-    void startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationKey&, WebCore::FetchOptions::Cache) final;
-    void updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerRegistrationState, const std::optional<WebCore::ServiceWorkerData>&) final;
+    void rejectJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ExceptionData) final;
+    void resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationData, WebCore::ShouldNotifyWhenResolved) final;
+    void resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationKey, bool unregistrationResult) final;
+    void startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationKey, WebCore::FetchOptions::Cache) final;
+    void updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerRegistrationState, WebCore::OptionalServiceWorkerData) final;
     void updateWorkerStateInClient(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerState) final;
     void fireUpdateFoundEvent(WebCore::ServiceWorkerRegistrationIdentifier) final;
     void setRegistrationLastUpdateTime(WebCore::ServiceWorkerRegistrationIdentifier, WallTime) final;
     void setRegistrationUpdateViaCache(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerUpdateViaCache) final;
-    void notifyClientsOfControllerChange(const HashSet<WebCore::ScriptExecutionContextIdentifier>& contextIdentifiers, const std::optional<WebCore::ServiceWorkerData>& newController);
-    void focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&&) final;
+    void notifyClientsOfControllerChange(WebCore::ScriptExecutionContextIdentifierSet contextIdentifiers, WebCore::OptionalServiceWorkerData newController) final;
+    void focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, WebCore::FindClientCallbackArgument) final;
 
     void scheduleJobInServer(WebCore::ServiceWorkerJobData);
 
@@ -147,10 +147,10 @@ private:
     void terminateWorkerFromClient(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&);
     void whenServiceWorkerIsTerminatedForTesting(WebCore::ServiceWorkerIdentifier, CompletionHandler<void()>&&);
 
-    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier destinationContextIdentifier, const WebCore::MessageWithMessagePorts&, WebCore::ServiceWorkerIdentifier sourceServiceWorkerIdentifier, const WebCore::SecurityOriginData&, CompletionHandlerCallingScope&& blobURLsInFlight) final;
+    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier destinationContextIdentifier, WebCore::MessageWithMessagePorts, WebCore::ServiceWorkerIdentifier sourceServiceWorkerIdentifier, WebCore::SecurityOriginData, WebCore::CompletionHandlerCallingScopeArgument blobURLsInFlight) final;
 
     void contextConnectionCreated(WebCore::SWServerToContextConnection&) final;
-    void updateBackgroundFetchRegistration(const WebCore::BackgroundFetchInformation&) final;
+    void updateBackgroundFetchRegistration(WebCore::BackgroundFetchInformation) final;
 
     bool isThrottleable() const { return m_isThrottleable; }
     bool hasMatchingClient(WebCore::RegistrableDomain) const;

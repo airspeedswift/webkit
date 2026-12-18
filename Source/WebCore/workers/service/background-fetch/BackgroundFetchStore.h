@@ -27,6 +27,7 @@
 
 #include <WebCore/ServiceWorkerRegistrationKey.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
@@ -50,16 +51,16 @@ class BackgroundFetchStore : public RefCountedAndCanMakeWeakPtr<BackgroundFetchS
 public:
     virtual ~BackgroundFetchStore() = default;
 
-    virtual void initializeFetches(const ServiceWorkerRegistrationKey&, CompletionHandler<void()>&&) = 0;
-    virtual void clearFetch(const ServiceWorkerRegistrationKey&, const String&, CompletionHandler<void()>&& = [] { }) = 0;
-    virtual void clearAllFetches(const ServiceWorkerRegistrationKey&, CompletionHandler<void()>&& = [] { }) = 0;
+    virtual void initializeFetches(ServiceWorkerRegistrationKey, WTF::MoveOnlyArgument<CompletionHandler<void()>>) = 0;
+    virtual void clearFetch(ServiceWorkerRegistrationKey, String, WTF::MoveOnlyArgument<CompletionHandler<void()>> = [] { }) = 0;
+    virtual void clearAllFetches(ServiceWorkerRegistrationKey, WTF::MoveOnlyArgument<CompletionHandler<void()>> = [] { }) = 0;
 
     enum class StoreResult : uint8_t { OK, QuotaError, InternalError };
-    virtual void storeFetch(const ServiceWorkerRegistrationKey&, const String&, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, Vector<uint8_t>&&, CompletionHandler<void(StoreResult)>&&) = 0;
-    virtual void storeFetchResponseBodyChunk(const ServiceWorkerRegistrationKey&, const String&, size_t, const SharedBuffer&, CompletionHandler<void(StoreResult)>&&) = 0;
+    virtual void storeFetch(ServiceWorkerRegistrationKey, String, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, Vector<uint8_t>, WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>>) = 0;
+    virtual void storeFetchResponseBodyChunk(ServiceWorkerRegistrationKey, String, size_t, const SharedBuffer&, WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>>) = 0;
 
     using RetrieveRecordResponseBodyCallback = Function<void(std::expected<RefPtr<SharedBuffer>, ResourceError>&&)>;
-    virtual void retrieveResponseBody(const ServiceWorkerRegistrationKey&, const String&, size_t, RetrieveRecordResponseBodyCallback&&) = 0;
+    virtual void retrieveResponseBody(ServiceWorkerRegistrationKey, String, size_t, WTF::MoveOnlyArgument<RetrieveRecordResponseBodyCallback>) = 0;
 };
 
 } // namespace WebCore

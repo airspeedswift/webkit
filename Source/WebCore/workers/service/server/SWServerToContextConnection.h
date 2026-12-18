@@ -26,16 +26,21 @@
 #pragma once
 
 #include <WebCore/BackgroundFetchFailureReason.h>
+#include <WebCore/BackgroundFetchInformation.h>
 #include <WebCore/ExceptionData.h>
+#include <WebCore/NotificationData.h>
 #include <WebCore/NotificationEventType.h>
+#include <WebCore/NotificationPayload.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
+#include <WebCore/ServiceWorkerClientData.h>
 #include <WebCore/ServiceWorkerClientQueryOptions.h>
 #include <WebCore/ServiceWorkerContextData.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/Site.h>
 #include <wtf/CheckedPtr.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/Identified.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -74,9 +79,9 @@ public:
     virtual void terminateWorker(ServiceWorkerIdentifier) = 0;
     virtual void didSaveScriptsToDisk(ServiceWorkerIdentifier, const ScriptBuffer&, const MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>& importedScripts) = 0;
     virtual void firePushEvent(ServiceWorkerIdentifier, const std::optional<Vector<uint8_t>>&, std::optional<NotificationPayload>&&, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&&) = 0;
-    virtual void fireNotificationEvent(ServiceWorkerIdentifier, const NotificationData&, NotificationEventType, CompletionHandler<void(bool)>&&) = 0;
-    virtual void fireBackgroundFetchEvent(ServiceWorkerIdentifier, const BackgroundFetchInformation&, CompletionHandler<void(bool)>&&) = 0;
-    virtual void fireBackgroundFetchClickEvent(ServiceWorkerIdentifier, const BackgroundFetchInformation&, CompletionHandler<void(bool)>&&) = 0;
+    virtual void fireNotificationEvent(ServiceWorkerIdentifier, NotificationData, NotificationEventType, BoolCompletionHandlerArgument) = 0;
+    virtual void fireBackgroundFetchEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument) = 0;
+    virtual void fireBackgroundFetchClickEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument) = 0;
     virtual ProcessIdentifier webProcessIdentifier() const = 0;
 
     // Messages back from the SW host process
@@ -86,17 +91,20 @@ public:
     WEBCORE_EXPORT void didFinishActivation(ServiceWorkerIdentifier);
     WEBCORE_EXPORT void setServiceWorkerHasPendingEvents(ServiceWorkerIdentifier, bool hasPendingEvents);
     WEBCORE_EXPORT void workerTerminated(ServiceWorkerIdentifier);
-    WEBCORE_EXPORT void matchAll(ServiceWorkerIdentifier, const ServiceWorkerClientQueryOptions&, CompletionHandler<void(Vector<WebCore::ServiceWorkerClientData>&&)>&&);
-    WEBCORE_EXPORT void claim(ServiceWorkerIdentifier, CompletionHandler<void(std::optional<ExceptionData>&&)>&&);
     // Swift names a template specialization only through a type alias.
     using ImportedScriptArgument = MoveOnlyArgument<ServiceWorkerContextData::ImportedScript>;
+    using MatchAllCallbackArgument = MoveOnlyArgument<CompletionHandler<void(Vector<WebCore::ServiceWorkerClientData>&&)>>;
+    using ClaimCallbackArgument = MoveOnlyArgument<CompletionHandler<void(std::optional<ExceptionData>&&)>>;
+    WEBCORE_EXPORT void matchAll(ServiceWorkerIdentifier, ServiceWorkerClientQueryOptions, MatchAllCallbackArgument);
+    WEBCORE_EXPORT void claim(ServiceWorkerIdentifier, ClaimCallbackArgument);
     WEBCORE_EXPORT void setScriptResource(ServiceWorkerIdentifier, URL scriptURL, ImportedScriptArgument);
     WEBCORE_EXPORT void didFailHeartBeatCheck(ServiceWorkerIdentifier);
     WEBCORE_EXPORT void setAsInspected(ServiceWorkerIdentifier, bool);
-    WEBCORE_EXPORT void findClientByVisibleIdentifier(ServiceWorkerIdentifier, const String& clientIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&&);
+    WEBCORE_EXPORT void findClientByVisibleIdentifier(ServiceWorkerIdentifier, String, FindClientCallbackArgument);
 
     using OpenWindowCallback = CompletionHandler<void(std::expected<std::optional<ServiceWorkerClientData>, ExceptionData>&&)>;
-    virtual void openWindow(ServiceWorkerIdentifier, const URL&, OpenWindowCallback&&) = 0;
+    using OpenWindowCallbackArgument = MoveOnlyArgument<OpenWindowCallback>;
+    virtual void openWindow(ServiceWorkerIdentifier, URL, OpenWindowCallback&&) = 0;
 
     const RegistrableDomain& registrableDomain() const LIFETIME_BOUND { return m_site.domain(); }
     const Site& site() const LIFETIME_BOUND { return m_site; }

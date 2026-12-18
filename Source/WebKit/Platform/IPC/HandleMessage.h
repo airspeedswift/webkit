@@ -395,6 +395,15 @@ struct MethodSignatureValidationImpl<std::tuple<MessageArgumentTypes...>, std::t
     static constexpr std::identity unwrapCompletionHandler { };
 };
 
+template<typename... MessageArgumentTypes, typename... CompletionHandlerArgumentTypes>
+struct MethodSignatureValidationImpl<std::tuple<MessageArgumentTypes...>, std::tuple<WTF::MoveOnlyArgument<CompletionHandler<void(CompletionHandlerArgumentTypes...)>>>>
+    : MethodSignatureValidationImpl<std::tuple<MessageArgumentTypes...>, std::tuple<>> {
+    using CompletionHandlerArguments = std::tuple<std::remove_cvref_t<CompletionHandlerArgumentTypes>...>;
+    using CompletionHandlerType = CompletionHandler<void(CompletionHandlerArgumentTypes...)>;
+    static constexpr std::identity wrapCompletionHandler { };
+    static constexpr std::identity unwrapCompletionHandler { };
+};
+
 // Properties, traits and conversions for Swift message handler functions
 // (exposed over Swift/C++ interop)
 template<typename... MessageArgumentTypes, typename... CompletionHandlerArgumentTypes>

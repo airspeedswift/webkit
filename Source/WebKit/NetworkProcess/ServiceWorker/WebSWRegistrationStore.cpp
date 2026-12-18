@@ -48,8 +48,9 @@ WebSWRegistrationStore::WebSWRegistrationStore(WebCore::SWServer& server, Networ
     ASSERT(RunLoop::isMain());
 }
 
-void WebSWRegistrationStore::clearAll(CompletionHandler<void()>&& callback)
+void WebSWRegistrationStore::clearAll(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_updates.clear();
     m_updateTimer.stop();
 
@@ -59,32 +60,35 @@ void WebSWRegistrationStore::clearAll(CompletionHandler<void()>&& callback)
         callback();
 }
 
-void WebSWRegistrationStore::flushChanges(CompletionHandler<void()>&& callback)
+void WebSWRegistrationStore::flushChanges(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
     if (m_updateTimer.isActive())
         m_updateTimer.stop();
 
-    updateToStorage(WTF::move(callback));
+    updateToStorage(callbackArg.take());
 }
 
-void WebSWRegistrationStore::closeFiles(CompletionHandler<void()>&& callback)
+void WebSWRegistrationStore::closeFiles(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr manager = m_manager.get())
         manager->closeServiceWorkerRegistrationFiles(WTF::move(callback));
     else
         callback();
 }
 
-void WebSWRegistrationStore::importRegistrationsForOrigin(const WebCore::SecurityOriginData& topOrigin, CompletionHandler<void(std::optional<Vector<WebCore::ServiceWorkerContextData>>&&)>&& callback)
+void WebSWRegistrationStore::importRegistrationsForOrigin(WebCore::SecurityOriginData topOrigin, ImportRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr manager = m_manager)
         manager->importServiceWorkerRegistrationsForOrigin(topOrigin, WTF::move(callback));
     else
         callback(std::nullopt);
 }
 
-void WebSWRegistrationStore::importOriginList(CompletionHandler<void(std::optional<HashSet<WebCore::ClientOrigin>>&&)>&& callback)
+void WebSWRegistrationStore::importOriginList(ImportOriginListCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr manager = m_manager)
         manager->importServiceWorkerOriginList(WTF::move(callback));
     else
@@ -97,16 +101,17 @@ void WebSWRegistrationStore::updateRegistration(const WebCore::ServiceWorkerCont
     scheduleUpdateIfNecessary();
 }
 
-void WebSWRegistrationStore::removeRegistration(const WebCore::ServiceWorkerRegistrationKey& key)
+void WebSWRegistrationStore::removeRegistration(WebCore::ServiceWorkerRegistrationKey key)
 {
     m_updates.set(key, std::nullopt);
     scheduleUpdateIfNecessary();
 }
 
-void WebSWRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, const WebCore::ServiceWorkerRegistrationKey& registrationKey, const URL& scriptURL, const Vector<URL>& importedScriptURLs, CompletionHandler<void(std::optional<WebCore::ServiceWorkerScripts>&&)>&& callback)
+void WebSWRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, WebCore::ServiceWorkerRegistrationKey registrationKey, URL scriptURL, Vector<URL> importedScriptURLs, RetrieveWorkerScriptsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr manager = m_manager.get())
-        manager->retrieveServiceWorkerScripts(identifier, registrationKey, scriptURL, Vector<URL> { importedScriptURLs }, WTF::move(callback));
+        manager->retrieveServiceWorkerScripts(identifier, registrationKey, scriptURL, WTF::move(importedScriptURLs), WTF::move(callback));
     else
         callback(std::nullopt);
 }

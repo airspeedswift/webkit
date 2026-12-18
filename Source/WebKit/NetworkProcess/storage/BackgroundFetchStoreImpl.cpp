@@ -75,9 +75,9 @@ void BackgroundFetchStoreImpl::registerFetch(const ClientOrigin& origin, const S
         iterator->value.fetchToFilenames.add(std::make_pair(key.scope().string(), backgroundFetchIdentifier), WTF::move(fetchStorageIdentifier));
 }
 
-void BackgroundFetchStoreImpl::initializeFetches(const ServiceWorkerRegistrationKey& key, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::initializeFetches(ServiceWorkerRegistrationKey key, VoidCallbackArgument callback)
 {
-    initializeFetches({ key.topOrigin(), SecurityOriginData::fromURL(key.scope()) }, WTF::move(callback));
+    initializeFetches({ key.topOrigin(), SecurityOriginData::fromURL(key.scope()) }, callback.take());
 }
 
 void BackgroundFetchStoreImpl::initializeFetches(const WebCore::ClientOrigin& origin, CompletionHandler<void()>&& callback)
@@ -143,8 +143,9 @@ void BackgroundFetchStoreImpl::initializeFetchesInternal(const WebCore::ClientOr
     });
 }
 
-void BackgroundFetchStoreImpl::clearFetch(const ServiceWorkerRegistrationKey& key, const String& identifier, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::clearFetch(ServiceWorkerRegistrationKey key, String identifier, VoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr manager = m_manager.get();
     if (!manager)
         return callback();
@@ -188,8 +189,9 @@ void BackgroundFetchStoreImpl::clearFetchInternal(const WebCore::ClientOrigin& o
     });
 }
 
-void BackgroundFetchStoreImpl::clearAllFetches(const ServiceWorkerRegistrationKey& key, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::clearAllFetches(ServiceWorkerRegistrationKey key, VoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr manager = m_manager.get();
     if (!manager)
         return callback();
@@ -237,8 +239,9 @@ void BackgroundFetchStoreImpl::clearAllFetchesInternal(const WebCore::ClientOrig
     });
 }
 
-void BackgroundFetchStoreImpl::storeFetch(const ServiceWorkerRegistrationKey& key, const String& identifier, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, Vector<uint8_t>&& fetch, CompletionHandler<void(StoreResult)>&& callback)
+void BackgroundFetchStoreImpl::storeFetch(ServiceWorkerRegistrationKey key, String identifier, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, WebCore::ServiceWorkerByteVector fetch, StoreResultCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr manager = m_manager.get();
     if (!manager)
         return callback(StoreResult::InternalError);
@@ -287,8 +290,9 @@ void BackgroundFetchStoreImpl::storeFetchInternal(const WebCore::ClientOrigin& o
     });
 }
 
-void BackgroundFetchStoreImpl::storeFetchResponseBodyChunk(const ServiceWorkerRegistrationKey& key, const String& identifier, size_t index, const SharedBuffer& data, CompletionHandler<void(StoreResult)>&& callback)
+void BackgroundFetchStoreImpl::storeFetchResponseBodyChunk(ServiceWorkerRegistrationKey key, String identifier, size_t index, const SharedBuffer& data, StoreResultCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr manager = m_manager.get();
     if (!manager)
         return callback(StoreResult::InternalError);
@@ -335,8 +339,9 @@ void BackgroundFetchStoreImpl::storeFetchResponseBodyChunkInternal(const WebCore
     });
 }
 
-void BackgroundFetchStoreImpl::retrieveResponseBody(const ServiceWorkerRegistrationKey& key, const String& identifier, size_t index, RetrieveRecordResponseBodyCallback&& callback)
+void BackgroundFetchStoreImpl::retrieveResponseBody(ServiceWorkerRegistrationKey key, String identifier, size_t index, WTF::MoveOnlyArgument<RetrieveRecordResponseBodyCallback> callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr manager = m_manager.get();
     if (!manager)
         return callback(makeUnexpected(ResourceError { errorDomainWebKitInternal, 0, { }, "Record not found"_s }));
@@ -398,16 +403,16 @@ void BackgroundFetchStoreImpl::loadAllFetches(CompletionHandler<void()>&& callba
     });
 }
 
-void BackgroundFetchStoreImpl::getAllBackgroundFetchIdentifiers(CompletionHandler<void(Vector<String>&&)>&& callback)
+void BackgroundFetchStoreImpl::getAllBackgroundFetchIdentifiers(WebCore::StringVectorCompletionHandlerArgument callback)
 {
-    loadAllFetches([protectedThis = Ref { *this }, callback = WTF::move(callback)]() mutable {
+    loadAllFetches([protectedThis = Ref { *this }, callback = callback.take()]() mutable {
         callback(copyToVector(protectedThis->m_filenameToFetch.keys()));
     });
 }
 
-void BackgroundFetchStoreImpl::getBackgroundFetchState(const String& backgroundFetchIdentifier, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&& callback)
+void BackgroundFetchStoreImpl::getBackgroundFetchState(String backgroundFetchIdentifier, StateCallbackArgument callback)
 {
-    fetchInformationFromFilename(backgroundFetchIdentifier, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = WTF::move(callback)](auto key, auto identifier) mutable {
+    fetchInformationFromFilename(backgroundFetchIdentifier, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = callback.take()](auto key, auto identifier) mutable {
         RefPtr engine = weakEngine.get();
         WeakPtr<BackgroundFetch> fetch = engine ? engine->backgroundFetch(key, identifier) : nullptr;
         if (!fetch) {
@@ -419,9 +424,9 @@ void BackgroundFetchStoreImpl::getBackgroundFetchState(const String& backgroundF
     });
 }
 
-void BackgroundFetchStoreImpl::abortBackgroundFetch(const String& filename, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::abortBackgroundFetch(String filename, VoidCallbackArgument callback)
 {
-    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = WTF::move(callback)](auto key, auto identifier) mutable {
+    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = callback.take()](auto key, auto identifier) mutable {
         RefPtr engine = weakEngine.get();
         if (engine && !identifier.isNull())
             engine->abortBackgroundFetch(key, identifier);
@@ -429,9 +434,9 @@ void BackgroundFetchStoreImpl::abortBackgroundFetch(const String& filename, Comp
     });
 }
 
-void BackgroundFetchStoreImpl::pauseBackgroundFetch(const String& filename, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::pauseBackgroundFetch(String filename, VoidCallbackArgument callback)
 {
-    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = WTF::move(callback)](auto key, auto identifier) mutable {
+    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = callback.take()](auto key, auto identifier) mutable {
         RefPtr engine = weakEngine.get();
         if (engine && !identifier.isNull())
             engine->pauseBackgroundFetch(key, identifier);
@@ -439,9 +444,9 @@ void BackgroundFetchStoreImpl::pauseBackgroundFetch(const String& filename, Comp
     });
 }
 
-void BackgroundFetchStoreImpl::resumeBackgroundFetch(const String& filename, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::resumeBackgroundFetch(String filename, VoidCallbackArgument callback)
 {
-    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = WTF::move(callback)](auto key, auto identifier) mutable {
+    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = callback.take()](auto key, auto identifier) mutable {
         RefPtr engine = weakEngine.get();
         if (engine && !identifier.isNull())
             engine->resumeBackgroundFetch(key, identifier);
@@ -449,9 +454,9 @@ void BackgroundFetchStoreImpl::resumeBackgroundFetch(const String& filename, Com
     });
 }
 
-void BackgroundFetchStoreImpl::clickBackgroundFetch(const String& filename, CompletionHandler<void()>&& callback)
+void BackgroundFetchStoreImpl::clickBackgroundFetch(String filename, VoidCallbackArgument callback)
 {
-    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = WTF::move(callback)](auto key, auto identifier) mutable {
+    fetchInformationFromFilename(filename, [weakEngine = WeakPtr { protect(m_server)->backgroundFetchEngine() }, callback = callback.take()](auto key, auto identifier) mutable {
         RefPtr engine = weakEngine.get();
         if (engine && !identifier.isNull())
             engine->clickBackgroundFetch(key, identifier);

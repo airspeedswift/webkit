@@ -47,8 +47,8 @@ public:
     virtual bool isWebSWOriginStore() const { return false; }
 
 private:
-    virtual void addToStore(const SecurityOriginData&) = 0;
-    virtual void removeFromStore(const SecurityOriginData&) = 0;
+    virtual void addToStore(SecurityOriginData) = 0;
+    virtual void removeFromStore(SecurityOriginData) = 0;
     virtual void clearStore() = 0;
 
     // Swift copies a stored HashMap before calling a const member function on it; this looks up in place.

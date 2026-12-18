@@ -46,8 +46,9 @@ BackgroundFetchEngine::BackgroundFetchEngine(SWServer& server)
 }
 
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchmanager-fetch starting from step 8.3
-void BackgroundFetchEngine::startBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, Vector<BackgroundFetchRequest>&& requests, BackgroundFetchOptions&& options, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void BackgroundFetchEngine::startBackgroundFetch(SWServerRegistration& registration, String backgroundFetchIdentifier, BackgroundFetchRequestVector requests, BackgroundFetchOptions options, SWServer::Connection::ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto iterator = m_fetches.find(registration.key());
     if (iterator == m_fetches.end()) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, requests = WTF::move(requests), options = WTF::move(options), callback = WTF::move(callback)]() mutable {
@@ -124,8 +125,9 @@ void BackgroundFetchEngine::notifyBackgroundFetchUpdate(BackgroundFetch& fetch)
     });
 }
 
-void BackgroundFetchEngine::backgroundFetchInformation(SWServerRegistration& registration, const String& backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void BackgroundFetchEngine::backgroundFetchInformation(SWServerRegistration& registration, String backgroundFetchIdentifier, SWServer::Connection::ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto iterator = m_fetches.find(registration.key());
     if (iterator == m_fetches.end()) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, callback = WTF::move(callback)]() mutable {
@@ -152,8 +154,9 @@ void BackgroundFetchEngine::backgroundFetchInformation(SWServerRegistration& reg
 }
 
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchmanager-getids
-void BackgroundFetchEngine::backgroundFetchIdentifiers(SWServerRegistration& registration, BackgroundFetchIdentifiersCallback&& callback)
+void BackgroundFetchEngine::backgroundFetchIdentifiers(SWServerRegistration& registration, StringVectorCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto iterator = m_fetches.find(registration.key());
     if (iterator == m_fetches.end()) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, callback = WTF::move(callback)]() mutable {
@@ -179,8 +182,9 @@ void BackgroundFetchEngine::backgroundFetchIdentifiers(SWServerRegistration& reg
 }
 
 // https://wicg.github.io/background-fetch/#background-fetch-registration-abort starting from step 3
-void BackgroundFetchEngine::abortBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, AbortBackgroundFetchCallback&& callback)
+void BackgroundFetchEngine::abortBackgroundFetch(SWServerRegistration& registration, String backgroundFetchIdentifier, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto iterator = m_fetches.find(registration.key());
     if (iterator == m_fetches.end()) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, callback = WTF::move(callback)]() mutable {
@@ -207,8 +211,9 @@ void BackgroundFetchEngine::abortBackgroundFetch(SWServerRegistration& registrat
 }
 
 // https://wicg.github.io/background-fetch/#dom-backgroundfetchregistration-matchall starting from step 3
-void BackgroundFetchEngine::matchBackgroundFetch(SWServerRegistration& registration, const String& backgroundFetchIdentifier, RetrieveRecordsOptions&& options, MatchBackgroundFetchCallback&& callback)
+void BackgroundFetchEngine::matchBackgroundFetch(SWServerRegistration& registration, String backgroundFetchIdentifier, RetrieveRecordsOptions options, SWServer::Connection::MatchBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto iterator = m_fetches.find(registration.key());
     if (iterator == m_fetches.end()) {
         m_store->initializeFetches(registration.key(), [weakThis = WeakPtr { *this }, registration = WeakPtr { registration }, backgroundFetchIdentifier, options = WTF::move(options), callback = WTF::move(callback)]() mutable {
@@ -255,8 +260,9 @@ void BackgroundFetchEngine::remove(SWServerRegistration& registration)
     m_store->clearAllFetches(registration.key());
 }
 
-void BackgroundFetchEngine::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallback&& callback)
+void BackgroundFetchEngine::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, SWServer::Connection::RetrieveRecordResponseCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr record = m_records.get(recordIdentifier);
     if (!record) {
         callback(makeUnexpected(ExceptionData { ExceptionCode::InvalidStateError, "Record not found"_s }));
@@ -265,8 +271,9 @@ void BackgroundFetchEngine::retrieveRecordResponse(BackgroundFetchRecordIdentifi
     record->retrieveResponse(m_store, WTF::move(callback));
 }
 
-void BackgroundFetchEngine::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallback&& callback)
+void BackgroundFetchEngine::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, SWServer::Connection::RetrieveRecordResponseBodyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr record = m_records.get(recordIdentifier);
     if (!record) {
         callback(makeUnexpected(ResourceError { errorDomainWebKitInternal, 0, { }, "Record not found"_s }));
@@ -298,13 +305,13 @@ void BackgroundFetchEngine::addFetchFromStore(std::span<const uint8_t> data, Com
     fetchMap.add(WTF::move(backgroundFetchIdentifier), fetch.releaseNonNull());
 }
 
-void BackgroundFetchEngine::abortBackgroundFetch(const ServiceWorkerRegistrationKey& key, const String& identifier)
+void BackgroundFetchEngine::abortBackgroundFetch(ServiceWorkerRegistrationKey key, String identifier)
 {
     if (RefPtr registration = m_server ? Ref { *m_server }->getRegistration(key) : nullptr)
         abortBackgroundFetch(*registration, identifier, [](auto) { });
 }
 
-void BackgroundFetchEngine::pauseBackgroundFetch(const ServiceWorkerRegistrationKey& key, const String& identifier)
+void BackgroundFetchEngine::pauseBackgroundFetch(ServiceWorkerRegistrationKey key, String identifier)
 {
     RefPtr registration = m_server ? Ref { *m_server }->getRegistration(key) : nullptr;
     if (!registration)
@@ -322,7 +329,7 @@ void BackgroundFetchEngine::pauseBackgroundFetch(const ServiceWorkerRegistration
     Ref { fetchIterator->value }->pause();
 }
 
-void BackgroundFetchEngine::resumeBackgroundFetch(const ServiceWorkerRegistrationKey& key, const String& identifier)
+void BackgroundFetchEngine::resumeBackgroundFetch(ServiceWorkerRegistrationKey key, String identifier)
 {
     RefPtr registration = m_server ? Ref { *m_server }->getRegistration(key) : nullptr;
     if (!registration)
@@ -342,7 +349,7 @@ void BackgroundFetchEngine::resumeBackgroundFetch(const ServiceWorkerRegistratio
     });
 }
 
-void BackgroundFetchEngine::clickBackgroundFetch(const ServiceWorkerRegistrationKey& key, const String& backgroundFetchIdentifier)
+void BackgroundFetchEngine::clickBackgroundFetch(ServiceWorkerRegistrationKey key, String backgroundFetchIdentifier)
 {
     RefPtr server = m_server.get();
     RefPtr registration = m_server ? server->getRegistration(key) : nullptr;

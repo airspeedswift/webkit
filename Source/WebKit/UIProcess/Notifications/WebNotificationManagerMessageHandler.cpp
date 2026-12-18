@@ -70,17 +70,17 @@ void WebNotificationManagerMessageHandler::showNotification(IPC::Connection& con
     callback();
 }
 
-void WebNotificationManagerMessageHandler::cancelNotification(WebCore::SecurityOriginData&&, const WTF::UUID& notificationID)
+void WebNotificationManagerMessageHandler::cancelNotification(WebCore::SecurityOriginData, WTF::UUID notificationID)
 {
     WebKit::webNotificationMessageHandlerCancel(this, notificationID);
 }
 
-void WebNotificationManagerMessageHandler::clearNotifications(const Vector<WTF::UUID>& notificationIDs)
+void WebNotificationManagerMessageHandler::clearNotifications(NotificationUUIDVector notificationIDs)
 {
     handleClear(notificationIDs);
 }
 
-void WebNotificationManagerMessageHandler::didDestroyNotification(const WTF::UUID& notificationID)
+void WebNotificationManagerMessageHandler::didDestroyNotification(WTF::UUID notificationID)
 {
     WebKit::webNotificationMessageHandlerDidDestroy(this, notificationID);
 }

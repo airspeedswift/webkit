@@ -25,9 +25,14 @@
 
 #pragma once
 
+#include <wtf/CompletionHandler.h>
 #include <wtf/ObjectIdentifier.h>
+#include <wtf/RefCountable.h>
 
 namespace WebKit {
+
+using VoidCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+using BoolCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(bool)>>;
 
 enum class SwiftStateKeyType { };
 

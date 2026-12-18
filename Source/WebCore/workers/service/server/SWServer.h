@@ -25,11 +25,17 @@
 
 #pragma once
 
+#include <WebCore/BackgroundFetchInformation.h>
+#include <WebCore/BackgroundFetchOptions.h>
 #include <WebCore/BackgroundFetchRecordIdentifier.h>
+#include <WebCore/BackgroundFetchRecordInformation.h>
+#include <WebCore/BackgroundFetchRequest.h>
 #include <WebCore/BackgroundFetchStore.h>
 #include <WebCore/ClientOrigin.h>
+#include <WebCore/NotificationData.h>
 #include <WebCore/NotificationPayload.h>
 #include <WebCore/PageIdentifier.h>
+#include <WebCore/ResourceRequest.h>
 #include <WebCore/SWServerDelegate.h>
 #include <WebCore/SWServerWorker.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
@@ -41,6 +47,7 @@
 #include <WebCore/ServiceWorkerRegistrationData.h>
 #include <WebCore/ServiceWorkerRegistrationKey.h>
 #include <WebCore/ServiceWorkerTypes.h>
+#include <WebCore/WorkerFetchResult.h>
 #include <WebCore/WorkerThreadMode.h>
 #include <pal/SessionID.h>
 #include <wtf/CompletionHandler.h>
@@ -88,6 +95,8 @@ template<typename> class ExceptionOr;
 
 // Swift names a template specialization only through a type alias; these are the ones SWServer.swift's members take or return.
 using RefSWServerRegistration = Ref<SWServerRegistration>;
+using OptionalBool = std::optional<bool>;
+using OptionalNotificationPayload = std::optional<NotificationPayload>;
 
 class SWIFT_PRIVATE_FILEID("WebCore/SWServer.swift") SWServer : public RefCountedAndCanMakeWeakPtr<SWServer> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(SWServer, WEBCORE_EXPORT);
@@ -101,34 +110,34 @@ public:
         using Identifier = SWServerConnectionIdentifier;
         Identifier identifier() const { return m_identifier; }
 
-        WEBCORE_EXPORT void didResolveRegistrationPromise(const ServiceWorkerRegistrationKey&);
-        WEBCORE_EXPORT void doRegistrationMatching(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<ServiceWorkerRegistrationData>&&)>&&);
+        WEBCORE_EXPORT void didResolveRegistrationPromise(ServiceWorkerRegistrationKey);
+        using OptionalRegistrationDataCallbackArgument = MoveOnlyArgument<CompletionHandler<void(std::optional<ServiceWorkerRegistrationData>&&)>>;
+        WEBCORE_EXPORT void doRegistrationMatching(SecurityOriginData, URL, OptionalRegistrationDataCallbackArgument);
         void resolveRegistrationReadyRequests(SWServerRegistration&);
 
         using ExceptionOrBackgroundFetchInformationCallback = CompletionHandler<void(std::expected<std::optional<BackgroundFetchInformation>, ExceptionData>&&)>;
-        WEBCORE_EXPORT void startBackgroundFetch(ServiceWorkerRegistrationIdentifier, const String&, Vector<BackgroundFetchRequest>&&, BackgroundFetchOptions&&, ExceptionOrBackgroundFetchInformationCallback&&);
-        WEBCORE_EXPORT void backgroundFetchInformation(ServiceWorkerRegistrationIdentifier, const String&, ExceptionOrBackgroundFetchInformationCallback&&);
-        using BackgroundFetchIdentifiersCallback = CompletionHandler<void(Vector<String>&&)>;
-        WEBCORE_EXPORT void backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier, BackgroundFetchIdentifiersCallback&&);
-        using AbortBackgroundFetchCallback = CompletionHandler<void(bool)>;
-        WEBCORE_EXPORT void abortBackgroundFetch(ServiceWorkerRegistrationIdentifier, const String&, AbortBackgroundFetchCallback&&);
-        using MatchBackgroundFetchCallback = CompletionHandler<void(Vector<BackgroundFetchRecordInformation>&&)>;
-        WEBCORE_EXPORT void matchBackgroundFetch(ServiceWorkerRegistrationIdentifier, const String&, RetrieveRecordsOptions&&, MatchBackgroundFetchCallback&&);
-        using RetrieveRecordResponseCallback = CompletionHandler<void(std::expected<ResourceResponse, ExceptionData>&&)>;
-        WEBCORE_EXPORT void retrieveRecordResponse(BackgroundFetchRecordIdentifier, RetrieveRecordResponseCallback&&);
-        using RetrieveRecordResponseBodyCallback = Function<void(std::expected<RefPtr<SharedBuffer>, ResourceError>&&)>;
-        WEBCORE_EXPORT void retrieveRecordResponseBody(BackgroundFetchRecordIdentifier, RetrieveRecordResponseBodyCallback&&);
+        using ExceptionOrBackgroundFetchInformationCallbackArgument = MoveOnlyArgument<ExceptionOrBackgroundFetchInformationCallback>;
+        WEBCORE_EXPORT void startBackgroundFetch(ServiceWorkerRegistrationIdentifier, String, Vector<BackgroundFetchRequest>, BackgroundFetchOptions, ExceptionOrBackgroundFetchInformationCallbackArgument);
+        WEBCORE_EXPORT void backgroundFetchInformation(ServiceWorkerRegistrationIdentifier, String, ExceptionOrBackgroundFetchInformationCallbackArgument);
+        WEBCORE_EXPORT void backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier, StringVectorCompletionHandlerArgument);
+        WEBCORE_EXPORT void abortBackgroundFetch(ServiceWorkerRegistrationIdentifier, String, BoolCompletionHandlerArgument);
+        using MatchBackgroundFetchCallbackArgument = MoveOnlyArgument<CompletionHandler<void(Vector<BackgroundFetchRecordInformation>&&)>>;
+        WEBCORE_EXPORT void matchBackgroundFetch(ServiceWorkerRegistrationIdentifier, String, RetrieveRecordsOptions, MatchBackgroundFetchCallbackArgument);
+        using RetrieveRecordResponseCallbackArgument = MoveOnlyArgument<CompletionHandler<void(std::expected<ResourceResponse, ExceptionData>&&)>>;
+        WEBCORE_EXPORT void retrieveRecordResponse(BackgroundFetchRecordIdentifier, RetrieveRecordResponseCallbackArgument);
+        using RetrieveRecordResponseBodyCallbackArgument = MoveOnlyArgument<Function<void(std::expected<RefPtr<SharedBuffer>, ResourceError>&&)>>;
+        WEBCORE_EXPORT void retrieveRecordResponseBody(BackgroundFetchRecordIdentifier, RetrieveRecordResponseBodyCallbackArgument);
 
         // Messages to the client WebProcess
-        virtual void updateRegistrationStateInClient(ServiceWorkerRegistrationIdentifier, ServiceWorkerRegistrationState, const std::optional<ServiceWorkerData>&) = 0;
+        virtual void updateRegistrationStateInClient(ServiceWorkerRegistrationIdentifier, ServiceWorkerRegistrationState, OptionalServiceWorkerData) = 0;
         virtual void updateWorkerStateInClient(ServiceWorkerIdentifier, ServiceWorkerState) = 0;
         virtual void fireUpdateFoundEvent(ServiceWorkerRegistrationIdentifier) = 0;
         virtual void setRegistrationLastUpdateTime(ServiceWorkerRegistrationIdentifier, WallTime) = 0;
         virtual void setRegistrationUpdateViaCache(ServiceWorkerRegistrationIdentifier, ServiceWorkerUpdateViaCache) = 0;
-        virtual void notifyClientsOfControllerChange(const HashSet<ScriptExecutionContextIdentifier>& contextIdentifiers, const std::optional<ServiceWorkerData>& newController) = 0;
-        virtual void postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier, const MessageWithMessagePorts&, ServiceWorkerIdentifier, const SecurityOriginData& sourceOrigin, CompletionHandlerCallingScope&& messageDispatched) = 0;
-        virtual void focusServiceWorkerClient(ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<ServiceWorkerClientData>&&)>&&) = 0;
-        virtual void updateBackgroundFetchRegistration(const BackgroundFetchInformation&) = 0;
+        virtual void notifyClientsOfControllerChange(ScriptExecutionContextIdentifierSet contextIdentifiers, OptionalServiceWorkerData newController) = 0;
+        virtual void postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier, MessageWithMessagePorts, ServiceWorkerIdentifier, SecurityOriginData sourceOrigin, CompletionHandlerCallingScopeArgument messageDispatched) = 0;
+        virtual void focusServiceWorkerClient(ScriptExecutionContextIdentifier, FindClientCallbackArgument) = 0;
+        virtual void updateBackgroundFetchRegistration(BackgroundFetchInformation) = 0;
 
         virtual void contextConnectionCreated(SWServerToContextConnection&) = 0;
 
@@ -137,24 +146,27 @@ public:
 
         virtual bool isWebSWServerConnection() const { return false; }
 
+        using WorkerFetchResultArgument = MoveOnlyArgument<WorkerFetchResult>;
+
+        WEBCORE_EXPORT void whenRegistrationReady(SecurityOriginData, URL, OptionalRegistrationDataCallbackArgument);
+
     protected:
         WEBCORE_EXPORT Connection(SWServer&, Identifier);
 
-        WEBCORE_EXPORT void finishFetchingScriptInServer(const ServiceWorkerJobDataIdentifier&, const ServiceWorkerRegistrationKey&, WorkerFetchResult&&);
+        WEBCORE_EXPORT void finishFetchingScriptInServer(ServiceWorkerJobDataIdentifier, ServiceWorkerRegistrationKey, WorkerFetchResultArgument);
         WEBCORE_EXPORT void addServiceWorkerRegistrationInServer(ServiceWorkerRegistrationIdentifier);
         WEBCORE_EXPORT void removeServiceWorkerRegistrationInServer(ServiceWorkerRegistrationIdentifier);
         WEBCORE_EXPORT void registerServiceWorkerInServer(ServiceWorkerIdentifier);
         WEBCORE_EXPORT void unregisterServiceWorkerInServer(ServiceWorkerIdentifier);
-        WEBCORE_EXPORT void whenRegistrationReady(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<ServiceWorkerRegistrationData>&&)>&&);
 
-        WEBCORE_EXPORT void storeRegistrationsOnDisk(CompletionHandler<void()>&&);
+        WEBCORE_EXPORT void storeRegistrationsOnDisk(VoidCompletionHandlerArgument);
 
     private:
         // Messages to the client WebProcess
-        virtual void rejectJobInClient(ServiceWorkerJobIdentifier, const ExceptionData&) = 0;
-        virtual void resolveRegistrationJobInClient(ServiceWorkerJobIdentifier, const ServiceWorkerRegistrationData&, ShouldNotifyWhenResolved) = 0;
-        virtual void resolveUnregistrationJobInClient(ServiceWorkerJobIdentifier, const ServiceWorkerRegistrationKey&, bool registrationResult) = 0;
-        virtual void startScriptFetchInClient(ServiceWorkerJobIdentifier, const ServiceWorkerRegistrationKey&, FetchOptions::Cache) = 0;
+        virtual void rejectJobInClient(ServiceWorkerJobIdentifier, ExceptionData) = 0;
+        virtual void resolveRegistrationJobInClient(ServiceWorkerJobIdentifier, ServiceWorkerRegistrationData, ShouldNotifyWhenResolved) = 0;
+        virtual void resolveUnregistrationJobInClient(ServiceWorkerJobIdentifier, ServiceWorkerRegistrationKey, bool registrationResult) = 0;
+        virtual void startScriptFetchInClient(ServiceWorkerJobIdentifier, ServiceWorkerRegistrationKey, FetchOptions::Cache) = 0;
 
         struct RegistrationReadyRequest {
             SecurityOriginData topOrigin;
@@ -170,15 +182,21 @@ public:
     using RefConnection = Ref<Connection>;
     using ServiceWorkerClientPendingMessages = Vector<ServiceWorkerClientPendingMessage>;
     using OptionalServiceWorkerClientData = std::optional<ServiceWorkerClientData>;
+    using GetRegistrationsCallbackArgument = MoveOnlyArgument<CompletionHandler<void(Vector<ServiceWorkerRegistrationData>&&)>>;
+    using RunServiceWorkerCallback = Function<void(SWServerToContextConnection*)>;
+    using RunServiceWorkerCallbackArgument = MoveOnlyArgument<RunServiceWorkerCallback>;
+    using GetOriginsWithRegistrationsCallbackArgument = MoveOnlyArgument<CompletionHandler<void(const HashSet<SecurityOriginData>&)>>;
+    using GetAllOriginsCallbackArgument = MoveOnlyArgument<CompletionHandler<void(HashSet<ClientOrigin>&&)>>;
+    using ProcessPushMessageCallbackArgument = MoveOnlyArgument<CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>>;
 
     WEBCORE_EXPORT static Ref<SWServer> create(SWServerDelegate&, Ref<SWOriginStore>&&, bool processTerminationDelayEnabled, String&& registrationDatabaseDirectory, PAL::SessionID, bool shouldRunServiceWorkersOnMainThreadForTesting, bool hasServiceWorkerEntitlement, std::optional<unsigned> overrideServiceWorkerRegistrationCountTestingValue, ServiceWorkerIsInspectable);
     WEBCORE_EXPORT ~SWServer();
 
     WEBCORE_EXPORT void close();
 
-    WEBCORE_EXPORT void clearAll(CompletionHandler<void()>&&);
-    WEBCORE_EXPORT void clear(const SecurityOriginData&, CompletionHandler<void()>&&);
-    WEBCORE_EXPORT void clear(const ClientOrigin&, CompletionHandler<void()>&&);
+    WEBCORE_EXPORT void clearAll(VoidCompletionHandlerArgument);
+    WEBCORE_EXPORT void clear(SecurityOriginData, VoidCompletionHandlerArgument);
+    WEBCORE_EXPORT void clear(ClientOrigin, VoidCompletionHandlerArgument);
 
     WEBCORE_EXPORT void setInspectable(ServiceWorkerIsInspectable);
 
@@ -187,9 +205,9 @@ public:
     void addRegistration(RefSWServerRegistration);
     void removeRegistration(ServiceWorkerRegistrationIdentifier);
     void didReconnectServiceWorkerPage(SWServerRegistration&, ScriptExecutionContextIdentifier);
-    WEBCORE_EXPORT void getRegistrations(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(Vector<ServiceWorkerRegistrationData>&&)>&&);
-    WEBCORE_EXPORT RefPtr<SWServerRegistration> doRegistrationMatchingSync(const SecurityOriginData& topOrigin, const URL& clientURL);
-    WEBCORE_EXPORT void storeRegistrationsOnDisk(CompletionHandler<void()>&&);
+    WEBCORE_EXPORT void getRegistrations(SecurityOriginData, URL, GetRegistrationsCallbackArgument);
+    WEBCORE_EXPORT RefPtr<SWServerRegistration> doRegistrationMatchingSync(SecurityOriginData topOrigin, URL clientURL);
+    WEBCORE_EXPORT void storeRegistrationsOnDisk(VoidCompletionHandlerArgument);
 
     WEBCORE_EXPORT void scheduleJob(ServiceWorkerJobData&&);
     WEBCORE_EXPORT void scheduleUnregisterJob(ServiceWorkerJobDataIdentifier, SWServerRegistration&, ServiceWorkerOrClientIdentifier, URL);
@@ -197,7 +215,7 @@ public:
     void rejectJob(ServiceWorkerJobData, ExceptionData);
     void resolveRegistrationJob(ServiceWorkerJobData, ServiceWorkerRegistrationData, ShouldNotifyWhenResolved);
     void resolveUnregistrationJob(ServiceWorkerJobData, ServiceWorkerRegistrationKey, bool unregistrationResult);
-    void startScriptFetch(const ServiceWorkerJobData&, SWServerRegistration&);
+    void startScriptFetch(ServiceWorkerJobData, SWServerRegistration&);
     void refreshImportedScripts(const ServiceWorkerJobData&, SWServerRegistration&, const Vector<URL>&, const std::optional<ProcessIdentifier>&);
 
     void updateWorker(const ServiceWorkerJobDataIdentifier&, const std::optional<ProcessIdentifier>&, SWServerRegistration&, const URL&, const ScriptBuffer&, const CertificateInfo&, const ContentSecurityPolicyResponseHeaders&, const CrossOriginEmbedderPolicy&, const String& referrerPolicy, WorkerType, MemoryCompactRobinHoodHashMap<URL, ServiceWorkerContextData::ImportedScript>&&, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier);
@@ -207,7 +225,7 @@ public:
     WEBCORE_EXPORT RefPtr<SWServerWorker> workerByID(ServiceWorkerIdentifier) const;
     WEBCORE_EXPORT OptionalServiceWorkerClientData serviceWorkerClientWithOriginByID(ClientOrigin, ScriptExecutionContextIdentifier) const;
     WEBCORE_EXPORT OptionalServiceWorkerClientData topLevelServiceWorkerClientFromPageIdentifier(ClientOrigin, PageIdentifier) const;
-    String serviceWorkerClientUserAgent(const ClientOrigin&) const;
+    String serviceWorkerClientUserAgent(ClientOrigin) const;
     WEBCORE_EXPORT SWServerWorker* activeWorkerFromRegistrationID(ServiceWorkerRegistrationIdentifier);
 
     WEBCORE_EXPORT void markAllWorkersForRegistrableDomainAsTerminated(RegistrableDomain);
@@ -227,13 +245,13 @@ public:
     void didFinishInstall(std::optional<ServiceWorkerJobDataIdentifier>, SWServerWorker&, bool wasSuccessful);
     void didFinishActivation(SWServerWorker&);
     void workerContextTerminated(SWServerWorker&);
-    void matchAll(SWServerWorker&, const ServiceWorkerClientQueryOptions&, ServiceWorkerClientsMatchAllCallback&&);
+    WEBCORE_EXPORT void matchAll(SWServerWorker&, ServiceWorkerClientQueryOptions, MatchAllCallbackArgument);
     std::optional<ExceptionData> claim(SWServerWorker&);
-    WEBCORE_EXPORT void terminateContextConnectionWhenPossible(const RegistrableDomain&, ProcessIdentifier);
+    WEBCORE_EXPORT void terminateContextConnectionWhenPossible(RegistrableDomain, ProcessIdentifier);
 
     enum class IsBeingCreatedClient : bool { No, Yes };
-    WEBCORE_EXPORT void registerServiceWorkerClient(ClientOrigin&&, ServiceWorkerClientData&&, const std::optional<ServiceWorkerRegistrationIdentifier>&, String&& userAgent, IsBeingCreatedClient);
-    WEBCORE_EXPORT void unregisterServiceWorkerClient(const ClientOrigin&, ScriptExecutionContextIdentifier);
+    WEBCORE_EXPORT void registerServiceWorkerClient(ClientOrigin, ServiceWorkerClientData, OptionalServiceWorkerRegistrationIdentifier, String, IsBeingCreatedClient);
+    WEBCORE_EXPORT void unregisterServiceWorkerClient(ClientOrigin, ScriptExecutionContextIdentifier);
 
     // Unused: this inline body instantiates m_clientsToBeCreatedById's HashMap, which makes the take() in Swift's
     // releaseServiceWorkerClientPendingMessage() import as safe; without it the call is reported as unsafe.
@@ -247,20 +265,19 @@ public:
         return { m_clientsById.contains(identifier), m_clientsToBeCreatedById.contains(identifier), m_clientToControllingRegistration.getOptional(identifier) };
     }
 
-    using RunServiceWorkerCallback = Function<void(SWServerToContextConnection*)>;
-    WEBCORE_EXPORT void runServiceWorkerIfNecessary(ServiceWorkerIdentifier, RunServiceWorkerCallback&&);
+    WEBCORE_EXPORT void runServiceWorkerIfNecessary(ServiceWorkerIdentifier, RunServiceWorkerCallbackArgument);
 
     void resolveRegistrationReadyRequests(SWServerRegistration&);
 
     void addRegistrationFromStore(ServiceWorkerContextData&&, CompletionHandler<void()>&&);
     WEBCORE_EXPORT void didSaveWorkerScriptsToDisk(ServiceWorkerIdentifier, ScriptBuffer&& mainScript, MemoryCompactRobinHoodHashMap<URL, ScriptBuffer>&& importedScripts);
     void storeRegistrationForWorkerIfNecessary(SWServerWorker&);
-    void loadWorkerScripts(const SWServerWorker&, CompletionHandler<void(bool)>&&);
+    WEBCORE_EXPORT void loadWorkerScripts(const SWServerWorker&, BoolCompletionHandlerArgument);
 
-    WEBCORE_EXPORT void getOriginsWithRegistrations(CompletionHandler<void(const HashSet<SecurityOriginData>&)>&&);
+    WEBCORE_EXPORT void getOriginsWithRegistrations(GetOriginsWithRegistrationsCallbackArgument);
 
     PAL::SessionID sessionID() const { return m_sessionID; }
-    WEBCORE_EXPORT bool needsContextConnectionForRegistrableDomain(const RegistrableDomain&) const;
+    WEBCORE_EXPORT bool needsContextConnectionForRegistrableDomain(RegistrableDomain) const;
 
     void removeFromScopeToRegistrationMap(ServiceWorkerRegistrationKey);
 
@@ -271,10 +288,10 @@ public:
     using ContextConnectionKey = std::pair<RegistrableDomain, CrossOriginEmbedderPolicyValue>;
     WEBCORE_EXPORT SWServerToContextConnection* contextConnectionForRegistrableDomain(const RegistrableDomain&, CrossOriginEmbedderPolicyValue);
     WEBCORE_EXPORT void forEachContextConnectionForRegistrableDomain(const RegistrableDomain&, NOESCAPE const Function<void(SWServerToContextConnection&)>&);
-    WEBCORE_EXPORT void createContextConnection(const Site&, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue);
+    WEBCORE_EXPORT void createContextConnection(Site, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue);
 
     WEBCORE_EXPORT bool isImportCompletedForOrigin(SecurityOriginData topOrigin) const;
-    WEBCORE_EXPORT void importRegistrationsForOrigin(const SecurityOriginData& topOrigin, CompletionHandler<void()>&&);
+    WEBCORE_EXPORT void importRegistrationsForOrigin(SecurityOriginData, VoidCompletionHandlerArgument);
 
     void softUpdate(SWServerRegistration&);
 
@@ -283,16 +300,16 @@ public:
     static constexpr Seconds defaultTerminationDelay = 10_s;
     static constexpr Seconds defaultFunctionalEventDuration = 2_s;
 
-    LastNavigationWasAppInitiated clientIsAppInitiatedForRegistrableDomain(const RegistrableDomain&);
+    LastNavigationWasAppInitiated clientIsAppInitiatedForRegistrableDomain(RegistrableDomain);
     bool shouldRunServiceWorkersOnMainThreadForTesting() const { return m_shouldRunServiceWorkersOnMainThreadForTesting; }
 
-    WEBCORE_EXPORT void processPushMessage(std::optional<Vector<uint8_t>>&&, std::optional<NotificationPayload>&&, URL&&, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&&);
-    WEBCORE_EXPORT void processNotificationEvent(NotificationData&&, NotificationEventType, CompletionHandler<void(bool)>&&);
+    WEBCORE_EXPORT void processPushMessage(OptionalByteVector, OptionalNotificationPayload, URL, ProcessPushMessageCallbackArgument);
+    WEBCORE_EXPORT void processNotificationEvent(NotificationData, NotificationEventType, BoolCompletionHandlerArgument);
 
     enum class ShouldSkipEvent : bool { No, Yes };
     void fireFunctionalEvent(SWServerRegistration&, CompletionHandler<void(std::expected<SWServerToContextConnection*, ShouldSkipEvent>)>&&);
-    void fireBackgroundFetchEvent(SWServerRegistration&, BackgroundFetchInformation&&, CompletionHandler<void()>&&);
-    void fireBackgroundFetchClickEvent(SWServerRegistration&, BackgroundFetchInformation&&);
+    WEBCORE_EXPORT void fireBackgroundFetchEvent(SWServerRegistration&, BackgroundFetchInformation, VoidCompletionHandlerArgument);
+    WEBCORE_EXPORT void fireBackgroundFetchClickEvent(SWServerRegistration&, BackgroundFetchInformation);
 
     ScriptExecutionContextIdentifier clientIdFromVisibleClientId(const String& visibleIdentifier) const { return m_visibleClientIdToInternalClientIdMap.get(visibleIdentifier); }
 
@@ -300,7 +317,7 @@ public:
     bool hasClientsWithOrigin(const ClientOrigin& origin) { return m_clientIdentifiersPerOrigin.contains(origin); }
 
     enum class ShouldDelayRemoval : bool { No, Yes };
-    ShouldDelayRemoval removeContextConnectionIfPossible(const RegistrableDomain&);
+    ShouldDelayRemoval removeContextConnectionIfPossible(RegistrableDomain);
 
     NODELETE std::optional<ServiceWorkerRegistrationIdentifier> clientIdentifierToControllingRegistration(ScriptExecutionContextIdentifier) const;
     WEBCORE_EXPORT void forEachClientForOrigin(const ClientOrigin&, NOESCAPE const Function<void(ServiceWorkerClientData&)>&);
@@ -312,8 +329,9 @@ public:
         std::optional<ServiceWorkerRegistrationIdentifier> controllingServiceWorkerRegistrationIdentifier;
         String userAgent;
     };
-    WEBCORE_EXPORT std::optional<GatheredClientData> gatherClientData(const ClientOrigin&, ScriptExecutionContextIdentifier);
-    WEBCORE_EXPORT void getAllOrigins(CompletionHandler<void(HashSet<ClientOrigin>&&)>&&);
+    using OptionalGatheredClientData = std::optional<GatheredClientData>;
+    WEBCORE_EXPORT OptionalGatheredClientData gatherClientData(ClientOrigin, ScriptExecutionContextIdentifier);
+    WEBCORE_EXPORT void getAllOrigins(GetAllOriginsCallbackArgument);
 
     void requestBackgroundFetchPermission(const ClientOrigin& clientOrigin, CompletionHandler<void(bool)>&& callback) { CheckedRef { *m_delegate }->requestBackgroundFetchPermission(clientOrigin, WTF::move(callback)); }
     RefPtr<BackgroundFetchRecordLoader> createBackgroundFetchRecordLoader(BackgroundFetchRecordLoaderClient& client, const BackgroundFetchRequest& request, size_t responseDataSize, const WebCore::ClientOrigin& origin) { return CheckedRef { *m_delegate }->createBackgroundFetchRecordLoader(client, request, responseDataSize, origin); }
@@ -324,8 +342,8 @@ public:
 
     WEBCORE_EXPORT void postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier, const MessageWithMessagePorts&, ServiceWorkerIdentifier, const SecurityOriginData&, NOESCAPE const Function<void(ScriptExecutionContextIdentifier, const MessageWithMessagePorts&, const ServiceWorkerData&, const SecurityOriginData&)>&);
 
-    WEBCORE_EXPORT OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtectionsFromClient(const ClientOrigin&) const;
-    WEBCORE_EXPORT std::optional<bool> globalPrivacyControlEnabledFromClient(const ClientOrigin&) const;
+    WEBCORE_EXPORT OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtectionsFromClient(ClientOrigin) const;
+    WEBCORE_EXPORT OptionalBool globalPrivacyControlEnabledFromClient(ClientOrigin) const;
 
     bool isProcessTerminationDelayEnabled() const { return m_isProcessTerminationDelayEnabled; }
 
@@ -336,7 +354,7 @@ public:
 #endif
 
     WEBCORE_EXPORT void addRoutes(ServiceWorkerRegistrationIdentifier, Vector<ServiceWorkerRoute>&&, CompletionHandler<void(std::expected<void, ExceptionData>&&)>&&);
-    WEBCORE_EXPORT bool addHandlerIfHasControlledClients(CompletionHandler<void()>&&);
+    WEBCORE_EXPORT bool addHandlerIfHasControlledClients(VoidCompletionHandlerArgument);
 
     bool hasPendingConnectionDomain(const ContextConnectionKey& key) const { return m_pendingConnectionDomains.contains(key); }
 

@@ -48,17 +48,17 @@ void ServiceWorkerNotificationHandler::showNotification(IPC::Connection& connect
     handleShowNotification(&connection, data);
 }
 
-void ServiceWorkerNotificationHandler::cancelNotification(WebCore::SecurityOriginData&&, const WTF::UUID& notificationID)
+void ServiceWorkerNotificationHandler::cancelNotification(WebCore::SecurityOriginData, WTF::UUID notificationID)
 {
     WebKit::serviceWorkerNotificationCancel(notificationID);
 }
 
-void ServiceWorkerNotificationHandler::clearNotifications(const Vector<WTF::UUID>& notificationIDs)
+void ServiceWorkerNotificationHandler::clearNotifications(NotificationUUIDVector notificationIDs)
 {
     handleClearNotifications(notificationIDs);
 }
 
-void ServiceWorkerNotificationHandler::didDestroyNotification(const WTF::UUID& notificationID)
+void ServiceWorkerNotificationHandler::didDestroyNotification(WTF::UUID notificationID)
 {
     WebKit::serviceWorkerNotificationDidDestroy(notificationID);
 }

@@ -181,8 +181,9 @@ void WebSWServerToContextConnection::firePushEvent(ServiceWorkerIdentifier servi
     });
 }
 
-void WebSWServerToContextConnection::fireNotificationEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, const NotificationData& data, NotificationEventType eventType, CompletionHandler<void(bool)>&& callback)
+void WebSWServerToContextConnection::fireNotificationEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, NotificationData data, NotificationEventType eventType, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (!m_processingFunctionalEventCount++)
         sendToParentProcess(Messages::NetworkProcessProxy::StartServiceWorkerBackgroundProcessing { webProcessIdentifier() });
 
@@ -205,8 +206,9 @@ void WebSWServerToContextConnection::fireNotificationEvent(ServiceWorkerIdentifi
     });
 }
 
-void WebSWServerToContextConnection::fireBackgroundFetchEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, const BackgroundFetchInformation& info, CompletionHandler<void(bool)>&& callback)
+void WebSWServerToContextConnection::fireBackgroundFetchEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, BackgroundFetchInformation info, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (!m_processingFunctionalEventCount++)
         sendToParentProcess(Messages::NetworkProcessProxy::StartServiceWorkerBackgroundProcessing { webProcessIdentifier() });
 
@@ -222,8 +224,9 @@ void WebSWServerToContextConnection::fireBackgroundFetchEvent(ServiceWorkerIdent
     });
 }
 
-void WebSWServerToContextConnection::fireBackgroundFetchClickEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, const BackgroundFetchInformation& info, CompletionHandler<void(bool)>&& callback)
+void WebSWServerToContextConnection::fireBackgroundFetchClickEvent(ServiceWorkerIdentifier serviceWorkerIdentifier, BackgroundFetchInformation info, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (!m_processingFunctionalEventCount++)
         sendToParentProcess(Messages::NetworkProcessProxy::StartServiceWorkerBackgroundProcessing { webProcessIdentifier() });
 
@@ -316,7 +319,7 @@ void WebSWServerToContextConnection::terminateDueToUnresponsiveness()
     protect(m_connection)->terminateSWContextConnectionDueToUnresponsiveness();
 }
 
-void WebSWServerToContextConnection::openWindow(WebCore::ServiceWorkerIdentifier identifier, const URL& url, OpenWindowCallback&& callback)
+void WebSWServerToContextConnection::openWindow(WebCore::ServiceWorkerIdentifier identifier, URL url, OpenWindowCallback&& callback)
 {
     RefPtr server = this->server();
     if (!server) {

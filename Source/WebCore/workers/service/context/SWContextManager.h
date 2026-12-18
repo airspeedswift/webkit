@@ -27,16 +27,20 @@
 
 #include <WebCore/BackgroundFetchInformation.h>
 #include <WebCore/FetchIdentifier.h>
+#include <WebCore/NotificationData.h>
+#include <WebCore/NotificationPayload.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/PushSubscriptionData.h>
 #include <WebCore/ServiceWorkerClientData.h>
 #include <WebCore/ServiceWorkerClientQueryOptions.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
+#include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/ServiceWorkerThreadProxy.h>
 #include <wtf/AbstractRefCounted.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
+#include <wtf/RefCountable.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URLHash.h>
 
@@ -59,28 +63,33 @@ public:
     public:
         virtual ~Connection() { }
 
-        virtual void establishConnection(CompletionHandler<void()>&&) = 0;
-        virtual void postMessageToServiceWorkerClient(const ScriptExecutionContextIdentifier& destinationIdentifier, const MessageWithMessagePorts&, ServiceWorkerIdentifier source, const SecurityOriginData& sourceOrigin) = 0;
+        virtual void establishConnection(WTF::MoveOnlyArgument<CompletionHandler<void()>>) = 0;
+        virtual void postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationIdentifier, MessageWithMessagePorts, ServiceWorkerIdentifier source, SecurityOriginData sourceOrigin) = 0;
         virtual void serviceWorkerStarted(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, bool doesHandleFetch) = 0;
-        virtual void serviceWorkerFailedToStart(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, const String& message) = 0;
+        virtual void serviceWorkerFailedToStart(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, String message) = 0;
         virtual void didFinishInstall(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, bool wasSuccessful) = 0;
         virtual void didFinishActivation(ServiceWorkerIdentifier) = 0;
         virtual void setServiceWorkerHasPendingEvents(ServiceWorkerIdentifier, bool) = 0;
         virtual void workerTerminated(ServiceWorkerIdentifier) = 0;
-        virtual void skipWaiting(ServiceWorkerIdentifier, CompletionHandler<void()>&&) = 0;
-        virtual void setScriptResource(ServiceWorkerIdentifier, const URL&, const ServiceWorkerContextData::ImportedScript&) = 0;
+        virtual void skipWaiting(ServiceWorkerIdentifier, VoidCompletionHandlerArgument) = 0;
+        virtual void setScriptResource(ServiceWorkerIdentifier, URL, WTF::MoveOnlyArgument<ServiceWorkerContextData::ImportedScript>) = 0;
 
         using FindClientByIdentifierCallback = CompletionHandler<void(std::optional<ServiceWorkerClientData>&&)>;
-        virtual void findClientByVisibleIdentifier(ServiceWorkerIdentifier, const String&, FindClientByIdentifierCallback&&) = 0;
-        virtual void matchAll(ServiceWorkerIdentifier, const ServiceWorkerClientQueryOptions&, ServiceWorkerClientsMatchAllCallback&&) = 0;
-        virtual void claim(ServiceWorkerIdentifier, CompletionHandler<void(ExceptionOr<void>&&)>&&) = 0;
-        virtual void focus(ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<ServiceWorkerClientData>&&)>&&) = 0;
+        using FindClientByIdentifierCallbackArgument = MoveOnlyArgument<FindClientByIdentifierCallback>;
+        virtual void findClientByVisibleIdentifier(ServiceWorkerIdentifier, String, FindClientByIdentifierCallbackArgument) = 0;
+        using MatchAllCallbackArgument = MoveOnlyArgument<ServiceWorkerClientsMatchAllCallback>;
+        virtual void matchAll(ServiceWorkerIdentifier, ServiceWorkerClientQueryOptions, MatchAllCallbackArgument) = 0;
+        using ClaimCallbackArgument = MoveOnlyArgument<CompletionHandler<void(ExceptionOr<void>&&)>>;
+        virtual void claim(ServiceWorkerIdentifier, ClaimCallbackArgument) = 0;
+        virtual void focus(ScriptExecutionContextIdentifier, FindClientByIdentifierCallbackArgument) = 0;
 
         using OpenWindowCallback = CompletionHandler<void(ExceptionOr<std::optional<ServiceWorkerClientData>>&&)>;
-        virtual void openWindow(ServiceWorkerIdentifier, const URL&, OpenWindowCallback&&) = 0;
+        using OpenWindowCallbackArgument = MoveOnlyArgument<OpenWindowCallback>;
+        virtual void openWindow(ServiceWorkerIdentifier, URL, OpenWindowCallbackArgument) = 0;
 
         using NavigateCallback = CompletionHandler<void(ExceptionOr<std::optional<WebCore::ServiceWorkerClientData>>&&)>;
-        virtual void navigate(ScriptExecutionContextIdentifier, ServiceWorkerIdentifier, const URL&, NavigateCallback&&) = 0;
+        using NavigateCallbackArgument = MoveOnlyArgument<NavigateCallback>;
+        virtual void navigate(ScriptExecutionContextIdentifier, ServiceWorkerIdentifier, URL, NavigateCallbackArgument) = 0;
 
         virtual void didFailHeartBeatCheck(ServiceWorkerIdentifier) = 0;
         virtual void setAsInspected(ServiceWorkerIdentifier, bool) = 0;
@@ -90,7 +99,7 @@ public:
 
         virtual void stop() = 0;
 
-        virtual void reportConsoleMessage(ServiceWorkerIdentifier, MessageSource, MessageLevel, const String& message, unsigned long requestIdentifier) = 0;
+        virtual void reportConsoleMessage(ServiceWorkerIdentifier, MessageSource, MessageLevel, String message, uint64_t requestIdentifier) = 0;
 
         bool isClosed() const { return m_isClosed; }
 
@@ -108,25 +117,35 @@ public:
         bool m_isClosed { false };
     };
 
-    WEBCORE_EXPORT void setConnection(Ref<Connection>&&);
+    using RefConnection = Ref<Connection>;
+    using RefPtrConnection = RefPtr<Connection>;
+    using RefServiceWorkerThreadProxy = Ref<ServiceWorkerThreadProxy>;
+    using RefPtrServiceWorkerThreadProxy = RefPtr<ServiceWorkerThreadProxy>;
+    using VoidFunctionArgument = MoveOnlyArgument<Function<void()>>;
+    using OptionalNotificationPayload = std::optional<NotificationPayload>;
+    using PushEventCallbackArgument = MoveOnlyArgument<CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>>;
+    using OptionalPushSubscriptionData = std::optional<PushSubscriptionData>;
+    using GlobalScopeTaskArgument = MoveOnlyArgument<Function<void(ServiceWorkerGlobalScope&)>>;
+
+    WEBCORE_EXPORT void setConnection(RefConnection);
     NODELETE WEBCORE_EXPORT Connection* connection() const;
 
-    WEBCORE_EXPORT void registerServiceWorkerThreadForInstall(Ref<ServiceWorkerThreadProxy>&&, Function<void()>&& debuggerTasksStartedCallback = { });
+    WEBCORE_EXPORT void registerServiceWorkerThreadForInstall(RefServiceWorkerThreadProxy, VoidFunctionArgument debuggerTasksStartedCallback = Function<void()> { });
     WEBCORE_EXPORT ServiceWorkerThreadProxy* serviceWorkerThreadProxy(ServiceWorkerIdentifier) const;
     WEBCORE_EXPORT RefPtr<ServiceWorkerThreadProxy> serviceWorkerThreadProxyFromBackgroundThread(ServiceWorkerIdentifier) const;
     WEBCORE_EXPORT void fireInstallEvent(ServiceWorkerIdentifier);
     WEBCORE_EXPORT void fireActivateEvent(ServiceWorkerIdentifier);
-    WEBCORE_EXPORT void firePushEvent(ServiceWorkerIdentifier, std::optional<Vector<uint8_t>>&&, std::optional<NotificationPayload>&&, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&&);
-    WEBCORE_EXPORT void firePushSubscriptionChangeEvent(ServiceWorkerIdentifier, std::optional<PushSubscriptionData>&& newSubscriptionData, std::optional<PushSubscriptionData>&& oldSubscriptionData);
-    WEBCORE_EXPORT void fireNotificationEvent(ServiceWorkerIdentifier, NotificationData&&, NotificationEventType, CompletionHandler<void(bool)>&&);
-    WEBCORE_EXPORT void fireBackgroundFetchEvent(ServiceWorkerIdentifier, BackgroundFetchInformation&&, CompletionHandler<void(bool)>&&);
-    WEBCORE_EXPORT void fireBackgroundFetchClickEvent(ServiceWorkerIdentifier, BackgroundFetchInformation&&, CompletionHandler<void(bool)>&&);
+    WEBCORE_EXPORT void firePushEvent(ServiceWorkerIdentifier, OptionalByteVector, OptionalNotificationPayload, PushEventCallbackArgument);
+    WEBCORE_EXPORT void firePushSubscriptionChangeEvent(ServiceWorkerIdentifier, OptionalPushSubscriptionData newSubscriptionData, OptionalPushSubscriptionData oldSubscriptionData);
+    WEBCORE_EXPORT void fireNotificationEvent(ServiceWorkerIdentifier, NotificationData, NotificationEventType, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT void fireBackgroundFetchEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT void fireBackgroundFetchClickEvent(ServiceWorkerIdentifier, BackgroundFetchInformation, BoolCompletionHandlerArgument);
 
-    WEBCORE_EXPORT void terminateWorker(ServiceWorkerIdentifier, Seconds timeout, Function<void()>&&);
+    WEBCORE_EXPORT void terminateWorker(ServiceWorkerIdentifier, Seconds timeout, VoidFunctionArgument);
 
     void forEachServiceWorker(NOESCAPE const Function<Function<void(ScriptExecutionContext&)>()>&);
 
-    WEBCORE_EXPORT bool postTaskToServiceWorker(ServiceWorkerIdentifier, Function<void(ServiceWorkerGlobalScope&)>&&);
+    WEBCORE_EXPORT bool postTaskToServiceWorker(ServiceWorkerIdentifier, GlobalScopeTaskArgument);
     WEBCORE_EXPORT bool stopRunningDebuggerTasksOnServiceWorker(ServiceWorkerIdentifier);
 
     using ServiceWorkerCreationCallback = void(uint64_t);
@@ -140,7 +159,7 @@ public:
     WEBCORE_EXPORT void setAsInspected(ServiceWorkerIdentifier, bool);
     WEBCORE_EXPORT void setInspectable(bool);
 
-    WEBCORE_EXPORT void updateRegistrationState(ServiceWorkerRegistrationIdentifier, ServiceWorkerRegistrationState, const std::optional<ServiceWorkerData>&);
+    WEBCORE_EXPORT void updateRegistrationState(ServiceWorkerRegistrationIdentifier, ServiceWorkerRegistrationState, OptionalServiceWorkerData);
     WEBCORE_EXPORT void updateWorkerState(ServiceWorkerIdentifier, ServiceWorkerState);
     WEBCORE_EXPORT void fireUpdateFoundEvent(ServiceWorkerRegistrationIdentifier);
     WEBCORE_EXPORT void setRegistrationLastUpdateTime(ServiceWorkerRegistrationIdentifier, WallTime);
@@ -151,7 +170,7 @@ public:
 private:
     SWContextManager() = default;
 
-    void startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, const String& exceptionMessage, bool doesHandleFetch);
+    void startedServiceWorker(std::optional<ServiceWorkerJobDataIdentifier>, ServiceWorkerIdentifier, String exceptionMessage, bool doesHandleFetch);
     NO_RETURN_DUE_TO_CRASH void serviceWorkerFailedToTerminate(ServiceWorkerIdentifier);
 
     void stopWorker(ServiceWorkerThreadProxy&, Seconds, Function<void()>&&);

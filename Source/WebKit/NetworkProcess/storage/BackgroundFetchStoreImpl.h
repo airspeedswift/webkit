@@ -24,10 +24,13 @@
  */
 #pragma once
 
+#include "SwiftStateKey.h"
 #include <WebCore/BackgroundFetchStore.h>
 #include <WebCore/ClientOrigin.h>
+#include <WebCore/ServiceWorkerTypes.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashMap.h>
+#include <wtf/RefCountable.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 
 namespace WTF {
@@ -48,22 +51,25 @@ public:
     static Ref<BackgroundFetchStoreImpl> create(ThreadSafeWeakPtr<NetworkStorageManager>&& manager, WeakPtr<WebCore::SWServer>&& server) { return adoptRef(*new BackgroundFetchStoreImpl(WTF::move(manager), WTF::move(server))); }
     ~BackgroundFetchStoreImpl();
 
-    void getAllBackgroundFetchIdentifiers(CompletionHandler<void(Vector<String>&&)>&&);
-    void getBackgroundFetchState(const String&, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&&);
-    void abortBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void pauseBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void resumeBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void clickBackgroundFetch(const String&, CompletionHandler<void()>&&);
+    using StateCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(std::optional<BackgroundFetchState>&&)>>;
+    using StoreResultCallbackArgument = WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>>;
+
+    void getAllBackgroundFetchIdentifiers(WebCore::StringVectorCompletionHandlerArgument);
+    void getBackgroundFetchState(String, StateCallbackArgument);
+    void abortBackgroundFetch(String, VoidCallbackArgument);
+    void pauseBackgroundFetch(String, VoidCallbackArgument);
+    void resumeBackgroundFetch(String, VoidCallbackArgument);
+    void clickBackgroundFetch(String, VoidCallbackArgument);
 
 private:
     BackgroundFetchStoreImpl(ThreadSafeWeakPtr<NetworkStorageManager>&&, WeakPtr<WebCore::SWServer>&&);
 
-    void initializeFetches(const WebCore::ServiceWorkerRegistrationKey&, CompletionHandler<void()>&&) final;
-    void clearFetch(const WebCore::ServiceWorkerRegistrationKey&, const String&, CompletionHandler<void()>&&) final;
-    void clearAllFetches(const WebCore::ServiceWorkerRegistrationKey&, CompletionHandler<void()>&&) final;
-    void storeFetch(const WebCore::ServiceWorkerRegistrationKey&, const String&, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, Vector<uint8_t>&&, CompletionHandler<void(StoreResult)>&&) final;
-    void storeFetchResponseBodyChunk(const WebCore::ServiceWorkerRegistrationKey&, const String&, size_t, const WebCore::SharedBuffer&, CompletionHandler<void(StoreResult)>&&) final;
-    void retrieveResponseBody(const WebCore::ServiceWorkerRegistrationKey&, const String&, size_t, RetrieveRecordResponseBodyCallback&&) final;
+    void initializeFetches(WebCore::ServiceWorkerRegistrationKey, VoidCallbackArgument) final;
+    void clearFetch(WebCore::ServiceWorkerRegistrationKey, String, VoidCallbackArgument) final;
+    void clearAllFetches(WebCore::ServiceWorkerRegistrationKey, VoidCallbackArgument) final;
+    void storeFetch(WebCore::ServiceWorkerRegistrationKey, String, uint64_t downloadTotal, uint64_t uploadTotal, std::optional<size_t> responseBodyIndexToClear, WebCore::ServiceWorkerByteVector, StoreResultCallbackArgument) final;
+    void storeFetchResponseBodyChunk(WebCore::ServiceWorkerRegistrationKey, String, size_t, const WebCore::SharedBuffer&, StoreResultCallbackArgument) final;
+    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, WTF::MoveOnlyArgument<RetrieveRecordResponseBodyCallback>) final;
 
     void initializeFetchesInternal(const WebCore::ClientOrigin&, CompletionHandler<void(Vector<std::pair<RefPtr<WebCore::SharedBuffer>, String>>&&)>&&);
     void clearFetchInternal(const WebCore::ClientOrigin&, const String&, CompletionHandler<void()>&&);

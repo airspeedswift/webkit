@@ -33,6 +33,7 @@
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <wtf/Ref.h>
+#include <wtf/RefCountable.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 
@@ -52,14 +53,14 @@ class Client : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Client, WT
 public:
     virtual ~Client() = default;
 
-    virtual void didReceiveRedirection(const ResourceResponse&) = 0;
-    virtual void didReceiveResponse(ResourceResponse&&, const URL& firstResponseURL) = 0;
+    virtual void didReceiveRedirection(ResourceResponse) = 0;
+    virtual void didReceiveResponse(ResourceResponse, URL firstResponseURL) = 0;
     virtual void didReceiveData(const SharedBuffer&) = 0;
-    virtual void didReceiveFormDataAndFinish(Ref<FormData>&&) = 0;
-    virtual void didFail(const ResourceError&) = 0;
-    virtual void didFinish(const NetworkLoadMetrics&) = 0;
+    virtual void didReceiveFormDataAndFinish(FormData&) = 0;
+    virtual void didFail(ResourceError) = 0;
+    virtual void didFinish(NetworkLoadMetrics) = 0;
     virtual void didNotHandle() = 0;
-    virtual void setCancelledCallback(Function<void()>&&) = 0;
+    virtual void setCancelledCallback(WTF::MoveOnlyArgument<Function<void()>>) = 0;
     virtual void usePreload() = 0;
     virtual void contextIsStopping() = 0;
 

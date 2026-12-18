@@ -124,7 +124,7 @@ RefPtr<SWServerWorker> SWServer::workerByID(ServiceWorkerIdentifier identifier) 
     return worker;
 }
 
-String SWServer::serviceWorkerClientUserAgent(const ClientOrigin& clientOrigin) const
+String SWServer::serviceWorkerClientUserAgent(ClientOrigin clientOrigin) const
 {
     auto iterator = m_clientIdentifiersPerOrigin.find(clientOrigin);
     if (iterator == m_clientIdentifiersPerOrigin.end())
@@ -169,8 +169,9 @@ void SWServer::fireAllOriginImportCallbacks()
     }
 }
 
-void SWServer::importRegistrationsForOrigin(const SecurityOriginData& topOrigin, CompletionHandler<void()>&& callback)
+void SWServer::importRegistrationsForOrigin(SecurityOriginData topOrigin, VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (topOrigin.isNull() || topOrigin.isOpaque()) {
         callback();
         return;
@@ -259,8 +260,9 @@ void SWServer::addRegistrationFromStore(ServiceWorkerContextData&& data, Complet
     });
 }
 
-void SWServer::loadWorkerScripts(const SWServerWorker& worker, CompletionHandler<void(bool)>&& callback)
+void SWServer::loadWorkerScripts(const SWServerWorker& worker, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr store = m_registrationStore;
     if (!store) {
         callback(false);
@@ -370,8 +372,9 @@ void SWServer::replaceContextConnectionIfNotInServiceWorkerPageProcess(SWServerR
     }
 }
 
-void SWServer::getRegistrations(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(Vector<ServiceWorkerRegistrationData>&&)>&& callback)
+void SWServer::getRegistrations(SecurityOriginData topOrigin, URL clientURL, GetRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     importRegistrationsForOrigin(topOrigin, [weakThis = WeakPtr { *this }, topOrigin, clientURL, callback = WTF::move(callback)]() mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
@@ -394,8 +397,9 @@ void SWServer::getRegistrations(const SecurityOriginData& topOrigin, const URL& 
     });
 }
 
-void SWServer::storeRegistrationsOnDisk(CompletionHandler<void()>&& completionHandler)
+void SWServer::storeRegistrationsOnDisk(VoidCompletionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr store = m_registrationStore;
     if (!store)
         return completionHandler();
@@ -403,8 +407,9 @@ void SWServer::storeRegistrationsOnDisk(CompletionHandler<void()>&& completionHa
     store->closeFiles(WTF::move(completionHandler));
 }
 
-void SWServer::clearAll(CompletionHandler<void()>&& completionHandler)
+void SWServer::clearAll(VoidCompletionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RELEASE_LOG(ServiceWorker, "SWServer::clearAll: Clearing all registrations");
 
     // No need to import all origins first: store->clearAll() below wipes the entire database,
@@ -428,15 +433,17 @@ void SWServer::clearAll(CompletionHandler<void()>&& completionHandler)
     store->clearAll(WTF::move(completionHandler));
 }
 
-void SWServer::clear(const SecurityOriginData& securityOrigin, CompletionHandler<void()>&& completionHandler)
+void SWServer::clear(SecurityOriginData securityOrigin, VoidCompletionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     clearInternal(securityOrigin, [securityOrigin](auto& key) {
         return key.relatesToOrigin(securityOrigin);
     }, WTF::move(completionHandler));
 }
 
-void SWServer::clear(const ClientOrigin& origin, CompletionHandler<void()>&& completionHandler)
+void SWServer::clear(ClientOrigin origin, VoidCompletionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     clearInternal(origin.topOrigin, [origin](auto& key) {
         return key.topOrigin() == origin.topOrigin && origin.clientOrigin == SecurityOriginData::fromURL(key.scope());
     }, WTF::move(completionHandler));
@@ -483,20 +490,22 @@ void SWServer::clearInternal(const SecurityOriginData& topOrigin, Function<bool(
     });
 }
 
-void SWServer::Connection::finishFetchingScriptInServer(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, const ServiceWorkerRegistrationKey& registrationKey, WorkerFetchResult&& result)
+void SWServer::Connection::finishFetchingScriptInServer(ServiceWorkerJobDataIdentifier jobDataIdentifier, ServiceWorkerRegistrationKey registrationKey, WorkerFetchResultArgument resultArg)
 {
+    auto result = resultArg.take();
     if (RefPtr server = m_server.get())
         server->scriptFetchFinished(jobDataIdentifier, registrationKey, m_identifier, WTF::move(result));
 }
 
-void SWServer::Connection::didResolveRegistrationPromise(const ServiceWorkerRegistrationKey& key)
+void SWServer::Connection::didResolveRegistrationPromise(ServiceWorkerRegistrationKey key)
 {
     if (RefPtr server = m_server.get())
         server->didResolveRegistrationPromise(this, key);
 }
 
-void SWServer::Connection::doRegistrationMatching(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<ServiceWorkerRegistrationData>&&)>&& callback)
+void SWServer::Connection::doRegistrationMatching(SecurityOriginData topOrigin, URL clientURL, OptionalRegistrationDataCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server)
         return callback({ });
@@ -701,7 +710,7 @@ ResourceRequest SWServer::createScriptRequest(const URL& url, const ServiceWorke
     return request;
 }
 
-void SWServer::startScriptFetch(const ServiceWorkerJobData& jobData, SWServerRegistration& registration)
+void SWServer::startScriptFetch(ServiceWorkerJobData jobData, SWServerRegistration& registration)
 {
     LOG_WITH_STREAM(ServiceWorker, stream << "Server issuing startScriptFetch for current job "_s << jobData.identifier().loggingString() << " in client"_s);
 
@@ -886,8 +895,9 @@ Vector<Ref<SWServerToContextConnection>> SWServer::contextConnectionValues() con
 }
 
 // https://w3c.github.io/ServiceWorker/#clients-getall
-void SWServer::matchAll(SWServerWorker& worker, const ServiceWorkerClientQueryOptions& options, ServiceWorkerClientsMatchAllCallback&& callback)
+void SWServer::matchAll(SWServerWorker& worker, ServiceWorkerClientQueryOptions options, MatchAllCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     // FIXME: Support reserved client filtering.
     // FIXME: Support WindowClient additional properties.
 
@@ -977,7 +987,7 @@ void SWServer::updateWorker(const ServiceWorkerJobDataIdentifier& jobDataIdentif
     tryInstallContextData(requestingProcessIdentifier, ServiceWorkerContextData { jobDataIdentifier, registration.data(), ServiceWorkerIdentifier::generate(), script, certificateInfo, contentSecurityPolicy, coep, referrerPolicy, url, type, false, clientIsAppInitiatedForRegistrableDomain(RegistrableDomain(url)), WTF::move(scriptResourceMap), serviceWorkerPageIdentifier, { }, { }, { } });
 }
 
-LastNavigationWasAppInitiated SWServer::clientIsAppInitiatedForRegistrableDomain(const RegistrableDomain& domain)
+LastNavigationWasAppInitiated SWServer::clientIsAppInitiatedForRegistrableDomain(RegistrableDomain domain)
 {
     auto clientsByRegistrableDomainIterator = m_clientsByRegistrableDomain.find(domain);
     if (clientsByRegistrableDomainIterator == m_clientsByRegistrableDomain.end())
@@ -1050,7 +1060,7 @@ void SWServer::forEachServiceWorker(NOESCAPE const Function<bool(const SWServerW
     }
 }
 
-void SWServer::terminateContextConnectionWhenPossible(const RegistrableDomain& registrableDomain, ProcessIdentifier processIdentifier)
+void SWServer::terminateContextConnectionWhenPossible(RegistrableDomain registrableDomain, ProcessIdentifier processIdentifier)
 {
     forEachContextConnectionForRegistrableDomain(registrableDomain, [&](auto& contextConnection) {
         if (contextConnection.webProcessIdentifier() != processIdentifier)
@@ -1064,7 +1074,7 @@ void SWServer::terminateContextConnectionWhenPossible(const RegistrableDomain& r
     });
 }
 
-OptionSet<AdvancedPrivacyProtections> SWServer::advancedPrivacyProtectionsFromClient(const ClientOrigin& origin) const
+OptionSet<AdvancedPrivacyProtections> SWServer::advancedPrivacyProtectionsFromClient(ClientOrigin origin) const
 {
     OptionSet<AdvancedPrivacyProtections> result;
     forEachClientForOrigin(origin, [&result](auto& clientData) {
@@ -1073,7 +1083,7 @@ OptionSet<AdvancedPrivacyProtections> SWServer::advancedPrivacyProtectionsFromCl
     return result;
 }
 
-std::optional<bool> SWServer::globalPrivacyControlEnabledFromClient(const ClientOrigin& origin) const
+OptionalBool SWServer::globalPrivacyControlEnabledFromClient(ClientOrigin origin) const
 {
     std::optional<bool> result;
     forEachClientForOrigin(origin, [&result](auto& clientData) {
@@ -1138,8 +1148,9 @@ void SWServer::installContextData(const ServiceWorkerContextData& data)
     connection->installServiceWorkerContext(contextData, worker->data(), userAgent, worker->workerThreadMode(), advancedPrivacyProtectionsFromClient(worker->registrationKey().clientOrigin()));
 }
 
-void SWServer::runServiceWorkerIfNecessary(ServiceWorkerIdentifier identifier, RunServiceWorkerCallback&& callback)
+void SWServer::runServiceWorkerIfNecessary(ServiceWorkerIdentifier identifier, RunServiceWorkerCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr worker = workerByID(identifier);
     if (!worker) {
         callback(nullptr);
@@ -1238,7 +1249,7 @@ void SWServer::runServiceWorkerAndFireActivateEvent(SWServerWorker& worker)
     });
 }
 
-RefPtr<SWServerRegistration> SWServer::doRegistrationMatchingSync(const SecurityOriginData& topOrigin, const URL& clientURL)
+RefPtr<SWServerRegistration> SWServer::doRegistrationMatchingSync(SecurityOriginData topOrigin, URL clientURL)
 {
     ASSERT(isImportCompletedForOrigin(topOrigin));
     RefPtr<SWServerRegistration> selectedRegistration;
@@ -1272,7 +1283,7 @@ bool validateClientOrigin(const Clients& clients, ScriptExecutionContextIdentifi
 }
 #endif
 
-void SWServer::registerServiceWorkerClient(ClientOrigin&& clientOrigin, ServiceWorkerClientData&& data, const std::optional<ServiceWorkerRegistrationIdentifier>& controllingServiceWorkerRegistrationIdentifier, String&& userAgent, IsBeingCreatedClient isBeingCreatedClient)
+void SWServer::registerServiceWorkerClient(ClientOrigin clientOrigin, ServiceWorkerClientData data, OptionalServiceWorkerRegistrationIdentifier controllingServiceWorkerRegistrationIdentifier, String userAgent, IsBeingCreatedClient isBeingCreatedClient)
 {
     auto clientIdentifier = data.identifier;
 
@@ -1336,7 +1347,7 @@ void SWServer::registerServiceWorkerClient(ClientOrigin&& clientOrigin, ServiceW
     m_clientToControllingRegistration.add(clientIdentifier, *controllingServiceWorkerRegistrationIdentifier);
 }
 
-std::optional<SWServer::GatheredClientData> SWServer::gatherClientData(const ClientOrigin& clientOrigin, ScriptExecutionContextIdentifier clientIdentifier)
+auto SWServer::gatherClientData(ClientOrigin clientOrigin, ScriptExecutionContextIdentifier clientIdentifier) -> OptionalGatheredClientData
 {
     auto clientDataIterator = m_clientsById.find(clientIdentifier);
     if (clientDataIterator == m_clientsById.end())
@@ -1464,7 +1475,7 @@ void SWServer::unregisterServiceWorkerClientInternal(const ClientOrigin& clientO
     }
 }
 
-void SWServer::unregisterServiceWorkerClient(const ClientOrigin& clientOrigin, ScriptExecutionContextIdentifier clientIdentifier)
+void SWServer::unregisterServiceWorkerClient(ClientOrigin clientOrigin, ScriptExecutionContextIdentifier clientIdentifier)
 {
     auto clientIterator = m_clientsById.find(clientIdentifier);
     if (clientIterator != m_clientsById.end() && clientIterator->value->identifier.processIdentifier() != clientIdentifier.processIdentifier())
@@ -1482,7 +1493,7 @@ std::optional<ServiceWorkerRegistrationIdentifier> SWServer::clientIdentifierToC
     return registrationIterator->value;
 }
 
-SWServer::ShouldDelayRemoval SWServer::removeContextConnectionIfPossible(const RegistrableDomain& domain)
+SWServer::ShouldDelayRemoval SWServer::removeContextConnectionIfPossible(RegistrableDomain domain)
 {
     if (m_clientsByRegistrableDomain.contains(domain))
         return ShouldDelayRemoval::No;
@@ -1522,13 +1533,14 @@ void SWServer::removeScopeToRegistration(const ServiceWorkerRegistrationKey& key
     m_scopeToRegistrationMap.remove(key);
 }
 
-bool SWServer::needsContextConnectionForRegistrableDomain(const RegistrableDomain& registrableDomain) const
+bool SWServer::needsContextConnectionForRegistrableDomain(RegistrableDomain registrableDomain) const
 {
     return m_clientsByRegistrableDomain.contains(registrableDomain);
 }
 
-void SWServer::Connection::whenRegistrationReady(const SecurityOriginData& topOrigin, const URL& clientURL, CompletionHandler<void(std::optional<ServiceWorkerRegistrationData>&&)>&& callback)
+void SWServer::Connection::whenRegistrationReady(SecurityOriginData topOrigin, URL clientURL, OptionalRegistrationDataCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server)
         return callback({ });
@@ -1549,8 +1561,9 @@ void SWServer::Connection::whenRegistrationReady(const SecurityOriginData& topOr
     });
 }
 
-void SWServer::Connection::storeRegistrationsOnDisk(CompletionHandler<void()>&& callback)
+void SWServer::Connection::storeRegistrationsOnDisk(VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr server = m_server.get())
         server->storeRegistrationsOnDisk(WTF::move(callback));
     else
@@ -1568,8 +1581,9 @@ void SWServer::Connection::resolveRegistrationReadyRequests(SWServerRegistration
     });
 }
 
-void SWServer::getOriginsWithRegistrations(CompletionHandler<void(const HashSet<SecurityOriginData>&)>&& callback)
+void SWServer::getOriginsWithRegistrations(GetOriginsWithRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_getOriginsWithRegistrationsCallbacks.append(WTF::move(callback));
     if (m_originListImportComplete)
         performGetOriginsWithRegistrationsCallbacks();
@@ -1614,8 +1628,9 @@ HashSet<ClientOrigin> SWServer::allClientOrigins() const
     return clientOrigins;
 }
 
-void SWServer::getAllOrigins(CompletionHandler<void(HashSet<ClientOrigin>&&)>&& callback)
+void SWServer::getAllOrigins(GetAllOriginsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (!m_originListImportComplete) {
         m_getAllOriginsCallbacks.append(WTF::move(callback));
         return;
@@ -1690,7 +1705,7 @@ void SWServer::forEachContextConnectionForRegistrableDomain(const RegistrableDom
     }
 }
 
-void SWServer::createContextConnection(const Site& site, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue workerCrossOriginEmbedderPolicy)
+void SWServer::createContextConnection(Site site, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue workerCrossOriginEmbedderPolicy)
 {
     workerCrossOriginEmbedderPolicy = contextConnectionCrossOriginEmbedderPolicyValue(workerCrossOriginEmbedderPolicy);
     ContextConnectionKey key { site.domain(), workerCrossOriginEmbedderPolicy };
@@ -1755,8 +1770,9 @@ void SWServer::softUpdate(SWServerRegistration& registration)
     scheduleJob(WTF::move(jobData));
 }
 
-void SWServer::processPushMessage(std::optional<Vector<uint8_t>>&& data, std::optional<NotificationPayload>&& notificationPayload, URL&& registrationURL, CompletionHandler<void(bool, std::optional<NotificationPayload>&&)>&& callback)
+void SWServer::processPushMessage(OptionalByteVector data, OptionalNotificationPayload notificationPayload, URL registrationURL, ProcessPushMessageCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto topOrigin = SecurityOriginData::fromURL(registrationURL);
     importRegistrationsForOrigin(topOrigin, [weakThis = WeakPtr { *this }, data = WTF::move(data), notificationPayload = WTF::move(notificationPayload), registrationURL = WTF::move(registrationURL), callback = WTF::move(callback)]() mutable {
         LOG(Push, "ServiceWorker import is complete for origin, can handle push message now");
@@ -1811,8 +1827,9 @@ void SWServer::processPushMessage(std::optional<Vector<uint8_t>>&& data, std::op
     });
 }
 
-void SWServer::processNotificationEvent(NotificationData&& data, NotificationEventType type, CompletionHandler<void(bool)>&& callback)
+void SWServer::processNotificationEvent(NotificationData data, NotificationEventType type, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto topOrigin = SecurityOriginData::fromURL(data.serviceWorkerRegistrationURL);
     importRegistrationsForOrigin(topOrigin, [weakThis = WeakPtr { *this }, data = WTF::move(data), type, callback = WTF::move(callback)]() mutable {
         RefPtr protectedThis = weakThis;
@@ -1866,8 +1883,9 @@ void SWServer::processNotificationEvent(NotificationData&& data, NotificationEve
     });
 }
 
-void SWServer::fireBackgroundFetchEvent(SWServerRegistration& registration, BackgroundFetchInformation&& info, CompletionHandler<void()>&& callback)
+void SWServer::fireBackgroundFetchEvent(SWServerRegistration& registration, BackgroundFetchInformation info, VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr worker = registration.activeWorker();
     if (!worker) {
         RELEASE_LOG_ERROR(ServiceWorker, "Cannot process background fetch update message: no active worker for scope %" PRIVATE_LOG_STRING, makeUTF8CString(registration.key().scope().string()));
@@ -1900,7 +1918,7 @@ void SWServer::fireBackgroundFetchEvent(SWServerRegistration& registration, Back
     });
 }
 
-void SWServer::fireBackgroundFetchClickEvent(SWServerRegistration& registration, BackgroundFetchInformation&& info)
+void SWServer::fireBackgroundFetchClickEvent(SWServerRegistration& registration, BackgroundFetchInformation info)
 {
     RefPtr worker = registration.activeWorker();
     if (!worker) {
@@ -1995,8 +2013,9 @@ SWServerRegistration* SWServer::getRegistration(ServiceWorkerRegistrationIdentif
     return m_registrations.get(identifier);
 }
 
-void SWServer::Connection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, Vector<BackgroundFetchRequest>&& requests, BackgroundFetchOptions&& options, ExceptionOrBackgroundFetchInformationCallback&& callback)
+void SWServer::Connection::startBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, Vector<BackgroundFetchRequest> requests, BackgroundFetchOptions options, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server) {
         callback(makeUnexpected(ExceptionData { ExceptionCode::InvalidStateError, "No server found"_s }));
@@ -2037,8 +2056,9 @@ BackgroundFetchEngine& SWServer::backgroundFetchEngine()
     return *m_backgroundFetchEngine;
 }
 
-bool SWServer::addHandlerIfHasControlledClients(CompletionHandler<void()>&& completionHandler)
+bool SWServer::addHandlerIfHasControlledClients(VoidCompletionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     if (m_clientToControllingRegistration.isEmpty()) {
         completionHandler();
         return false;
@@ -2048,8 +2068,9 @@ bool SWServer::addHandlerIfHasControlledClients(CompletionHandler<void()>&& comp
     return true;
 }
 
-void SWServer::Connection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, BackgroundFetchEngine::ExceptionOrBackgroundFetchInformationCallback&& callback)
+void SWServer::Connection::backgroundFetchInformation(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, ExceptionOrBackgroundFetchInformationCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server) {
         callback(makeUnexpected(ExceptionData { ExceptionCode::InvalidStateError, "No server found"_s }));
@@ -2065,8 +2086,9 @@ void SWServer::Connection::backgroundFetchInformation(ServiceWorkerRegistrationI
     protect(server->backgroundFetchEngine())->backgroundFetchInformation(*registration, backgroundFetchIdentifier, WTF::move(callback));
 }
 
-void SWServer::Connection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, BackgroundFetchEngine::BackgroundFetchIdentifiersCallback&& callback)
+void SWServer::Connection::backgroundFetchIdentifiers(ServiceWorkerRegistrationIdentifier registrationIdentifier, StringVectorCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server) {
         callback({ });
@@ -2082,8 +2104,9 @@ void SWServer::Connection::backgroundFetchIdentifiers(ServiceWorkerRegistrationI
     protect(server->backgroundFetchEngine())->backgroundFetchIdentifiers(*registration, WTF::move(callback));
 }
 
-void SWServer::Connection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, BackgroundFetchEngine::AbortBackgroundFetchCallback&& callback)
+void SWServer::Connection::abortBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server) {
         callback(false);
@@ -2099,8 +2122,9 @@ void SWServer::Connection::abortBackgroundFetch(ServiceWorkerRegistrationIdentif
     protect(server->backgroundFetchEngine())->abortBackgroundFetch(*registration, backgroundFetchIdentifier, WTF::move(callback));
 }
 
-void SWServer::Connection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, const String& backgroundFetchIdentifier, RetrieveRecordsOptions&& options, BackgroundFetchEngine::MatchBackgroundFetchCallback&& callback)
+void SWServer::Connection::matchBackgroundFetch(ServiceWorkerRegistrationIdentifier registrationIdentifier, String backgroundFetchIdentifier, RetrieveRecordsOptions options, MatchBackgroundFetchCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr server = m_server.get();
     if (!server) {
         callback({ });
@@ -2116,16 +2140,18 @@ void SWServer::Connection::matchBackgroundFetch(ServiceWorkerRegistrationIdentif
     protect(server->backgroundFetchEngine())->matchBackgroundFetch(*registration, backgroundFetchIdentifier, WTF::move(options), WTF::move(callback));
 }
 
-void SWServer::Connection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, BackgroundFetchEngine::RetrieveRecordResponseCallback&& callback)
+void SWServer::Connection::retrieveRecordResponse(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr server = m_server.get())
         protect(server->backgroundFetchEngine())->retrieveRecordResponse(recordIdentifier, WTF::move(callback));
     else
         callback(makeUnexpected(ExceptionData { ExceptionCode::InvalidStateError, "No server found"_s }));
 }
 
-void SWServer::Connection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, BackgroundFetchEngine::RetrieveRecordResponseBodyCallback&& callback)
+void SWServer::Connection::retrieveRecordResponseBody(BackgroundFetchRecordIdentifier recordIdentifier, RetrieveRecordResponseBodyCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr server = m_server.get())
         protect(server->backgroundFetchEngine())->retrieveRecordResponseBody(recordIdentifier, WTF::move(callback));
     else

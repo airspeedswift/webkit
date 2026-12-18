@@ -43,4 +43,6 @@ struct ServiceWorkerData {
     WEBCORE_EXPORT ServiceWorkerData isolatedCopy() &&;
 };
 
+using OptionalServiceWorkerData = std::optional<ServiceWorkerData>;
+
 } // namespace WebCore

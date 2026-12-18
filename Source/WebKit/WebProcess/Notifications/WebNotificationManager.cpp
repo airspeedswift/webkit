@@ -133,7 +133,7 @@ void WebNotificationManager::initialize(const WebProcessCreationParameters& para
 #endif
 }
 
-void WebNotificationManager::didUpdateNotificationDecision(const String& originString, bool allowed)
+void WebNotificationManager::didUpdateNotificationDecision(String originString, bool allowed)
 {
 #if ENABLE(NOTIFICATIONS)
     if (!originString.isEmpty())
@@ -156,7 +156,7 @@ void WebNotificationManager::didRemoveNotificationDecisions(const Vector<String>
 #endif
 }
 
-NotificationClient::Permission WebNotificationManager::policyForOrigin(const String& originString, WebPage* page) const
+NotificationClient::Permission WebNotificationManager::policyForOrigin(String originString, WebPage* page) const
 {
 #if ENABLE(WEB_PUSH_NOTIFICATIONS) && ENABLE(NOTIFICATIONS)
     if (DeprecatedGlobalSettings::builtInNotificationsEnabled()) {
@@ -204,8 +204,9 @@ void WebNotificationManager::removeAllPermissionsForTesting()
 #endif
 }
 
-bool WebNotificationManager::show(NotificationData&& notification, RefPtr<NotificationResources>&& resources, WebPage* page, CompletionHandler<void()>&& callback)
+bool WebNotificationManager::show(NotificationData notification, RefPtr<NotificationResources> resources, WebPage* page, VoidCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
 #if ENABLE(NOTIFICATIONS)
     auto notificationID = notification.notificationID;
     LOG_WITH_STREAM(Notifications, stream << "WebProcess "_s << getpid() << " going to show notification "_s << notificationID.toString());
@@ -233,7 +234,7 @@ bool WebNotificationManager::show(NotificationData&& notification, RefPtr<Notifi
 #endif
 }
 
-void WebNotificationManager::cancel(NotificationData&& notification, WebPage* page)
+void WebNotificationManager::cancel(NotificationData notification, WebPage* page)
 {
     ASSERT(isMainRunLoop());
 
@@ -250,19 +251,20 @@ void WebNotificationManager::cancel(NotificationData&& notification, WebPage* pa
 #endif
 }
 
-void WebNotificationManager::requestPermission(WebCore::SecurityOriginData&& origin, RefPtr<WebPage> page, CompletionHandler<void(bool)>&& callback)
+void WebNotificationManager::requestPermission(WebCore::SecurityOriginData origin, WebPage* page, BoolCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     ASSERT(isMainRunLoop());
 
 #if ENABLE(NOTIFICATIONS)
-    sendNotificationMessageWithAsyncReply(Messages::NotificationManagerMessageHandler::RequestPermission(WTF::move(origin)), page.get(), WTF::move(callback));
+    sendNotificationMessageWithAsyncReply(Messages::NotificationManagerMessageHandler::RequestPermission(WTF::move(origin)), page, WTF::move(callback));
 #else
     UNUSED_PARAM(origin);
     callback(false);
 #endif
 }
 
-void WebNotificationManager::didDestroyNotification(NotificationData&& notification, WebPage* page)
+void WebNotificationManager::didDestroyNotification(NotificationData notification, WebPage* page)
 {
     ASSERT(isMainRunLoop());
 

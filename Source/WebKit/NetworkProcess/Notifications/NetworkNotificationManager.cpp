@@ -61,8 +61,9 @@ NetworkNotificationManager::NetworkNotificationManager(const String& webPushMach
 
 NetworkNotificationManager::~NetworkNotificationManager() = default;
 
-void NetworkNotificationManager::setPushAndNotificationsEnabledForOrigin(const SecurityOriginData& origin, bool enabled, CompletionHandler<void()>&& completionHandler)
+void NetworkNotificationManager::setPushAndNotificationsEnabledForOrigin(SecurityOriginData origin, bool enabled, VoidCallbackArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler();
@@ -72,8 +73,9 @@ void NetworkNotificationManager::setPushAndNotificationsEnabledForOrigin(const S
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::SetPushAndNotificationsEnabledForOrigin(origin.toString(), enabled), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::getPendingPushMessage(CompletionHandler<void(const std::optional<WebPushMessage>&)>&& completionHandler)
+void NetworkNotificationManager::getPendingPushMessage(PendingPushMessageHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     CompletionHandler<void(std::optional<WebPushMessage>&&)> replyHandler = [completionHandler = WTF::move(completionHandler)] (auto&& message) mutable {
         RELEASE_LOG(Push, "Done getting %u push messages", message ? 1 : 0);
         completionHandler(WTF::move(message));
@@ -82,8 +84,9 @@ void NetworkNotificationManager::getPendingPushMessage(CompletionHandler<void(co
     m_connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetPendingPushMessage(), WTF::move(replyHandler));
 }
 
-void NetworkNotificationManager::getPendingPushMessages(CompletionHandler<void(const Vector<WebPushMessage>&)>&& completionHandler)
+void NetworkNotificationManager::getPendingPushMessages(PendingPushMessagesHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     CompletionHandler<void(Vector<WebPushMessage>&&)> replyHandler = [completionHandler = WTF::move(completionHandler)] (Vector<WebPushMessage>&& messages) mutable {
         LOG(Push, "Done getting %u push messages", (unsigned)messages.size());
         completionHandler(WTF::move(messages));
@@ -92,8 +95,9 @@ void NetworkNotificationManager::getPendingPushMessages(CompletionHandler<void(c
     m_connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetPendingPushMessages(), WTF::move(replyHandler));
 }
 
-void NetworkNotificationManager::showNotification(const WebCore::NotificationData& notification, RefPtr<NotificationResources>&& notificationResources, CompletionHandler<void()>&& completionHandler)
+void NetworkNotificationManager::showNotification(WebCore::NotificationData notification, RefPtrNotificationResources notificationResources, VoidCallbackArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler();
@@ -108,8 +112,9 @@ void NetworkNotificationManager::showNotification(IPC::Connection&, const WebCor
     showNotification(notification, WTF::move(notificationResources), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::getNotifications(const URL& registrationURL, const String& tag, CompletionHandler<void(std::expected<Vector<WebCore::NotificationData>, WebCore::ExceptionData>&&)>&& completionHandler)
+void NetworkNotificationManager::getNotifications(URL registrationURL, String tag, GetNotificationsHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(makeUnexpected(ExceptionData { ExceptionCode::InvalidStateError, "No active connection to webpushd"_s }));
@@ -119,7 +124,7 @@ void NetworkNotificationManager::getNotifications(const URL& registrationURL, co
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetNotifications { registrationURL, tag }, WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::cancelNotification(WebCore::SecurityOriginData&& origin, const WTF::UUID& notificationID)
+void NetworkNotificationManager::cancelNotification(WebCore::SecurityOriginData origin, WTF::UUID notificationID)
 {
     RefPtr connection = m_connection;
     if (!connection)
@@ -128,13 +133,13 @@ void NetworkNotificationManager::cancelNotification(WebCore::SecurityOriginData&
     connection->sendWithoutUsingIPCConnection(Messages::PushClientConnection::CancelNotification { WTF::move(origin), notificationID });
 }
 
-void NetworkNotificationManager::clearNotifications(const Vector<WTF::UUID>&)
+void NetworkNotificationManager::clearNotifications(NotificationUUIDVector)
 {
     if (!m_connection)
         return;
 }
 
-void NetworkNotificationManager::didDestroyNotification(const WTF::UUID&)
+void NetworkNotificationManager::didDestroyNotification(WTF::UUID)
 {
     if (!m_connection)
         return;
@@ -151,7 +156,7 @@ void NetworkNotificationManager::requestPermission(WebCore::SecurityOriginData&&
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::RequestPushPermission { WTF::move(origin) }, WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::setAppBadge(const WebCore::SecurityOriginData& origin, std::optional<uint64_t> badge)
+void NetworkNotificationManager::setAppBadge(WebCore::SecurityOriginData origin, OptionalUInt64 badge)
 {
     RefPtr connection = m_connection;
     if (!connection)
@@ -160,8 +165,9 @@ void NetworkNotificationManager::setAppBadge(const WebCore::SecurityOriginData& 
     connection->sendWithoutUsingIPCConnection(Messages::PushClientConnection::SetAppBadge { origin, badge });
 }
 
-void NetworkNotificationManager::subscribeToPushService(URL&& scopeURL, Vector<uint8_t>&& applicationServerKey, CompletionHandler<void(std::expected<WebCore::PushSubscriptionData, WebCore::ExceptionData>&&)>&& completionHandler)
+void NetworkNotificationManager::subscribeToPushService(URL scopeURL, WebCore::ServiceWorkerByteVector applicationServerKey, SubscribeHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(makeUnexpected(ExceptionData { ExceptionCode::AbortError, "No connection to push daemon"_s }));
@@ -171,8 +177,9 @@ void NetworkNotificationManager::subscribeToPushService(URL&& scopeURL, Vector<u
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::SubscribeToPushService(WTF::move(scopeURL), WTF::move(applicationServerKey)), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::unsubscribeFromPushService(URL&& scopeURL, std::optional<PushSubscriptionIdentifier> pushSubscriptionIdentifier, CompletionHandler<void(std::expected<bool, WebCore::ExceptionData>&&)>&& completionHandler)
+void NetworkNotificationManager::unsubscribeFromPushService(URL scopeURL, OptionalPushSubscriptionIdentifier pushSubscriptionIdentifier, UnsubscribeHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(makeUnexpected(ExceptionData { ExceptionCode::AbortError, "No connection to push daemon"_s }));
@@ -182,8 +189,9 @@ void NetworkNotificationManager::unsubscribeFromPushService(URL&& scopeURL, std:
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::UnsubscribeFromPushService(WTF::move(scopeURL), pushSubscriptionIdentifier), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::getPushSubscription(URL&& scopeURL, CompletionHandler<void(std::expected<std::optional<WebCore::PushSubscriptionData>, WebCore::ExceptionData>&&)>&& completionHandler)
+void NetworkNotificationManager::getPushSubscription(URL scopeURL, GetPushSubscriptionHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(std::optional<WebCore::PushSubscriptionData> { });
@@ -193,8 +201,9 @@ void NetworkNotificationManager::getPushSubscription(URL&& scopeURL, CompletionH
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetPushSubscription(WTF::move(scopeURL)), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::incrementSilentPushCount(WebCore::SecurityOriginData&& origin, CompletionHandler<void(unsigned)>&& completionHandler)
+void NetworkNotificationManager::incrementSilentPushCount(WebCore::SecurityOriginData origin, UnsignedHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(0);
@@ -204,8 +213,9 @@ void NetworkNotificationManager::incrementSilentPushCount(WebCore::SecurityOrigi
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::IncrementSilentPushCount(WTF::move(origin)), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::removeAllPushSubscriptions(CompletionHandler<void(unsigned)>&& completionHandler)
+void NetworkNotificationManager::removeAllPushSubscriptions(UnsignedHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(0);
@@ -215,8 +225,9 @@ void NetworkNotificationManager::removeAllPushSubscriptions(CompletionHandler<vo
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::RemoveAllPushSubscriptions(), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::removePushSubscriptionsForOrigin(WebCore::SecurityOriginData&& origin, CompletionHandler<void(unsigned)>&& completionHandler)
+void NetworkNotificationManager::removePushSubscriptionsForOrigin(WebCore::SecurityOriginData origin, UnsignedHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(0);
@@ -226,8 +237,9 @@ void NetworkNotificationManager::removePushSubscriptionsForOrigin(WebCore::Secur
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::RemovePushSubscriptionsForOrigin(WTF::move(origin)), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<WebCore::SecurityOriginData>&&)>&& completionHandler)
+void NetworkNotificationManager::getAllPushSubscriptionOrigins(OriginsHandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler({ });
@@ -237,8 +249,9 @@ void NetworkNotificationManager::getAllPushSubscriptionOrigins(CompletionHandler
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetAllPushSubscriptionOrigins(), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::getAppBadgeForTesting(CompletionHandler<void(std::optional<uint64_t>)>&& completionHandler)
+void NetworkNotificationManager::getAppBadgeForTesting(OptionalUInt64HandlerArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     RefPtr connection = m_connection;
     if (!connection) {
         completionHandler(std::nullopt);
@@ -248,7 +261,7 @@ void NetworkNotificationManager::getAppBadgeForTesting(CompletionHandler<void(st
     connection->sendWithAsyncReplyWithoutUsingIPCConnection(Messages::PushClientConnection::GetAppBadgeForTesting(), WTF::move(completionHandler));
 }
 
-void NetworkNotificationManager::setServiceWorkerIsBeingInspected(const URL& scopeURL, bool isInspected)
+void NetworkNotificationManager::setServiceWorkerIsBeingInspected(URL scopeURL, bool isInspected)
 {
     RefPtr connection = m_connection;
     if (!connection)

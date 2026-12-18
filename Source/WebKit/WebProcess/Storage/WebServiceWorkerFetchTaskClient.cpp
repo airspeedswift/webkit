@@ -55,7 +55,7 @@ WebServiceWorkerFetchTaskClient::WebServiceWorkerFetchTaskClient(Ref<IPC::Connec
 
 WebServiceWorkerFetchTaskClient::~WebServiceWorkerFetchTaskClient() = default;
 
-void WebServiceWorkerFetchTaskClient::didReceiveRedirection(const WebCore::ResourceResponse& response)
+void WebServiceWorkerFetchTaskClient::didReceiveRedirection(WebCore::ResourceResponse response)
 {
     Locker lock(m_connectionLock);
 
@@ -68,7 +68,7 @@ void WebServiceWorkerFetchTaskClient::didReceiveRedirection(const WebCore::Resou
     connection->send(Messages::ServiceWorkerFetchTask::DidReceiveRedirectResponse { response }, m_fetchIdentifier);
 }
 
-void WebServiceWorkerFetchTaskClient::didReceiveResponse(ResourceResponse&& response, const URL& firstResponseURL)
+void WebServiceWorkerFetchTaskClient::didReceiveResponse(ResourceResponse response, URL firstResponseURL)
 {
     Locker lock(m_connectionLock);
 
@@ -108,10 +108,10 @@ void WebServiceWorkerFetchTaskClient::didReceiveDataInternal(const SharedBuffer&
         connection->send(Messages::ServiceWorkerFetchTask::DidReceiveData { IPC::SharedBufferReference(buffer) }, m_fetchIdentifier);
 }
 
-void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinish(Ref<FormData>&& formData)
+void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinish(FormData& formData)
 {
     Locker lock(m_connectionLock);
-    didReceiveFormDataAndFinishInternal(WTF::move(formData));
+    didReceiveFormDataAndFinishInternal(Ref { formData });
 }
 
 void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinishInternal(Ref<FormData>&& formData)
@@ -183,7 +183,7 @@ void WebServiceWorkerFetchTaskClient::didFinishBlobLoading()
     std::exchange(m_blobLoader, nullptr);
 }
 
-void WebServiceWorkerFetchTaskClient::didFail(const ResourceError& error)
+void WebServiceWorkerFetchTaskClient::didFail(ResourceError error)
 {
     Locker lock(m_connectionLock);
     didFailInternal(error);
@@ -210,7 +210,7 @@ void WebServiceWorkerFetchTaskClient::didFailInternal(const ResourceError& error
     cleanup();
 }
 
-void WebServiceWorkerFetchTaskClient::didFinish(const NetworkLoadMetrics& metrics)
+void WebServiceWorkerFetchTaskClient::didFinish(NetworkLoadMetrics metrics)
 {
     Locker lock(m_connectionLock);
     didFinishInternal(metrics);
@@ -277,10 +277,10 @@ void WebServiceWorkerFetchTaskClient::convertFetchToDownload()
     continueDidReceiveResponse();
 }
 
-void WebServiceWorkerFetchTaskClient::setCancelledCallback(Function<void()>&& callback)
+void WebServiceWorkerFetchTaskClient::setCancelledCallback(CancelledCallbackArgument callback)
 {
     ASSERT(!m_cancelledCallback);
-    m_cancelledCallback = WTF::move(callback);
+    m_cancelledCallback = callback.take();
 }
 
 void WebServiceWorkerFetchTaskClient::usePreload()

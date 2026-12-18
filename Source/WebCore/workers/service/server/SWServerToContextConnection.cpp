@@ -50,8 +50,9 @@ SWServer* SWServerToContextConnection::server() const
     return m_server.get();
 }
 
-void SWServerToContextConnection::matchAll(ServiceWorkerIdentifier serviceWorkerIdentifier, const ServiceWorkerClientQueryOptions& options, CompletionHandler<void(Vector<WebCore::ServiceWorkerClientData>&&)>&& callback)
+void SWServerToContextConnection::matchAll(ServiceWorkerIdentifier serviceWorkerIdentifier, ServiceWorkerClientQueryOptions options, MatchAllCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr worker = SWServerWorker::existingWorkerForIdentifier(serviceWorkerIdentifier);
     if (!worker) {
         callback({ });
@@ -61,16 +62,18 @@ void SWServerToContextConnection::matchAll(ServiceWorkerIdentifier serviceWorker
     worker->matchAll(options, WTF::move(callback));
 }
 
-void SWServerToContextConnection::findClientByVisibleIdentifier(ServiceWorkerIdentifier serviceWorkerIdentifier, const String& clientIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&& callback)
+void SWServerToContextConnection::findClientByVisibleIdentifier(ServiceWorkerIdentifier serviceWorkerIdentifier, String clientIdentifier, FindClientCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     if (RefPtr worker = SWServerWorker::existingWorkerForIdentifier(serviceWorkerIdentifier))
         worker->findClientByVisibleIdentifier(clientIdentifier, WTF::move(callback));
     else
         callback({ });
 }
 
-void SWServerToContextConnection::claim(ServiceWorkerIdentifier serviceWorkerIdentifier, CompletionHandler<void(std::optional<ExceptionData>&&)>&& callback)
+void SWServerToContextConnection::claim(ServiceWorkerIdentifier serviceWorkerIdentifier, ClaimCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     RefPtr worker = SWServerWorker::existingWorkerForIdentifier(serviceWorkerIdentifier);
     RefPtr server = worker ? worker->server() : nullptr;
     callback(server ? server->claim(*worker) : std::nullopt);

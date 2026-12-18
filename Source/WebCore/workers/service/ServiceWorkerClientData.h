@@ -66,5 +66,7 @@ struct ServiceWorkerClientData {
 };
 
 using ServiceWorkerClientsMatchAllCallback = CompletionHandler<void(Vector<ServiceWorkerClientData>&&)>;
+using OptionalServiceWorkerClientData = std::optional<ServiceWorkerClientData>;
+using FindClientCallbackArgument = MoveOnlyArgument<CompletionHandler<void(std::optional<ServiceWorkerClientData>&&)>>;
 
 } // namespace WebCore

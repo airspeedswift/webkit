@@ -30,6 +30,7 @@
 #include <WebCore/NotificationPermissionCallback.h>
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/HashMap.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 #include <wtf/text/WTFString.h>
@@ -50,15 +51,16 @@ public:
 
     using Permission = WebCore::NotificationClient::Permission;
     using PermissionHandler = WebCore::NotificationClient::PermissionHandler;
+    using PermissionHandlerArgument = WTF::MoveOnlyArgument<PermissionHandler>;
 
 #if ENABLE(NOTIFICATIONS)
-    void startRequest(const WebCore::SecurityOriginData&, PermissionHandler&&);
+    void startRequest(WebCore::SecurityOriginData, PermissionHandlerArgument);
 #endif
     
     Permission permissionLevel(const WebCore::SecurityOriginData&);
 
     // For testing purposes only.
-    void setPermissionLevelForTesting(const String& originString, bool allowed);
+    void setPermissionLevelForTesting(String originString, bool allowed);
     void removeAllPermissionsForTesting();
     
 private:

@@ -53,6 +53,8 @@ namespace WebCore {
 class SWServer;
 class SWServerRegistration;
 class SWServerToContextConnection;
+
+using MatchAllCallbackArgument = MoveOnlyArgument<ServiceWorkerClientsMatchAllCallback>;
 struct ServiceWorkerClientQueryOptions;
 struct ServiceWorkerContextData;
 struct ServiceWorkerRoute;

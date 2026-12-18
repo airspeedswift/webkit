@@ -74,12 +74,12 @@ SWClientConnection::SWClientConnection() = default;
 
 SWClientConnection::~SWClientConnection() = default;
 
-void SWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier contextIdentifier, const ServiceWorkerJobData& jobData)
+void SWClientConnection::scheduleJob(ServiceWorkerOrClientIdentifier contextIdentifier, ServiceWorkerJobData jobData)
 {
     auto addResult = m_scheduledJobSources.add(jobData.identifier().jobIdentifier, contextIdentifier);
     ASSERT_UNUSED(addResult, addResult.isNewEntry);
 
-    scheduleJobInServer(jobData);
+    scheduleJobInServer(WTF::move(jobData));
 }
 
 bool SWClientConnection::postTaskForJob(ServiceWorkerJobIdentifier jobIdentifier, IsJobComplete isJobComplete, Function<void(ServiceWorkerJob&)>&& task)
@@ -102,14 +102,14 @@ bool SWClientConnection::postTaskForJob(ServiceWorkerJobIdentifier jobIdentifier
     return isPosted;
 }
 
-void SWClientConnection::jobRejectedInServer(ServiceWorkerJobIdentifier jobIdentifier, ExceptionData&& exceptionData)
+void SWClientConnection::jobRejectedInServer(ServiceWorkerJobIdentifier jobIdentifier, ExceptionData exceptionData)
 {
     postTaskForJob(jobIdentifier, IsJobComplete::Yes, [exceptionData = WTF::move(exceptionData).isolatedCopy()] (auto& job) mutable {
         job.failedWithException(WTF::move(exceptionData).toException());
     });
 }
 
-void SWClientConnection::registrationJobResolvedInServer(ServiceWorkerJobIdentifier jobIdentifier, ServiceWorkerRegistrationData&& registrationData, ShouldNotifyWhenResolved shouldNotifyWhenResolved)
+void SWClientConnection::registrationJobResolvedInServer(ServiceWorkerJobIdentifier jobIdentifier, ServiceWorkerRegistrationData registrationData, ShouldNotifyWhenResolved shouldNotifyWhenResolved)
 {
     auto registrationKey = registrationData.key;
     bool isPosted = postTaskForJob(jobIdentifier, IsJobComplete::Yes, [registrationData = WTF::move(registrationData).isolatedCopy(), shouldNotifyWhenResolved] (auto& job) mutable {
@@ -120,7 +120,7 @@ void SWClientConnection::registrationJobResolvedInServer(ServiceWorkerJobIdentif
         didResolveRegistrationPromise(registrationKey);
 }
 
-void SWClientConnection::startScriptFetchForServer(ServiceWorkerJobIdentifier jobIdentifier, ServiceWorkerRegistrationKey&& registrationKey, FetchOptions::Cache cachePolicy)
+void SWClientConnection::startScriptFetchForServer(ServiceWorkerJobIdentifier jobIdentifier, ServiceWorkerRegistrationKey registrationKey, FetchOptions::Cache cachePolicy)
 {
     bool isPosted = postTaskForJob(jobIdentifier, IsJobComplete::No, [cachePolicy] (auto& job) {
         job.startScriptFetch(cachePolicy);
@@ -135,7 +135,7 @@ static void postMessageToContainer(ScriptExecutionContext& context, MessageWithM
         container->postMessage(WTF::move(message), WTF::move(sourceData), sourceOrigin.securityOrigin());
 }
 
-void SWClientConnection::dispatchMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationContextIdentifier, MessageWithMessagePorts&& message, ServiceWorkerData&& sourceData, const SecurityOriginData& sourceOrigin, CompletionHandlerCallingScope&& messageDispatched)
+void SWClientConnection::dispatchMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationContextIdentifier, MessageWithMessagePorts message, ServiceWorkerData sourceData, SecurityOriginData sourceOrigin, CompletionHandlerCallingScopeArgument messageDispatched)
 {
     RELEASE_ASSERT(isMainThread());
 
@@ -143,7 +143,7 @@ void SWClientConnection::dispatchMessageToServiceWorkerClient(ScriptExecutionCon
         postMessageToContainer(*destinationDocument, WTF::move(message), WTF::move(sourceData), sourceOrigin);
         return;
     }
-    ScriptExecutionContext::postTaskTo(destinationContextIdentifier, [message = WTF::move(message), sourceData = WTF::move(sourceData).isolatedCopy(), sourceOrigin = sourceOrigin.isolatedCopy(), messageDispatched = WTF::move(messageDispatched)](auto& context) mutable {
+    ScriptExecutionContext::postTaskTo(destinationContextIdentifier, [message = WTF::move(message), sourceData = WTF::move(sourceData).isolatedCopy(), sourceOrigin = sourceOrigin.isolatedCopy(), messageDispatched = messageDispatched.take()](auto& context) mutable {
         postMessageToContainer(context, WTF::move(message), WTF::move(sourceData), sourceOrigin);
     });
 }
@@ -154,7 +154,7 @@ static void forDedicatedAndSharedWorkers(NOESCAPE const Function<Function<void(S
     SharedWorkerContextManager::singleton().forEachSharedWorker(callback);
 }
 
-void SWClientConnection::updateRegistrationState(ServiceWorkerRegistrationIdentifier identifier, ServiceWorkerRegistrationState state, const std::optional<ServiceWorkerData>& serviceWorkerData)
+void SWClientConnection::updateRegistrationState(ServiceWorkerRegistrationIdentifier identifier, ServiceWorkerRegistrationState state, OptionalServiceWorkerData serviceWorkerData)
 {
     RELEASE_ASSERT(isMainThread());
 
@@ -253,7 +253,7 @@ static void forAllWorkers(NOESCAPE const Function<Function<void(ScriptExecutionC
     forDedicatedAndSharedWorkers(callback);
 }
 
-void SWClientConnection::updateBackgroundFetchRegistration(const BackgroundFetchInformation& information)
+void SWClientConnection::updateBackgroundFetchRegistration(BackgroundFetchInformation information)
 {
     for (auto& document : Document::allDocuments())
         BackgroundFetchRegistration::updateIfExisting(Ref { document.get() }, information);
@@ -276,7 +276,7 @@ static void updateController(ScriptExecutionContext& context, const std::optiona
         container->queueTaskToDispatchControllerChangeEvent();
 }
 
-void SWClientConnection::notifyClientsOfControllerChange(const HashSet<ScriptExecutionContextIdentifier>& contextIdentifiers, std::optional<ServiceWorkerData>&& newController)
+void SWClientConnection::notifyClientsOfControllerChange(ScriptExecutionContextIdentifierSet contextIdentifiers, OptionalServiceWorkerData newController)
 {
     RELEASE_ASSERT(isMainThread());
     ASSERT(!contextIdentifiers.isEmpty());

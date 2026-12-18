@@ -37,6 +37,7 @@
 #include <WebCore/ServiceWorkerRegistrationData.h>
 #include <WebCore/ServiceWorkerRoute.h>
 #include <WebCore/WorkerType.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/URLHash.h>
 
@@ -69,5 +70,7 @@ struct ServiceWorkerContextData {
     WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() const &;
     WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() &&;
 };
+
+using ServiceWorkerContextDataArgument = MoveOnlyArgument<ServiceWorkerContextData>;
 
 } // namespace WebCore

@@ -30,9 +30,12 @@
 #include <WebCore/ScriptBuffer.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/ServiceWorkerIdentifier.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/HashIterators.h>
+#include <wtf/HashSet.h>
 #include <wtf/KeyValuePair.h>
 #include <wtf/ObjectIdentifier.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/URLHash.h>
 
@@ -96,5 +99,16 @@ struct ServiceWorkerScripts {
     ScriptBuffer mainScript;
     MemoryCompactRobinHoodHashMap<WTF::URL, ScriptBuffer> importedScripts;
 };
+
+using ServiceWorkerByteVector = Vector<uint8_t>;
+using ServiceWorkerStringVector = Vector<String>;
+using OptionalByteVector = std::optional<Vector<uint8_t>>;
+using URLVector = Vector<URL>;
+using OptionalServiceWorkerRegistrationIdentifier = std::optional<ServiceWorkerRegistrationIdentifier>;
+using ScriptExecutionContextIdentifierSet = HashSet<ScriptExecutionContextIdentifier>;
+using VoidCompletionHandlerArgument = MoveOnlyArgument<CompletionHandler<void()>>;
+using BoolCompletionHandlerArgument = MoveOnlyArgument<CompletionHandler<void(bool)>>;
+using StringVectorCompletionHandlerArgument = MoveOnlyArgument<CompletionHandler<void(Vector<String>&&)>>;
+using CompletionHandlerCallingScopeArgument = MoveOnlyArgument<CompletionHandlerCallingScope>;
 
 } // namespace WebCore

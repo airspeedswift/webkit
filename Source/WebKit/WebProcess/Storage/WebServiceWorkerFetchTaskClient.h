@@ -34,6 +34,7 @@
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/SharedBuffer.h>
 #include <wtf/Lock.h>
+#include <wtf/RefCountable.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
 
@@ -42,6 +43,8 @@ namespace WebKit {
 class WebServiceWorkerFetchTaskClient final : public WebCore::ServiceWorkerFetch::Client {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(WebServiceWorkerFetchTaskClient);
 public:
+    using CancelledCallbackArgument = WTF::MoveOnlyArgument<Function<void()>>;
+
     static Ref<WebServiceWorkerFetchTaskClient> create(Ref<IPC::Connection>&& connection, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier,  WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::FetchIdentifier fetchTaskIdentifier, bool needsContinueDidReceiveResponseMessage)
     {
         return adoptRef(*new WebServiceWorkerFetchTaskClient(WTF::move(connection), serviceWorkerIdentifier, serverConnectionIdentifier, fetchTaskIdentifier, needsContinueDidReceiveResponseMessage));
@@ -55,15 +58,15 @@ public:
 private:
     WebServiceWorkerFetchTaskClient(Ref<IPC::Connection>&&, WebCore::ServiceWorkerIdentifier, WebCore::SWServerConnectionIdentifier, WebCore::FetchIdentifier, bool needsContinueDidReceiveResponseMessage);
 
-    void didReceiveResponse(WebCore::ResourceResponse&&, const URL& firstResponseURL) final;
-    void didReceiveRedirection(const WebCore::ResourceResponse&) final;
+    void didReceiveResponse(WebCore::ResourceResponse, URL firstResponseURL) final;
+    void didReceiveRedirection(WebCore::ResourceResponse) final;
     void didReceiveData(const WebCore::SharedBuffer&) final;
-    void didReceiveFormDataAndFinish(Ref<WebCore::FormData>&&) final;
-    void didFail(const WebCore::ResourceError&) final;
-    void didFinish(const WebCore::NetworkLoadMetrics&) final;
+    void didReceiveFormDataAndFinish(WebCore::FormData&) final;
+    void didFail(WebCore::ResourceError) final;
+    void didFinish(WebCore::NetworkLoadMetrics) final;
     void didNotHandle() final;
     void doCancel() final;
-    void setCancelledCallback(Function<void()>&&) final;
+    void setCancelledCallback(CancelledCallbackArgument) final;
     void usePreload() final;
     void contextIsStopping() final;
 

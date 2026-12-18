@@ -76,8 +76,9 @@ NotificationPermissionRequestManager::~NotificationPermissionRequestManager()
 }
 
 #if ENABLE(NOTIFICATIONS)
-void NotificationPermissionRequestManager::startRequest(const SecurityOriginData& securityOrigin, PermissionHandler&& permissionHandler)
+void NotificationPermissionRequestManager::startRequest(SecurityOriginData securityOrigin, PermissionHandlerArgument permissionHandlerArg)
 {
+    auto permissionHandler = permissionHandlerArg.take();
     auto addResult = m_requestsPerOrigin.add(securityOrigin, PermissionHandlers { });
     addResult.iterator->value.append(WTF::move(permissionHandler));
     if (!addResult.isNewEntry)
@@ -116,7 +117,7 @@ auto NotificationPermissionRequestManager::permissionLevel(const SecurityOriginD
 #endif
 }
 
-void NotificationPermissionRequestManager::setPermissionLevelForTesting(const String& originString, bool allowed)
+void NotificationPermissionRequestManager::setPermissionLevelForTesting(String originString, bool allowed)
 {
 #if ENABLE(NOTIFICATIONS)
     protect(WebProcess::singleton().notificationManager())->didUpdateNotificationDecision(originString, allowed);

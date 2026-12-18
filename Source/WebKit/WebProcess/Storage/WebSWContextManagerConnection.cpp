@@ -116,8 +116,9 @@ WebSWContextManagerConnection::WebSWContextManagerConnection(Ref<IPC::Connection
 
 WebSWContextManagerConnection::~WebSWContextManagerConnection() = default;
 
-void WebSWContextManagerConnection::establishConnection(CompletionHandler<void()>&& completionHandler)
+void WebSWContextManagerConnection::establishConnection(VoidCallbackArgument completionHandlerArg)
 {
+    auto completionHandler = completionHandlerArg.take();
     m_connectionToNetworkProcess->addWorkQueueMessageReceiver(Messages::WebSWContextManagerConnection::messageReceiverName(), m_queue.get(), *this);
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::EstablishSWContextConnection { m_webPageProxyID, m_site, m_serviceWorkerPageIdentifier, m_crossOriginEmbedderPolicyValue }, WTF::move(completionHandler), 0);
 }
@@ -129,7 +130,7 @@ void WebSWContextManagerConnection::stop()
     m_connectionToNetworkProcess->removeWorkQueueMessageReceiver(Messages::WebSWContextManagerConnection::messageReceiverName());
 }
 
-void WebSWContextManagerConnection::updatePreferencesStore(WebPreferencesStore&& store)
+void WebSWContextManagerConnection::updatePreferencesStore(WebPreferencesStore store)
 {
     if (!isMainRunLoop()) {
         callOnMainRunLoop([protectedThis = Ref { *this }, store = WTF::move(store).isolatedCopy()]() mutable {
@@ -155,8 +156,9 @@ void WebSWContextManagerConnection::updateAppInitiatedValue(ServiceWorkerIdentif
         serviceWorkerThreadProxy->setLastNavigationWasAppInitiated(lastNavigationWasAppInitiated == WebCore::LastNavigationWasAppInitiated::Yes);
 }
 
-void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextData&& contextData, ServiceWorkerData&& workerData, String&& userAgent, WorkerThreadMode workerThreadMode, ServiceWorkerIsInspectable inspectable, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections)
+void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextDataArgument contextDataArg, ServiceWorkerData workerData, String userAgent, WorkerThreadMode workerThreadMode, ServiceWorkerIsInspectable inspectable, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections)
 {
+    auto contextData = contextDataArg.take();
     assertIsCurrent(m_queue.get());
 
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, contextData = WTF::move(contextData).isolatedCopy(), workerData = WTF::move(workerData).isolatedCopy(), userAgent = WTF::move(userAgent).isolatedCopy(), workerThreadMode, inspectable, advancedPrivacyProtections]() mutable {
@@ -280,7 +282,7 @@ void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextDat
     });
 }
 
-void WebSWContextManagerConnection::setUserAgent(String&& userAgent)
+void WebSWContextManagerConnection::setUserAgent(String userAgent)
 {
     if (!isMainThread()) {
         callOnMainRunLoop([protectedThis = Ref { *this }, userAgent = WTF::move(userAgent).isolatedCopy()]() mutable {
@@ -296,7 +298,7 @@ void WebSWContextManagerConnection::serviceWorkerStarted(std::optional<ServiceWo
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::ScriptContextStarted { jobDataIdentifier, serviceWorkerIdentifier, doesHandleFetch }, 0);
 }
 
-void WebSWContextManagerConnection::serviceWorkerFailedToStart(std::optional<ServiceWorkerJobDataIdentifier> jobDataIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, const String& exceptionMessage)
+void WebSWContextManagerConnection::serviceWorkerFailedToStart(std::optional<ServiceWorkerJobDataIdentifier> jobDataIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, String exceptionMessage)
 {
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::ScriptContextFailedToStart { jobDataIdentifier, serviceWorkerIdentifier, exceptionMessage }, 0);
 }
@@ -318,7 +320,7 @@ void WebSWContextManagerConnection::continueDidReceiveFetchResponse(SWServerConn
         task->continueDidReceiveResponse();
 }
 
-void WebSWContextManagerConnection::startFetch(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceRequest&& request, FetchOptions&& options, IPC::FormDataReference&& formData, String&& referrer, bool isServiceWorkerNavigationPreloadEnabled, String&& clientIdentifier, String&& resultingClientIdentifier)
+void WebSWContextManagerConnection::startFetch(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceRequest request, FetchOptions options, IPC::FormDataReference formData, String referrer, bool isServiceWorkerNavigationPreloadEnabled, String clientIdentifier, String resultingClientIdentifier)
 {
     assertIsCurrent(m_queue.get());
 
@@ -349,8 +351,9 @@ void WebSWContextManagerConnection::startFetch(SWServerConnectionIdentifier serv
     serviceWorkerThreadProxy->startFetch(serverConnectionIdentifier, fetchIdentifier, WTF::move(client), WTF::move(request), WTF::move(referrer), WTF::move(options), isServiceWorkerNavigationPreloadEnabled, WTF::move(clientIdentifier), WTF::move(resultingClientIdentifier));
 }
 
-void WebSWContextManagerConnection::postMessageToServiceWorker(ServiceWorkerIdentifier serviceWorkerIdentifier, MessageWithMessagePorts&& message, ServiceWorkerOrClientData&& sourceData)
+void WebSWContextManagerConnection::postMessageToServiceWorker(ServiceWorkerIdentifier serviceWorkerIdentifier, MessageWithMessagePortsArgument messageArg, ServiceWorkerOrClientData sourceData)
 {
+    auto message = messageArg.take();
     postMessageToServiceWorkerInternal(serviceWorkerIdentifier, WTF::move(message), WTF::move(sourceData), { });
 }
 
@@ -461,8 +464,10 @@ void WebSWContextManagerConnection::terminateWorker(ServiceWorkerIdentifier iden
 }
 
 #if ENABLE(SHAREABLE_RESOURCE) && PLATFORM(COCOA)
-void WebSWContextManagerConnection::didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, ScriptBuffer&& script, HashMap<URL, ScriptBuffer>&& importedScripts)
+void WebSWContextManagerConnection::didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, ScriptBufferArgument scriptArg, ImportedScriptsMapArgument importedScriptsArg)
 {
+    auto script = scriptArg.take();
+    auto importedScripts = importedScriptsArg.take();
     assertIsCurrent(m_queue.get());
 
     if (auto serviceWorkerThreadProxy = SWContextManager::singleton().serviceWorkerThreadProxyFromBackgroundThread(serviceWorkerIdentifier))
@@ -478,7 +483,7 @@ void WebSWContextManagerConnection::convertFetchToDownload(SWServerConnectionIde
         task->convertFetchToDownload();
 }
 
-void WebSWContextManagerConnection::navigationPreloadIsReady(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceResponse&& response)
+void WebSWContextManagerConnection::navigationPreloadIsReady(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceResponse response)
 {
     assertIsCurrent(m_queue.get());
 
@@ -486,7 +491,7 @@ void WebSWContextManagerConnection::navigationPreloadIsReady(SWServerConnectionI
         serviceWorkerThreadProxy->navigationPreloadIsReady(serverConnectionIdentifier, fetchIdentifier, WTF::move(response));
 }
 
-void WebSWContextManagerConnection::navigationPreloadFailed(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceError&& error)
+void WebSWContextManagerConnection::navigationPreloadFailed(SWServerConnectionIdentifier serverConnectionIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, FetchIdentifier fetchIdentifier, ResourceError error)
 {
     assertIsCurrent(m_queue.get());
 
@@ -494,7 +499,7 @@ void WebSWContextManagerConnection::navigationPreloadFailed(SWServerConnectionId
         serviceWorkerThreadProxy->navigationPreloadFailed(serverConnectionIdentifier, fetchIdentifier, WTF::move(error));
 }
 
-void WebSWContextManagerConnection::updateRegistrationState(WebCore::ServiceWorkerRegistrationIdentifier identifier, WebCore::ServiceWorkerRegistrationState state, const std::optional<WebCore::ServiceWorkerData>& serviceWorkerData)
+void WebSWContextManagerConnection::updateRegistrationState(WebCore::ServiceWorkerRegistrationIdentifier identifier, WebCore::ServiceWorkerRegistrationState state, std::optional<WebCore::ServiceWorkerData> serviceWorkerData)
 {
     assertIsCurrent(m_queue.get());
 
@@ -529,7 +534,7 @@ void WebSWContextManagerConnection::setRegistrationUpdateViaCache(WebCore::Servi
     SWContextManager::singleton().setRegistrationUpdateViaCache(identifier, value);
 }
 
-void WebSWContextManagerConnection::postMessageToServiceWorkerClient(const ScriptExecutionContextIdentifier& destinationIdentifier, const MessageWithMessagePorts& message, ServiceWorkerIdentifier sourceIdentifier, const SecurityOriginData& sourceOrigin)
+void WebSWContextManagerConnection::postMessageToServiceWorkerClient(ScriptExecutionContextIdentifier destinationIdentifier, MessageWithMessagePorts message, ServiceWorkerIdentifier sourceIdentifier, SecurityOriginData sourceOrigin)
 {
     for (auto& port : borrow(message.transferredPorts))
         WebMessagePortChannelProvider::singleton().messagePortSentToRemote(port.first);
@@ -559,13 +564,15 @@ void WebSWContextManagerConnection::setServiceWorkerHasPendingEvents(ServiceWork
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::SetServiceWorkerHasPendingEvents(serviceWorkerIdentifier, hasPendingEvents), 0);
 }
 
-void WebSWContextManagerConnection::skipWaiting(ServiceWorkerIdentifier serviceWorkerIdentifier, CompletionHandler<void()>&& callback)
+void WebSWContextManagerConnection::skipWaiting(ServiceWorkerIdentifier serviceWorkerIdentifier, VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::SkipWaiting(serviceWorkerIdentifier), WTF::move(callback), 0);
 }
 
-void WebSWContextManagerConnection::setScriptResource(ServiceWorkerIdentifier serviceWorkerIdentifier, const URL& url, const ServiceWorkerContextData::ImportedScript& script)
+void WebSWContextManagerConnection::setScriptResource(ServiceWorkerIdentifier serviceWorkerIdentifier, URL url, ImportedScriptArgument scriptArg)
 {
+    auto script = scriptArg.take();
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::SetScriptResource { serviceWorkerIdentifier, url, script }, 0);
 }
 
@@ -578,18 +585,21 @@ void WebSWContextManagerConnection::workerTerminated(ServiceWorkerIdentifier ser
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::WorkerTerminated(serviceWorkerIdentifier), 0);
 }
 
-void WebSWContextManagerConnection::findClientByVisibleIdentifier(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, const String& clientIdentifier, FindClientByIdentifierCallback&& callback)
+void WebSWContextManagerConnection::findClientByVisibleIdentifier(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, String clientIdentifier, FindClientByIdentifierCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::FindClientByVisibleIdentifier { serviceWorkerIdentifier, clientIdentifier }, WTF::move(callback));
 }
 
-void WebSWContextManagerConnection::matchAll(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, const ServiceWorkerClientQueryOptions& options, ServiceWorkerClientsMatchAllCallback&& callback)
+void WebSWContextManagerConnection::matchAll(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, ServiceWorkerClientQueryOptions options, MatchAllCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::MatchAll { serviceWorkerIdentifier, options }, WTF::move(callback), 0);
 }
 
-void WebSWContextManagerConnection::openWindow(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, const URL& url, OpenWindowCallback&& callback)
+void WebSWContextManagerConnection::openWindow(WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, URL url, OpenWindowCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::OpenWindow { serviceWorkerIdentifier, url }, [callback = WTF::move(callback)] (auto&& result) mutable {
         if (!result.has_value()) {
             callback(result.error().toException());
@@ -599,15 +609,17 @@ void WebSWContextManagerConnection::openWindow(WebCore::ServiceWorkerIdentifier 
     });
 }
 
-void WebSWContextManagerConnection::claim(ServiceWorkerIdentifier serviceWorkerIdentifier, CompletionHandler<void(ExceptionOr<void>&&)>&& callback)
+void WebSWContextManagerConnection::claim(ServiceWorkerIdentifier serviceWorkerIdentifier, ClaimCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::Claim { serviceWorkerIdentifier }, [callback = WTF::move(callback)](auto&& result) mutable {
         callback(result ? result->toException() : ExceptionOr<void> { });
     });
 }
 
-void WebSWContextManagerConnection::navigate(ScriptExecutionContextIdentifier clientIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, const URL& url, NavigateCallback&& callback)
+void WebSWContextManagerConnection::navigate(ScriptExecutionContextIdentifier clientIdentifier, ServiceWorkerIdentifier serviceWorkerIdentifier, URL url, NavigateCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::Navigate { clientIdentifier, serviceWorkerIdentifier, url }, [callback = WTF::move(callback)](auto&& result) mutable {
         if (!result.has_value()) {
             callback(WTF::move(result).error().toException());
@@ -617,8 +629,9 @@ void WebSWContextManagerConnection::navigate(ScriptExecutionContextIdentifier cl
     });
 }
 
-void WebSWContextManagerConnection::focus(ScriptExecutionContextIdentifier clientIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&& callback)
+void WebSWContextManagerConnection::focus(ScriptExecutionContextIdentifier clientIdentifier, FindClientByIdentifierCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_connectionToNetworkProcess->sendWithAsyncReply(Messages::WebSWServerToContextConnection::Focus { clientIdentifier }, WTF::move(callback));
 }
 
@@ -677,7 +690,7 @@ void WebSWContextManagerConnection::setAsInspected(WebCore::ServiceWorkerIdentif
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::SetAsInspected { identifier, isInspected }, 0);
 }
 
-void WebSWContextManagerConnection::reportConsoleMessage(WebCore::ServiceWorkerIdentifier identifier, MessageSource source, MessageLevel level, const String& message, unsigned long requestIdentifier)
+void WebSWContextManagerConnection::reportConsoleMessage(WebCore::ServiceWorkerIdentifier identifier, MessageSource source, MessageLevel level, String message, uint64_t requestIdentifier)
 {
     m_connectionToNetworkProcess->send(Messages::WebSWServerToContextConnection::ReportConsoleMessage { identifier, source, level, message, requestIdentifier }, 0);
 }
@@ -720,7 +733,7 @@ void WebSWContextManagerConnection::cancelPendingStreamUploadForwarding(WebCore:
     });
 }
 
-void WebSWContextManagerConnection::forwardPendingStreamUploadData(WebCore::FetchIdentifier fetchIdentifier, IPC::SharedBufferReference&& chunk)
+void WebSWContextManagerConnection::forwardPendingStreamUploadData(WebCore::FetchIdentifier fetchIdentifier, IPC::SharedBufferReference chunk)
 {
     assertIsCurrent(m_queue.get());
 
@@ -777,7 +790,7 @@ void WebSWContextManagerConnection::disconnectFromInspector(WebCore::ServiceWork
     });
 }
 
-void WebSWContextManagerConnection::dispatchMessageFromInspector(WebCore::ServiceWorkerIdentifier identifier, String&& message)
+void WebSWContextManagerConnection::dispatchMessageFromInspector(WebCore::ServiceWorkerIdentifier identifier, String message)
 {
     assertIsCurrent(m_queue.get());
 

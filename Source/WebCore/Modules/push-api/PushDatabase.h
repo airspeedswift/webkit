@@ -28,10 +28,12 @@
 #include <WebCore/EpochTimeStamp.h>
 #include <WebCore/PushSubscriptionIdentifier.h>
 #include <WebCore/SQLiteDatabase.h>
+#include <WebCore/ServiceWorkerTypes.h>
 #include <span>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashSet.h>
 #include <wtf/Markable.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UUID.h>
@@ -84,35 +86,51 @@ struct PushTopics {
     WEBCORE_EXPORT PushTopics isolatedCopy() &&;
 };
 
+using OptionalPushRecord = std::optional<PushRecord>;
+using PushSubscriptionIdentifierSet = HashSet<PushSubscriptionIdentifier>;
+using PushSubscriptionSetRecordVector = Vector<PushSubscriptionSetRecord>;
+using RemovedPushRecordVector = Vector<RemovedPushRecord>;
+using OptionalPushDataStoreUUID = std::optional<WTF::UUID>;
+
 class PushDatabase : public RefCountedAndCanMakeWeakPtr<PushDatabase> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(PushDatabase, WEBCORE_EXPORT);
 public:
-    using CreationHandler = CompletionHandler<void(RefPtr<PushDatabase>&&)>;
+    enum class PublicTokenChanged : bool { No, Yes };
 
-    WEBCORE_EXPORT static void create(const String& path, CreationHandler&&);
+    using PushDatabaseRefPtr = RefPtr<PushDatabase>;
+    using CreationHandler = MoveOnlyArgument<CompletionHandler<void(RefPtr<PushDatabase>&&)>>;
+    using PublicTokenChangedHandler = MoveOnlyArgument<CompletionHandler<void(PublicTokenChanged)>>;
+    using PublicTokenHandler = MoveOnlyArgument<CompletionHandler<void(Vector<uint8_t>&&)>>;
+    using OptionalPushRecordHandler = MoveOnlyArgument<CompletionHandler<void(std::optional<PushRecord>&&)>>;
+    using IdentifiersHandler = MoveOnlyArgument<CompletionHandler<void(HashSet<PushSubscriptionIdentifier>&&)>>;
+    using SubscriptionSetRecordsHandler = MoveOnlyArgument<CompletionHandler<void(Vector<PushSubscriptionSetRecord>&&)>>;
+    using TopicsHandler = MoveOnlyArgument<CompletionHandler<void(PushTopics&&)>>;
+    using SilentPushCountHandler = MoveOnlyArgument<CompletionHandler<void(unsigned)>>;
+    using RemovedRecordsHandler = MoveOnlyArgument<CompletionHandler<void(Vector<RemovedPushRecord>&&)>>;
+
+    WEBCORE_EXPORT static void create(String path, CreationHandler);
     WEBCORE_EXPORT ~PushDatabase();
 
-    enum class PublicTokenChanged : bool { No, Yes };
-    WEBCORE_EXPORT void updatePublicToken(std::span<const uint8_t>, CompletionHandler<void(PublicTokenChanged)>&&);
-    WEBCORE_EXPORT void getPublicToken(CompletionHandler<void(Vector<uint8_t>&&)>&&);
+    WEBCORE_EXPORT void updatePublicToken(std::span<const uint8_t>, PublicTokenChangedHandler);
+    WEBCORE_EXPORT void getPublicToken(PublicTokenHandler);
 
-    WEBCORE_EXPORT void insertRecord(const PushRecord&, CompletionHandler<void(std::optional<PushRecord>&&)>&&);
-    WEBCORE_EXPORT void removeRecordByIdentifier(PushSubscriptionIdentifier, CompletionHandler<void(bool)>&&);
-    WEBCORE_EXPORT void getRecordByTopic(const String& topic, CompletionHandler<void(std::optional<PushRecord>&&)>&&);
-    WEBCORE_EXPORT void getRecordBySubscriptionSetAndScope(const PushSubscriptionSetIdentifier&, const String& scope, CompletionHandler<void(std::optional<PushRecord>&&)>&&);
-    WEBCORE_EXPORT void getIdentifiers(CompletionHandler<void(HashSet<PushSubscriptionIdentifier>&&)>&&);
-    WEBCORE_EXPORT void getPushSubscriptionSetRecords(CompletionHandler<void(Vector<PushSubscriptionSetRecord>&&)>&&);
-    WEBCORE_EXPORT void getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<String>&&)>&&);
-    WEBCORE_EXPORT void getTopics(CompletionHandler<void(PushTopics&&)>&&);
+    WEBCORE_EXPORT void insertRecord(PushRecord, OptionalPushRecordHandler);
+    WEBCORE_EXPORT void removeRecordByIdentifier(PushSubscriptionIdentifier, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT void getRecordByTopic(String topic, OptionalPushRecordHandler);
+    WEBCORE_EXPORT void getRecordBySubscriptionSetAndScope(PushSubscriptionSetIdentifier, String scope, OptionalPushRecordHandler);
+    WEBCORE_EXPORT void getIdentifiers(IdentifiersHandler);
+    WEBCORE_EXPORT void getPushSubscriptionSetRecords(SubscriptionSetRecordsHandler);
+    WEBCORE_EXPORT void getAllPushSubscriptionOrigins(StringVectorCompletionHandlerArgument);
+    WEBCORE_EXPORT void getTopics(TopicsHandler);
 
-    WEBCORE_EXPORT void incrementSilentPushCount(const PushSubscriptionSetIdentifier&, const String& securityOrigin, CompletionHandler<void(unsigned)>&&);
+    WEBCORE_EXPORT void incrementSilentPushCount(PushSubscriptionSetIdentifier, String securityOrigin, SilentPushCountHandler);
 
-    WEBCORE_EXPORT void removeRecordsBySubscriptionSet(const PushSubscriptionSetIdentifier&, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&&);
-    WEBCORE_EXPORT void removeRecordsBySubscriptionSetAndSecurityOrigin(const PushSubscriptionSetIdentifier&, const String& securityOrigin, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&&);
-    WEBCORE_EXPORT void removeRecordsByBundleIdentifierAndDataStore(const String& bundleIdentifier, const std::optional<WTF::UUID>& dataStoreIdentifier, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&&);
+    WEBCORE_EXPORT void removeRecordsBySubscriptionSet(PushSubscriptionSetIdentifier, RemovedRecordsHandler);
+    WEBCORE_EXPORT void removeRecordsBySubscriptionSetAndSecurityOrigin(PushSubscriptionSetIdentifier, String securityOrigin, RemovedRecordsHandler);
+    WEBCORE_EXPORT void removeRecordsByBundleIdentifierAndDataStore(String bundleIdentifier, OptionalPushDataStoreUUID dataStoreIdentifier, RemovedRecordsHandler);
 
-    WEBCORE_EXPORT void setPushesEnabled(const PushSubscriptionSetIdentifier&, bool, CompletionHandler<void(bool recordsChanged)>&&);
-    WEBCORE_EXPORT void setPushesEnabledForOrigin(const PushSubscriptionSetIdentifier&, const String& securityOrigin, bool, CompletionHandler<void(bool recordsChanged)>&&);
+    WEBCORE_EXPORT void setPushesEnabled(PushSubscriptionSetIdentifier, bool, BoolCompletionHandlerArgument);
+    WEBCORE_EXPORT void setPushesEnabledForOrigin(PushSubscriptionSetIdentifier, String securityOrigin, bool, BoolCompletionHandlerArgument);
 
 private:
     // Owns the SQLite connection and the prepared statement cache. Only touched on the work queue,

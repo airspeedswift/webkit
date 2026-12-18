@@ -363,20 +363,20 @@ private:
     {
     }
 
-    void updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerRegistrationState, const std::optional<WebCore::ServiceWorkerData>&) final;
+    void updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerRegistrationState, WebCore::OptionalServiceWorkerData) final;
     void updateWorkerStateInClient(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerState) final;
     void fireUpdateFoundEvent(WebCore::ServiceWorkerRegistrationIdentifier) final;
     void setRegistrationLastUpdateTime(WebCore::ServiceWorkerRegistrationIdentifier, WallTime) final;
     void setRegistrationUpdateViaCache(WebCore::ServiceWorkerRegistrationIdentifier, WebCore::ServiceWorkerUpdateViaCache) final;
-    void notifyClientsOfControllerChange(const HashSet<WebCore::ScriptExecutionContextIdentifier>&, const std::optional<WebCore::ServiceWorkerData>&) final;
-    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, const WebCore::MessageWithMessagePorts&, WebCore::ServiceWorkerIdentifier, const WebCore::SecurityOriginData&, CompletionHandlerCallingScope&&) final;
-    void focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&&) final;
-    void updateBackgroundFetchRegistration(const WebCore::BackgroundFetchInformation&) final;
+    void notifyClientsOfControllerChange(WebCore::ScriptExecutionContextIdentifierSet, WebCore::OptionalServiceWorkerData) final;
+    void postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, WebCore::MessageWithMessagePorts, WebCore::ServiceWorkerIdentifier, WebCore::SecurityOriginData, WebCore::CompletionHandlerCallingScopeArgument) final;
+    void focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier, WebCore::FindClientCallbackArgument) final;
+    void updateBackgroundFetchRegistration(WebCore::BackgroundFetchInformation) final;
     void contextConnectionCreated(WebCore::SWServerToContextConnection&) final;
-    void rejectJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ExceptionData&) final;
-    void resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationData&, WebCore::ShouldNotifyWhenResolved) final;
-    void resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationKey&, bool registrationResult) final;
-    void startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier, const WebCore::ServiceWorkerRegistrationKey&, WebCore::FetchOptions::Cache) final;
+    void rejectJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ExceptionData) final;
+    void resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationData, WebCore::ShouldNotifyWhenResolved) final;
+    void resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationKey, bool registrationResult) final;
+    void startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier, WebCore::ServiceWorkerRegistrationKey, WebCore::FetchOptions::Cache) final;
 
     Harness& m_harness;
     unsigned m_index;
@@ -411,10 +411,10 @@ private:
     void terminateWorker(WebCore::ServiceWorkerIdentifier) final;
     void didSaveScriptsToDisk(WebCore::ServiceWorkerIdentifier, const WebCore::ScriptBuffer&, const MemoryCompactRobinHoodHashMap<URL, WebCore::ScriptBuffer>&) final;
     void firePushEvent(WebCore::ServiceWorkerIdentifier, const std::optional<Vector<uint8_t>>&, std::optional<WebCore::NotificationPayload>&&, CompletionHandler<void(bool, std::optional<WebCore::NotificationPayload>&&)>&&) final;
-    void fireNotificationEvent(WebCore::ServiceWorkerIdentifier, const WebCore::NotificationData&, WebCore::NotificationEventType, CompletionHandler<void(bool)>&&) final;
-    void fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier, const WebCore::BackgroundFetchInformation&, CompletionHandler<void(bool)>&&) final;
-    void fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier, const WebCore::BackgroundFetchInformation&, CompletionHandler<void(bool)>&&) final;
-    void openWindow(WebCore::ServiceWorkerIdentifier, const URL&, OpenWindowCallback&&) final;
+    void fireNotificationEvent(WebCore::ServiceWorkerIdentifier, WebCore::NotificationData, WebCore::NotificationEventType, WebCore::BoolCompletionHandlerArgument) final;
+    void fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
+    void fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument) final;
+    void openWindow(WebCore::ServiceWorkerIdentifier, URL, OpenWindowCallback&&) final;
     void connectionIsNoLongerNeeded() final;
     void terminateDueToUnresponsiveness() final;
     void setInspectable(WebCore::ServiceWorkerIsInspectable) final;
@@ -433,12 +433,12 @@ public:
     static Ref<TestBackgroundFetchStore> create() { return adoptRef(*new TestBackgroundFetchStore); }
 
 private:
-    void initializeFetches(const WebCore::ServiceWorkerRegistrationKey&, CompletionHandler<void()>&& callback) final { callback(); }
-    void clearFetch(const WebCore::ServiceWorkerRegistrationKey&, const String&, CompletionHandler<void()>&& callback) final { callback(); }
-    void clearAllFetches(const WebCore::ServiceWorkerRegistrationKey&, CompletionHandler<void()>&& callback) final { callback(); }
-    void storeFetch(const WebCore::ServiceWorkerRegistrationKey&, const String&, uint64_t, uint64_t, std::optional<size_t>, Vector<uint8_t>&&, CompletionHandler<void(StoreResult)>&& callback) final { callback(StoreResult::InternalError); }
-    void storeFetchResponseBodyChunk(const WebCore::ServiceWorkerRegistrationKey&, const String&, size_t, const WebCore::SharedBuffer&, CompletionHandler<void(StoreResult)>&& callback) final { callback(StoreResult::InternalError); }
-    void retrieveResponseBody(const WebCore::ServiceWorkerRegistrationKey&, const String&, size_t, RetrieveRecordResponseBodyCallback&& callback) final { callback(RefPtr<WebCore::SharedBuffer> { }); }
+    void initializeFetches(WebCore::ServiceWorkerRegistrationKey, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
+    void clearFetch(WebCore::ServiceWorkerRegistrationKey, String, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
+    void clearAllFetches(WebCore::ServiceWorkerRegistrationKey, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
+    void storeFetch(WebCore::ServiceWorkerRegistrationKey, String, uint64_t, uint64_t, std::optional<size_t>, WebCore::ServiceWorkerByteVector, StoreResultCallbackArgument callback) final { callback.take()(StoreResult::InternalError); }
+    void storeFetchResponseBodyChunk(WebCore::ServiceWorkerRegistrationKey, String, size_t, const WebCore::SharedBuffer&, StoreResultCallbackArgument callback) final { callback.take()(StoreResult::InternalError); }
+    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, RetrieveRecordResponseBodyCallbackArgument callback) final { callback.take()(RefPtr<WebCore::SharedBuffer> { }); }
 };
 
 // The registration store, holding registrations a workload imports.
@@ -464,14 +464,14 @@ private:
     {
     }
 
-    void clearAll(CompletionHandler<void()>&&) final;
-    void flushChanges(CompletionHandler<void()>&&) final;
-    void closeFiles(CompletionHandler<void()>&&) final;
-    void importRegistrationsForOrigin(const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<Vector<WebCore::ServiceWorkerContextData>>&&)>&&) final;
-    void importOriginList(CompletionHandler<void(std::optional<HashSet<WebCore::ClientOrigin>>&&)>&&) final;
+    void clearAll(WebCore::VoidCompletionHandlerArgument) final;
+    void flushChanges(WebCore::VoidCompletionHandlerArgument) final;
+    void closeFiles(WebCore::VoidCompletionHandlerArgument) final;
+    void importRegistrationsForOrigin(WebCore::SecurityOriginData, ImportRegistrationsCallbackArgument) final;
+    void importOriginList(ImportOriginListCallbackArgument) final;
     void updateRegistration(const WebCore::ServiceWorkerContextData&) final;
-    void removeRegistration(const WebCore::ServiceWorkerRegistrationKey&) final;
-    void retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier, const WebCore::ServiceWorkerRegistrationKey&, const URL& scriptURL, const Vector<URL>& importedScriptURLs, CompletionHandler<void(std::optional<WebCore::ServiceWorkerScripts>&&)>&&) final;
+    void removeRegistration(WebCore::ServiceWorkerRegistrationKey) final;
+    void retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier, WebCore::ServiceWorkerRegistrationKey, URL scriptURL, WebCore::URLVector importedScriptURLs, RetrieveWorkerScriptsCallbackArgument) final;
 
     Harness& m_harness;
     HashSet<WebCore::ClientOrigin> m_origins;
@@ -489,8 +489,8 @@ public:
 
 private:
     void importComplete() final;
-    void addToStore(const WebCore::SecurityOriginData&) final;
-    void removeFromStore(const WebCore::SecurityOriginData&) final;
+    void addToStore(WebCore::SecurityOriginData) final;
+    void removeFromStore(WebCore::SecurityOriginData) final;
     void clearStore() final;
 
     Harness& m_harness;
@@ -939,7 +939,7 @@ static WebCore::WorkerFetchResult fetchError(const URL& url)
 
 // TestConnection.
 
-void TestConnection::updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier identifier, WebCore::ServiceWorkerRegistrationState state, const std::optional<WebCore::ServiceWorkerData>& worker)
+void TestConnection::updateRegistrationStateInClient(WebCore::ServiceWorkerRegistrationIdentifier identifier, WebCore::ServiceWorkerRegistrationState state, WebCore::OptionalServiceWorkerData worker)
 {
     m_harness.record(Event::RegistrationState, { m_index, m_harness.registrationName(identifier), static_cast<uint64_t>(state), m_harness.workerName(worker) });
 }
@@ -964,7 +964,7 @@ void TestConnection::setRegistrationUpdateViaCache(WebCore::ServiceWorkerRegistr
     m_harness.record(Event::UpdateViaCache, { m_index, m_harness.registrationName(identifier), static_cast<uint64_t>(updateViaCache) });
 }
 
-void TestConnection::notifyClientsOfControllerChange(const HashSet<WebCore::ScriptExecutionContextIdentifier>& clients, const std::optional<WebCore::ServiceWorkerData>& newController)
+void TestConnection::notifyClientsOfControllerChange(WebCore::ScriptExecutionContextIdentifierSet clients, WebCore::OptionalServiceWorkerData newController)
 {
     Vector<uint64_t> names;
     for (auto& client : clients)
@@ -976,20 +976,21 @@ void TestConnection::notifyClientsOfControllerChange(const HashSet<WebCore::Scri
     m_harness.record(Event::ControllerChange, { m_index, names.size(), digest.value(), m_harness.workerName(newController) });
 }
 
-void TestConnection::postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, const WebCore::MessageWithMessagePorts&, WebCore::ServiceWorkerIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, CompletionHandlerCallingScope&&)
+void TestConnection::postMessageToServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, WebCore::MessageWithMessagePorts, WebCore::ServiceWorkerIdentifier source, WebCore::SecurityOriginData sourceOrigin, WebCore::CompletionHandlerCallingScopeArgument)
 {
     m_harness.record(Event::PostMessageToClient, { m_index, m_harness.clientName(client), m_harness.workerName(source) }, sourceOrigin.toString());
 }
 
-void TestConnection::focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, CompletionHandler<void(std::optional<WebCore::ServiceWorkerClientData>&&)>&& callback)
+void TestConnection::focusServiceWorkerClient(WebCore::ScriptExecutionContextIdentifier client, WebCore::FindClientCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::FocusClient, { m_index, m_harness.clientName(client) });
     m_harness.enqueue([callback = WTF::move(callback)] mutable {
         callback(std::nullopt);
     });
 }
 
-void TestConnection::updateBackgroundFetchRegistration(const WebCore::BackgroundFetchInformation&)
+void TestConnection::updateBackgroundFetchRegistration(WebCore::BackgroundFetchInformation)
 {
     m_harness.record(Event::BackgroundFetchUpdate, { m_index });
 }
@@ -999,12 +1000,12 @@ void TestConnection::contextConnectionCreated(WebCore::SWServerToContextConnecti
     m_harness.record(Event::ContextConnectionCreated, { m_index, hashString(static_cast<TestContextConnection&>(connection).domain()) });
 }
 
-void TestConnection::rejectJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, const WebCore::ExceptionData& exception)
+void TestConnection::rejectJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, WebCore::ExceptionData exception)
 {
     m_harness.recordException(Event::RejectJob, m_harness.jobName(identifier), exception);
 }
 
-void TestConnection::resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, const WebCore::ServiceWorkerRegistrationData& data, WebCore::ShouldNotifyWhenResolved shouldNotify)
+void TestConnection::resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, WebCore::ServiceWorkerRegistrationData data, WebCore::ShouldNotifyWhenResolved shouldNotify)
 {
     m_harness.learnRegistration(data.identifier, data.scopeURL);
     m_harness.record(Event::ResolveRegistrationJob, { m_harness.jobName(identifier), m_harness.registrationName(data.identifier), static_cast<uint64_t>(shouldNotify), static_cast<uint64_t>(data.updateViaCache), m_harness.workerName(data.installingWorker), m_harness.workerName(data.waitingWorker), m_harness.workerName(data.activeWorker) }, data.scopeURL.string());
@@ -1016,12 +1017,12 @@ void TestConnection::resolveRegistrationJobInClient(WebCore::ServiceWorkerJobIde
     });
 }
 
-void TestConnection::resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, const WebCore::ServiceWorkerRegistrationKey& key, bool registrationResult)
+void TestConnection::resolveUnregistrationJobInClient(WebCore::ServiceWorkerJobIdentifier identifier, WebCore::ServiceWorkerRegistrationKey key, bool registrationResult)
 {
     m_harness.record(Event::ResolveUnregistrationJob, { m_harness.jobName(identifier), registrationResult }, key.scope().string());
 }
 
-void TestConnection::startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier identifier, const WebCore::ServiceWorkerRegistrationKey& key, WebCore::FetchOptions::Cache cache)
+void TestConnection::startScriptFetchInClient(WebCore::ServiceWorkerJobIdentifier identifier, WebCore::ServiceWorkerRegistrationKey key, WebCore::FetchOptions::Cache cache)
 {
     m_harness.record(Event::StartScriptFetch, { m_harness.jobName(identifier), static_cast<uint64_t>(cache) });
     auto* job = m_harness.job(identifier);
@@ -1116,31 +1117,34 @@ void TestContextConnection::firePushEvent(WebCore::ServiceWorkerIdentifier ident
     });
 }
 
-void TestContextConnection::fireNotificationEvent(WebCore::ServiceWorkerIdentifier identifier, const WebCore::NotificationData&, WebCore::NotificationEventType type, CompletionHandler<void(bool)>&& callback)
+void TestContextConnection::fireNotificationEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::NotificationData, WebCore::NotificationEventType type, WebCore::BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::NotificationEvent, { m_harness.workerName(identifier), static_cast<uint64_t>(type) });
     m_harness.enqueue([callback = WTF::move(callback)] mutable {
         callback(true);
     });
 }
 
-void TestContextConnection::fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier identifier, const WebCore::BackgroundFetchInformation&, CompletionHandler<void(bool)>&& callback)
+void TestContextConnection::fireBackgroundFetchEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::BackgroundFetchEvent, { m_harness.workerName(identifier), 0 });
     m_harness.enqueue([callback = WTF::move(callback)] mutable {
         callback(true);
     });
 }
 
-void TestContextConnection::fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier identifier, const WebCore::BackgroundFetchInformation&, CompletionHandler<void(bool)>&& callback)
+void TestContextConnection::fireBackgroundFetchClickEvent(WebCore::ServiceWorkerIdentifier identifier, WebCore::BackgroundFetchInformation, WebCore::BoolCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::BackgroundFetchEvent, { m_harness.workerName(identifier), 1 });
     m_harness.enqueue([callback = WTF::move(callback)] mutable {
         callback(true);
     });
 }
 
-void TestContextConnection::openWindow(WebCore::ServiceWorkerIdentifier identifier, const URL& url, OpenWindowCallback&& callback)
+void TestContextConnection::openWindow(WebCore::ServiceWorkerIdentifier identifier, URL url, OpenWindowCallback&& callback)
 {
     m_harness.record(Event::OpenWindow, { m_harness.workerName(identifier) }, url.string());
     m_harness.enqueue([callback = WTF::move(callback)] mutable {
@@ -1165,28 +1169,32 @@ void TestContextConnection::setInspectable(WebCore::ServiceWorkerIsInspectable i
 
 // TestRegistrationStore.
 
-void TestRegistrationStore::clearAll(CompletionHandler<void()>&& callback)
+void TestRegistrationStore::clearAll(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 0 });
     m_registrations.clear();
     m_origins.clear();
     m_harness.enqueue(WTF::move(callback));
 }
 
-void TestRegistrationStore::flushChanges(CompletionHandler<void()>&& callback)
+void TestRegistrationStore::flushChanges(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 1 });
     m_harness.enqueue(WTF::move(callback));
 }
 
-void TestRegistrationStore::closeFiles(CompletionHandler<void()>&& callback)
+void TestRegistrationStore::closeFiles(WebCore::VoidCompletionHandlerArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::StoreClear, { 2 });
     m_harness.enqueue(WTF::move(callback));
 }
 
-void TestRegistrationStore::importRegistrationsForOrigin(const WebCore::SecurityOriginData& topOrigin, CompletionHandler<void(std::optional<Vector<WebCore::ServiceWorkerContextData>>&&)>&& callback)
+void TestRegistrationStore::importRegistrationsForOrigin(WebCore::SecurityOriginData topOrigin, ImportRegistrationsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     auto registrations = m_registrations.take(topOrigin);
     m_harness.record(Event::StoreImportOrigin, { registrations.size() }, topOrigin.toString());
     m_harness.enqueue([callback = WTF::move(callback), registrations = WTF::move(registrations)] mutable {
@@ -1194,8 +1202,9 @@ void TestRegistrationStore::importRegistrationsForOrigin(const WebCore::Security
     });
 }
 
-void TestRegistrationStore::importOriginList(CompletionHandler<void(std::optional<HashSet<WebCore::ClientOrigin>>&&)>&& callback)
+void TestRegistrationStore::importOriginList(ImportOriginListCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     m_harness.record(Event::StoreImportOriginList, { m_origins.size() });
     m_harness.enqueue([callback = WTF::move(callback), origins = m_origins] mutable {
         callback(WTF::move(origins));
@@ -1207,13 +1216,14 @@ void TestRegistrationStore::updateRegistration(const WebCore::ServiceWorkerConte
     m_harness.record(Event::StoreUpdate, { data.script.buffer() ? data.script.buffer()->size() : 0, data.scriptResourceMap.size() }, data.registration.scopeURL.string());
 }
 
-void TestRegistrationStore::removeRegistration(const WebCore::ServiceWorkerRegistrationKey& key)
+void TestRegistrationStore::removeRegistration(WebCore::ServiceWorkerRegistrationKey key)
 {
     m_harness.record(Event::StoreRemove, { }, key.scope().string());
 }
 
-void TestRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, const WebCore::ServiceWorkerRegistrationKey& key, const URL& scriptURL, const Vector<URL>& importedScriptURLs, CompletionHandler<void(std::optional<WebCore::ServiceWorkerScripts>&&)>&& callback)
+void TestRegistrationStore::retrieveWorkerScripts(WebCore::ServiceWorkerIdentifier identifier, WebCore::ServiceWorkerRegistrationKey key, URL scriptURL, WebCore::URLVector importedScriptURLs, RetrieveWorkerScriptsCallbackArgument callbackArg)
 {
+    auto callback = callbackArg.take();
     bool fails = m_failingScripts.contains(scriptURL.string());
     m_harness.record(Event::StoreRetrieveScripts, { m_harness.workerName(identifier), importedScriptURLs.size(), fails }, scriptURL.string());
     std::optional<WebCore::ServiceWorkerScripts> scripts;
@@ -1231,12 +1241,12 @@ void TestOriginStore::importComplete()
     m_harness.record(Event::OriginStoreImportComplete, { });
 }
 
-void TestOriginStore::addToStore(const WebCore::SecurityOriginData& origin)
+void TestOriginStore::addToStore(WebCore::SecurityOriginData origin)
 {
     m_harness.record(Event::OriginStoreAdd, { }, origin.toString());
 }
 
-void TestOriginStore::removeFromStore(const WebCore::SecurityOriginData& origin)
+void TestOriginStore::removeFromStore(WebCore::SecurityOriginData origin)
 {
     m_harness.record(Event::OriginStoreRemove, { }, origin.toString());
 }

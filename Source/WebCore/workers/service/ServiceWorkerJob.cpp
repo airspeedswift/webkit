@@ -67,7 +67,7 @@ Ref<DeferredPromise> ServiceWorkerJob::takePromise()
     return WTF::move(m_promise);
 }
 
-void ServiceWorkerJob::failedWithException(const Exception& exception)
+void ServiceWorkerJob::failedWithException(Exception exception)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_creationThreadID == currentThreadID());
     ASSERT(!m_completed);
@@ -77,7 +77,7 @@ void ServiceWorkerJob::failedWithException(const Exception& exception)
         client->jobFailedWithException(*this, exception);
 }
 
-void ServiceWorkerJob::resolvedWithRegistration(ServiceWorkerRegistrationData&& data, ShouldNotifyWhenResolved shouldNotifyWhenResolved)
+void ServiceWorkerJob::resolvedWithRegistration(ServiceWorkerRegistrationData data, ShouldNotifyWhenResolved shouldNotifyWhenResolved)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_creationThreadID == currentThreadID());
     ASSERT(!m_completed);
@@ -139,7 +139,7 @@ void ServiceWorkerJob::fetchScriptWithContext(ScriptExecutionContext& context, F
     scriptLoader->loadAsynchronously(context, WTF::move(request), source, scriptFetchOptions(cachePolicy, FetchOptions::Destination::Serviceworker), ContentSecurityPolicyEnforcement::DoNotEnforce, ServiceWorkersMode::None, *this, WorkerRunLoop::defaultMode());
 }
 
-ResourceError ServiceWorkerJob::validateServiceWorkerResponse(const ServiceWorkerJobData& jobData, const ResourceResponse& response)
+ResourceError ServiceWorkerJob::validateServiceWorkerResponse(ServiceWorkerJobData jobData, ResourceResponse response)
 {
     // Extract a MIME type from the response's header list. If this MIME type (ignoring parameters) is not a JavaScript MIME type, then:
     if (!MIMETypeRegistry::isSupportedJavaScriptMIMEType(response.mimeType()))
