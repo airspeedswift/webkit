@@ -8211,7 +8211,7 @@ void WebPageProxy::fixedLayoutSizeDidChange(IntSize size)
     internals().fixedLayoutSize = size;
 }
 
-void WebPageProxy::setFixedLayoutSize(const IntSize& size)
+void WebPageProxy::setFixedLayoutSize(IntSize size)
 {
     if (size == internals().fixedLayoutSize)
         return;
@@ -8229,7 +8229,7 @@ FloatSize WebPageProxy::defaultUnobscuredSize() const
     return internals().defaultUnobscuredSize;
 }
 
-void WebPageProxy::setDefaultUnobscuredSize(const FloatSize& size)
+void WebPageProxy::setDefaultUnobscuredSize(FloatSize size)
 {
     if (size == internals().defaultUnobscuredSize)
         return;
@@ -8247,7 +8247,7 @@ FloatSize WebPageProxy::minimumUnobscuredSize() const
     return internals().minimumUnobscuredSize;
 }
 
-void WebPageProxy::setMinimumUnobscuredSize(const FloatSize& size)
+void WebPageProxy::setMinimumUnobscuredSize(FloatSize size)
 {
     if (size == internals().minimumUnobscuredSize)
         return;
@@ -8265,7 +8265,7 @@ FloatSize WebPageProxy::maximumUnobscuredSize() const
     return internals().maximumUnobscuredSize;
 }
 
-void WebPageProxy::setMaximumUnobscuredSize(const FloatSize& size)
+void WebPageProxy::setMaximumUnobscuredSize(FloatSize size)
 {
     if (size == internals().maximumUnobscuredSize)
         return;

@@ -1764,15 +1764,15 @@ public:
     std::optional<WebCore::PlatformDisplayID> displayID() const { return m_displayID; }
 
     void setUseFixedLayout(bool);
-    void setFixedLayoutSize(const WebCore::IntSize&);
+    void setFixedLayoutSize(WebCore::IntSize);
     bool useFixedLayout() const { return m_useFixedLayout; };
     NODELETE WebCore::IntSize fixedLayoutSize() const;
 
-    void setDefaultUnobscuredSize(const WebCore::FloatSize&);
+    void setDefaultUnobscuredSize(WebCore::FloatSize);
     NODELETE WebCore::FloatSize defaultUnobscuredSize() const;
-    void setMinimumUnobscuredSize(const WebCore::FloatSize&);
+    void setMinimumUnobscuredSize(WebCore::FloatSize);
     NODELETE WebCore::FloatSize minimumUnobscuredSize() const;
-    void setMaximumUnobscuredSize(const WebCore::FloatSize&);
+    void setMaximumUnobscuredSize(WebCore::FloatSize);
     NODELETE WebCore::FloatSize maximumUnobscuredSize() const;
 
     void setViewExposedRect(std::optional<WebCore::FloatRect>);
