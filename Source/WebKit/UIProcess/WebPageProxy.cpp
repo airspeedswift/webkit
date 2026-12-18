@@ -7595,58 +7595,6 @@ void WebPageProxy::fixedLayoutSizeDidChange(IntSize size)
     internals().fixedLayoutSize = size;
 }
 
-void WebPageProxy::setFixedLayoutSize(IntSize size)
-{
-    if (size == internals().fixedLayoutSize)
-        return;
-
-    internals().fixedLayoutSize = size;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetFixedLayoutSize(size));
-}
-
-void WebPageProxy::setDefaultUnobscuredSize(FloatSize size)
-{
-    if (size == internals().defaultUnobscuredSize)
-        return;
-
-    internals().defaultUnobscuredSize = size;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetDefaultUnobscuredSize(internals().defaultUnobscuredSize));
-}
-
-void WebPageProxy::setMinimumUnobscuredSize(FloatSize size)
-{
-    if (size == internals().minimumUnobscuredSize)
-        return;
-
-    internals().minimumUnobscuredSize = size;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetMinimumUnobscuredSize(internals().minimumUnobscuredSize));
-}
-
-void WebPageProxy::setMaximumUnobscuredSize(FloatSize size)
-{
-    if (size == internals().maximumUnobscuredSize)
-        return;
-
-    internals().maximumUnobscuredSize = size;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetMaximumUnobscuredSize(internals().maximumUnobscuredSize));
-}
-
 void WebPageProxy::setViewExposedRect(std::optional<WebCore::FloatRect> viewExposedRect)
 {
     if (internals().viewExposedRect == viewExposedRect)

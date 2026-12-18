@@ -157,6 +157,92 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setFixedLayoutSize(_ size: WebCore.IntSize) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        if size.width() == internals.fixedLayoutSize.width() && size.height() == internals.fixedLayoutSize.height() {
+            return
+        }
+
+        internals.fixedLayoutSize = size
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetFixedLayoutSize(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            size
+        )
+    }
+
+    @cxx
+    @implementation
+    func setDefaultUnobscuredSize(_ size: WebCore.FloatSize) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        if size.width() == internals.defaultUnobscuredSize.width()
+            && size.height() == internals.defaultUnobscuredSize.height()
+        {
+            return
+        }
+
+        internals.defaultUnobscuredSize = size
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetDefaultUnobscuredSize(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            size
+        )
+    }
+
+    @cxx
+    @implementation
+    func setMinimumUnobscuredSize(_ size: WebCore.FloatSize) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        if size.width() == internals.minimumUnobscuredSize.width()
+            && size.height() == internals.minimumUnobscuredSize.height()
+        {
+            return
+        }
+
+        internals.minimumUnobscuredSize = size
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetMinimumUnobscuredSize(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            size
+        )
+    }
+
+    @cxx
+    @implementation
+    func setMaximumUnobscuredSize(_ size: WebCore.FloatSize) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        if size.width() == internals.maximumUnobscuredSize.width()
+            && size.height() == internals.maximumUnobscuredSize.height()
+        {
+            return
+        }
+
+        internals.maximumUnobscuredSize = size
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetMaximumUnobscuredSize(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            size
+        )
+    }
+
+    @cxx
+    @implementation
     func setSuppressScrollbarAnimations(_ suppressAnimations: Bool) {
         guard suppressAnimations != m_suppressScrollbarAnimations else {
             return
