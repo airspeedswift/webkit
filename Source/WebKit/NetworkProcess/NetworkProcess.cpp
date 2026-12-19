@@ -415,6 +415,16 @@ void NetworkProcess::didClose(IPC::Connection&)
 #endif
 }
 
+void NetworkProcess::didCreateDownload()
+{
+    disableTermination();
+}
+
+void NetworkProcess::didDestroyDownload()
+{
+    enableTermination();
+}
+
 IPC::Connection* NetworkProcess::downloadProxyConnection()
 {
     return parentProcessConnection();
