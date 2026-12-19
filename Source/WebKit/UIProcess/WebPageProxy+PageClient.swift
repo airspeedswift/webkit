@@ -26,6 +26,8 @@ import WebKit_Internal
 // Members of WebPageProxy whose whole work is to tell the page client something. Each reaches the client only through
 // a `pageClient()?.f(...)` statement, which keeps no reference to the client past the call.
 extension WebKit.WebPageProxy {
+    // MARK: View
+
     @cxx
     @implementation
     func pageScaleFactorDidChange() {
@@ -52,37 +54,9 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
-    func videoControlsManagerDidChange() {
-        pageClient()?.videoControlsManagerDidChange()
-    }
-
-    @cxx
-    @implementation
-    func videosInElementFullscreenChanged() {
-        pageClient()?.videosInElementFullscreenChanged()
-    }
-
-    @cxx
-    @implementation
     func didChangeBackgroundColor() {
         pageClient()?.didChangeBackgroundColor()
     }
-
-    @cxx
-    @implementation
-    func hasActiveNowPlayingSessionChanged(_ hasActiveNowPlayingSession: Bool) {
-        pageClient()?.hasActiveNowPlayingSessionChanged(hasActiveNowPlayingSession)
-    }
-
-    #if ENABLE_CONTEXT_MENUS
-    // Don't send `Messages.WebPage.DidShowContextMenu`: it was sent eagerly when the context menu was requested,
-    // whatever became of that request.
-    @cxx
-    @implementation
-    func didShowContextMenu() {
-        pageClient()?.didShowContextMenu()
-    }
-    #endif
 
     #if !WTF_PLATFORM_COCOA
     @cxx
@@ -97,4 +71,36 @@ extension WebKit.WebPageProxy {
     func willRecordNavigationSnapshot(_ item: WebKit.WebBackForwardListItem) {
         pageClient()?.willRecordNavigationSnapshot(item)
     }
+
+    // MARK: Media
+
+    @cxx
+    @implementation
+    func videoControlsManagerDidChange() {
+        pageClient()?.videoControlsManagerDidChange()
+    }
+
+    @cxx
+    @implementation
+    func videosInElementFullscreenChanged() {
+        pageClient()?.videosInElementFullscreenChanged()
+    }
+
+    @cxx
+    @implementation
+    func hasActiveNowPlayingSessionChanged(_ hasActiveNowPlayingSession: Bool) {
+        pageClient()?.hasActiveNowPlayingSessionChanged(hasActiveNowPlayingSession)
+    }
+
+    // MARK: Context menu
+
+    #if ENABLE_CONTEXT_MENUS
+    // Don't send `Messages.WebPage.DidShowContextMenu`: it was sent eagerly when the context menu was requested,
+    // whatever became of that request.
+    @cxx
+    @implementation
+    func didShowContextMenu() {
+        pageClient()?.didShowContextMenu()
+    }
+    #endif
 }

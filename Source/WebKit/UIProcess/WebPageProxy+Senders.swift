@@ -25,6 +25,8 @@ import WebKit_Internal
 
 // Members of WebPageProxy whose whole work is one message to the web page in the main frame's process.
 extension WebKit.WebPageProxy {
+    // MARK: Scrolling
+
     @cxx
     @implementation
     func scrollBy(_ direction: WebCore.ScrollDirection, _ granularity: WebCore.ScrollGranularity) {
@@ -32,41 +34,6 @@ extension WebKit.WebPageProxy {
             return
         }
         Messages.WebPage.sendScrollBy(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), direction, granularity)
-    }
-
-    @cxx
-    @implementation
-    func backForwardRemovedItem(_ frameItemID: WebCore.BackForwardFrameItemIdentifier) {
-        Messages.WebPage.sendDidRemoveBackForwardItem(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), frameItemID)
-    }
-
-    @cxx
-    @implementation
-    func didCommitCrossSiteLoadWithDataTransferFromPrevalentResource() {
-        guard hasRunningProcess() else {
-            return
-        }
-        Messages.WebPage.sendWasLoadedWithDataTransferFromPrevalentResource(
-            legacyMainFrameProcess(),
-            webPageIDInMainFrameProcess().toUInt64()
-        )
-    }
-
-    #if ENABLE_REMOTE_INSPECTOR
-    @cxx
-    @implementation
-    func setIndicating(_ indicating: Bool) {
-        guard hasRunningProcess() else {
-            return
-        }
-        Messages.WebPage.sendSetIndicating(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), indicating)
-    }
-    #endif
-
-    @cxx
-    @implementation
-    func setNeedsDOMWindowResizeEvent() {
-        Messages.WebPage.sendSetNeedsDOMWindowResizeEvent(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64())
     }
 
     @cxx
@@ -87,10 +54,24 @@ extension WebKit.WebPageProxy {
         Messages.WebPage.sendScrollToEdge(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), edges, animated)
     }
 
+    // MARK: Navigation
+
     @cxx
     @implementation
-    func generateTestReport(_ message: WTF.String, _ group: WTF.String) {
-        Messages.WebPage.sendGenerateTestReport(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), message, group)
+    func backForwardRemovedItem(_ frameItemID: WebCore.BackForwardFrameItemIdentifier) {
+        Messages.WebPage.sendDidRemoveBackForwardItem(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), frameItemID)
+    }
+
+    @cxx
+    @implementation
+    func didCommitCrossSiteLoadWithDataTransferFromPrevalentResource() {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendWasLoadedWithDataTransferFromPrevalentResource(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64()
+        )
     }
 
     @cxx
@@ -102,6 +83,33 @@ extension WebKit.WebPageProxy {
             webPageIDInMainFrameProcess().toUInt64(),
             response
         )
+    }
+
+    // MARK: Window
+
+    #if ENABLE_REMOTE_INSPECTOR
+    @cxx
+    @implementation
+    func setIndicating(_ indicating: Bool) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetIndicating(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), indicating)
+    }
+    #endif
+
+    @cxx
+    @implementation
+    func setNeedsDOMWindowResizeEvent() {
+        Messages.WebPage.sendSetNeedsDOMWindowResizeEvent(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64())
+    }
+
+    // MARK: Testing
+
+    @cxx
+    @implementation
+    func generateTestReport(_ message: WTF.String, _ group: WTF.String) {
+        Messages.WebPage.sendGenerateTestReport(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), message, group)
     }
 }
 
@@ -125,6 +133,8 @@ extension WebKit.WebPageProxy {
 // Members of WebPageProxy whose whole work is one message to the web page in the focused frame's process, or the
 // main frame's when no frame has focus: the process and page that sendToFocusedOrMainFrameProcess() picks.
 extension WebKit.WebPageProxy {
+    // MARK: Editing
+
     @cxx
     @implementation
     func changeFontAttributes(_ changes: WebCore.FontAttributeChanges) {
@@ -217,19 +227,15 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
-    func copyLinkWithHighlight() {
+    func closeCurrentTypingCommand() {
+        guard hasRunningProcess() else {
+            return
+        }
         let frameID = focusedOrMainFrameID()
-        Messages.WebPage.sendCopyLinkWithHighlight(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+        Messages.WebPage.sendCloseCurrentTypingCommand(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
-    #if ENABLE_CONTEXT_MENUS
-    @cxx
-    @implementation
-    func handleContextMenuKeyEvent() {
-        let frameID = focusedOrMainFrameID()
-        Messages.WebPage.sendContextMenuForKeyEvent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
-    }
-    #endif
+    // MARK: Spelling
 
     @cxx
     @implementation
@@ -252,15 +258,23 @@ extension WebKit.WebPageProxy {
         Messages.WebPage.sendChangeSpellingToWord(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), word)
     }
 
+    // MARK: Context menu
+
     @cxx
     @implementation
-    func closeCurrentTypingCommand() {
-        guard hasRunningProcess() else {
-            return
-        }
+    func copyLinkWithHighlight() {
         let frameID = focusedOrMainFrameID()
-        Messages.WebPage.sendCloseCurrentTypingCommand(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+        Messages.WebPage.sendCopyLinkWithHighlight(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
+
+    #if ENABLE_CONTEXT_MENUS
+    @cxx
+    @implementation
+    func handleContextMenuKeyEvent() {
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendContextMenuForKeyEvent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+    }
+    #endif
 }
 
 // Members of WebPageProxy whose whole work is one message to the web page in a given frame's process: the process
