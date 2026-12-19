@@ -452,13 +452,11 @@ extension WebKit.WebPageProxy {
             &guesses,
             m_initialCapitalizationEnabled
         )
-        var result: [String?] = []
-        result.reserveCapacity(Int(guesses.size()))
-        for index in 0..<guesses.size() {
-            let guess = guesses[index]
-            result.append(guess.isNull() ? nil : String(decoding: guess.utf16Units, as: Unicode.UTF16.self))
-        }
-        return result
+        return (0..<guesses.size())
+            .map {
+                let guess = guesses[$0]
+                return guess.isNull() ? nil : String(decoding: guess.utf16Units, as: Unicode.UTF16.self)
+            }
     }
 
     @cxx
@@ -1072,7 +1070,7 @@ extension WebKit.WebPageProxy {
     // Runs `action` now when no key event is queued, or else when the last queued one has been processed.
     @cxx
     @implementation
-    func doAfterProcessingAllPendingKeyEvents(_ action: WebKit.WebPageProxy.CompletionHandlerArgument) {
+    func doAfterProcessingAllPendingKeyEvents(_ action: WebKit.WebPageProxy.VoidCompletionHandlerArgument) {
         var handler = action.take()
         if !isProcessingKeyboardEvents() {
             handler()
@@ -1091,7 +1089,7 @@ extension WebKit.WebPageProxy {
     // Runs `action` now when no mouse event is queued, or else when the last queued one has been processed.
     @cxx
     @implementation
-    func doAfterProcessingAllPendingMouseEvents(_ action: WebKit.WebPageProxy.CompletionHandlerArgument) {
+    func doAfterProcessingAllPendingMouseEvents(_ action: WebKit.WebPageProxy.VoidCompletionHandlerArgument) {
         var handler = action.take()
         if !isProcessingMouseEvents() {
             handler()
@@ -1104,7 +1102,7 @@ extension WebKit.WebPageProxy {
     // Runs `completionHandler` now when the page has no web process, or else after the next activity state change.
     @cxx
     @implementation
-    func installActivityStateChangeCompletionHandler(_ completionHandler: WebKit.WebPageProxy.CompletionHandlerArgument) {
+    func installActivityStateChangeCompletionHandler(_ completionHandler: WebKit.WebPageProxy.VoidCompletionHandlerArgument) {
         var handler = completionHandler.take()
         if !hasRunningProcess() {
             handler()
@@ -1118,7 +1116,7 @@ extension WebKit.WebPageProxy {
     func authorizeDownloadForProcess(
         _ processReceivingPolicyDecision: WebKit.WebProcessProxy,
         _ downloadID: WebKit.DownloadID,
-        _ completionHandler: WebKit.WebPageProxy.CompletionHandlerArgument
+        _ completionHandler: WebKit.WebPageProxy.VoidCompletionHandlerArgument
     ) {
         let handler = completionHandler.take()
         websiteDataStore().networkProcess()

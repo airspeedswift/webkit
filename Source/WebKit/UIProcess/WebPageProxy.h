@@ -846,6 +846,9 @@ template<typename Message> using ReplyWithConnection = typename ReplyWithConnect
 
 class SWIFT_PRIVATE_FILEID("WebKit/WebPageProxy+Private.swift") WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
 public:
+    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names this through an alias.
+    using VoidCompletionHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+
     static Ref<WebPageProxy> create(PageClient&, WebProcessProxy&, Ref<API::PageConfiguration>&&);
     virtual ~WebPageProxy();
 
@@ -1618,13 +1621,11 @@ public:
     void recordUIProcessUserActivation(const WebEvent&);
     void dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent>);
 
-    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names this through an alias.
-    using CompletionHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
-    void doAfterProcessingAllPendingMouseEvents(CompletionHandlerArgument);
+    void doAfterProcessingAllPendingMouseEvents(VoidCompletionHandlerArgument);
     void didFinishProcessingAllPendingMouseEvents();
     void flushPendingMouseEventCallbacks();
 
-    void doAfterProcessingAllPendingKeyEvents(CompletionHandlerArgument);
+    void doAfterProcessingAllPendingKeyEvents(VoidCompletionHandlerArgument);
     void didFinishProcessingAllPendingKeyEvents();
     void flushPendingKeyEventCallbacks();
 
@@ -1972,7 +1973,7 @@ public:
     void updateAgentClusterAssignmentForContinuingLoad(API::Navigation&, BrowsingContextGroup&, bool isMainFrame);
     void receivedNavigationActionPolicyDecision(WebProcessProxy&, WebCore::PolicyAction, API::Navigation&, Ref<API::NavigationAction>&&, ProcessSwapRequestedByClient, WebFrameProxy&, const FrameInfoData&, WasNavigationIntercepted, std::optional<PolicyDecisionConsoleMessage>&&, CompletionHandler<void(PolicyDecision&&)>&&);
 
-    void authorizeDownloadForProcess(WebProcessProxy&, DownloadID, CompletionHandlerArgument);
+    void authorizeDownloadForProcess(WebProcessProxy&, DownloadID, VoidCompletionHandlerArgument);
 
     void backForwardRemovedItem(WebCore::BackForwardFrameItemIdentifier);
 
@@ -2402,7 +2403,7 @@ public:
 
     bool scrollingUpdatesDisabledForTesting();
 
-    void installActivityStateChangeCompletionHandler(CompletionHandlerArgument);
+    void installActivityStateChangeCompletionHandler(VoidCompletionHandlerArgument);
 
 #if USE(UNIFIED_TEXT_CHECKING)
     void checkTextOfParagraph(const String& text, OptionSet<WebCore::TextCheckingType> checkingTypes, int32_t insertionPoint, CompletionHandler<void(Vector<WebCore::TextCheckingResult>&&)>&&);
