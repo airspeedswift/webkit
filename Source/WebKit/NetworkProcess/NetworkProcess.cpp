@@ -2306,16 +2306,6 @@ void NetworkProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime e
         storageManager->suspend([callbackAggregator] { });
 }
 
-void NetworkProcess::applicationDidEnterBackground()
-{
-    m_downloadManager->applicationDidEnterBackground();
-}
-
-void NetworkProcess::applicationWillEnterForeground()
-{
-    m_downloadManager->applicationWillEnterForeground();
-}
-
 void NetworkProcess::processDidResume(bool forForegroundActivity)
 {
     RELEASE_LOG(ProcessSuspension, "%p - NetworkProcess::processDidResume() forForegroundActivity=%d", this, forForegroundActivity);

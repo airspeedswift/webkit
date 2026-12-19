@@ -66,6 +66,23 @@ extension WebKit.NetworkProcess {
     }
 }
 
+// MARK: Downloads
+
+@MainActor
+extension WebKit.NetworkProcess {
+    @cxx
+    @implementation
+    func applicationDidEnterBackground() {
+        protectedDownloadManager().get().applicationDidEnterBackground()
+    }
+
+    @cxx
+    @implementation
+    func applicationWillEnterForeground() {
+        protectedDownloadManager().get().applicationWillEnterForeground()
+    }
+}
+
 // MARK: Session queries and data tasks
 
 @MainActor
