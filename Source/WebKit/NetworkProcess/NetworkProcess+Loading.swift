@@ -80,8 +80,7 @@ extension WebKit.NetworkProcess {
         }
 
         session.removeWebPageNetworkParameters(pageID)
-        // Safety: the session holds its storage manager for its lifetime, and Swift retains the reference it returns.
-        unsafe session.storageManager().clearStorageForWebPage(pageID)
+        session.processStorageManager.clearStorageForWebPage(pageID)
 
         if let resourceLoadStatistics = resourceLoadStatisticsForSwift(sessionID, false) {
             resourceLoadStatistics.clearFrameLoadRecordsForStorageAccess(pageID)
@@ -94,6 +93,20 @@ extension WebKit.NetworkProcess {
         // Not removing pageID from m_allowedWebPageProxyIdentifiers: a web process can still have page-scoped loads in
         // flight after teardown, and dropping the grant would cancel them. Entries are cleared when the connection goes
         // away, and a stale identifier grants nothing as long as everything keyed by pageID is revoked above.
+    }
+
+    @cxx
+    @implementation
+    func connectionToWebProcessClosed(_ connection: IPC.Connection, _ sessionID: PAL.SessionID) {
+        networkSession(sessionID)?.processStorageManager.stopReceivingMessageFromConnection(connection)
+    }
+}
+
+extension WebKit.NetworkSession {
+    // The session's storage manager, which it creates with the session.
+    fileprivate var processStorageManager: WebKit.NetworkStorageManager {
+        // Safety: the session holds its storage manager for its lifetime, and Swift retains the reference it returns.
+        unsafe storageManager()
     }
 }
 

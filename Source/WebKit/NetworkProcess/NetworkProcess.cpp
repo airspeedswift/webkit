@@ -2844,12 +2844,6 @@ void NetworkProcess::setPrivateClickMeasurementAppBundleIDForTesting(PAL::Sessio
     completionHandler();
 }
 
-void NetworkProcess::connectionToWebProcessClosed(IPC::Connection& connection, PAL::SessionID sessionID)
-{
-    if (CheckedPtr session = networkSession(sessionID))
-        session->storageManager().stopReceivingMessageFromConnection(connection);
-}
-
 NetworkConnectionToWebProcess* NetworkProcess::webProcessConnection(ProcessIdentifier identifier) const
 {
     return m_webProcessConnections.get(identifier);
