@@ -261,6 +261,13 @@ public:
     bool isMainFrameLoad() const { return isMainResource() && m_parameters.frameAncestorOrigins.isEmpty(); }
     bool isCrossOriginPrefetch() const;
 
+    // Main run loop only, as the loader is. For Swift: the network process is main-actor, so these make its calls in C++
+    // and return only values.
+    bool networkProcessShouldDisableCORSForRequest() const;
+    bool networkProcessAllowsWebPageProxyIdentifier(WebCore::ProcessIdentifier) const;
+    NetworkConnectionToWebProcess::OptionalLocalNetworkAccessFrameRecord localNetworkAccessFrameRecordInWebProcess(WebCore::ProcessIdentifier, WebCore::FrameIdentifier, std::optional<WebCore::FrameIdentifier> parentFrameID) const;
+    bool networkProcessAllowsFirstPartyForCookies(const WebCore::RegistrableDomain&) const;
+
 #if !RELEASE_LOG_DISABLED
     static bool shouldLogCookieInformation(NetworkConnectionToWebProcess&, PAL::SessionID);
     static void logCookieInformation(NetworkConnectionToWebProcess&, ASCIILiteral label, const void* loggedObject, const NetworkStorageSession&, const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, const String& referrer, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, std::optional<WebCore::ResourceLoaderIdentifier>);

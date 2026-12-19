@@ -829,13 +829,8 @@ extension WebKit.NetworkResourceLoader {
         let options = m_parameters.options
         // The C++ passed pageID() as an optional, which it always has.
         let mayDisableCORS = options.destination == .EmptyString && options.mode == .NoCors
-        // The loader runs on the main run loop only (NetworkResourceLoader::startRequest asserts it), and the network
-        // process is main-actor, so the check enters the main actor in place.
-        if !mayDisableCORS
-            || !MainActor.assumeIsolated({
-                WebKit.NetworkProcess.singleton().shouldDisableCORSForRequestTo(pageID(), m_parameters.request.urlCopy())
-            })
-        {
+        // The network process is main-actor, so the C++ asks it.
+        if !mayDisableCORS || !networkProcessShouldDisableCORSForRequest() {
             response.sanitizeHTTPHeaderFields(type)
         }
         return response
@@ -2647,32 +2642,31 @@ extension WebKit.NetworkResourceLoader {
             }
         }
 
-        var clientConnection: WebKit.NetworkConnectionToWebProcess? = connection
+        // The client is in the requester's web process when it is another one the page may name, else in this loader's.
+        // The network process is main-actor, so the C++ asks it which, and reads the other process's record.
+        var otherClientProcess: WebCore.ProcessIdentifier? = nil
         // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
         if let requester, requester.processIdentifier.has_value() {
             let requesterProcess = WebKit.processIdentifierValue(requester.processIdentifier)
-            if requesterProcess.toUInt64() != connection.webProcessIdentifier().toUInt64() {
-                // The loader runs on the main run loop only (NetworkResourceLoader::startRequest asserts it), and the
-                // network process is main-actor, so this enters the main actor in place. The connection is assigned out,
-                // as a non-Sendable result cannot leave assumeIsolated.
-                MainActor.assumeIsolated {
-                    let networkProcess = WebKit.NetworkProcess.singleton()
-                    if networkProcess.allowsWebPageProxyIdentifier(requesterProcess, .init(webPageProxyID())) {
-                        clientConnection = networkProcess.protectedWebProcessConnection(requesterProcess).get()
-                    }
-                }
+            if requesterProcess.toUInt64() != connection.webProcessIdentifier().toUInt64()
+                && networkProcessAllowsWebPageProxyIdentifier(requesterProcess)
+            {
+                otherClientProcess = requesterProcess
             }
         }
+        var clientFrame: (WebCore.FrameIdentifier, WebKit.NetworkLoaderOptionalFrameIdentifier)? = nil
+        if !isMainResource() {
+            clientFrame = (m_parameters.webFrameID, m_parameters.parentFrameID)
+        } else if let requester, let frameID = Optional(fromCxx: requester.frameID) {
+            clientFrame = (frameID, WebKit.NetworkLoaderOptionalFrameIdentifier())
+        }
         var record: WebKit.NetworkConnectionToWebProcess.LocalNetworkAccessFrameRecord? = nil
-        if let clientConnection {
-            if !isMainResource() {
-                record = Optional(
-                    fromCxx: clientConnection.localNetworkAccessFrameRecord(m_parameters.webFrameID, m_parameters.parentFrameID)
-                )
-            } else if let requester, let frameID = Optional(fromCxx: requester.frameID) {
-                record = Optional(
-                    fromCxx: clientConnection.localNetworkAccessFrameRecord(frameID, WebKit.NetworkLoaderOptionalFrameIdentifier())
-                )
+        if let clientFrame {
+            let (frameID, parentFrameID) = clientFrame
+            if let otherClientProcess {
+                record = Optional(fromCxx: localNetworkAccessFrameRecordInWebProcess(otherClientProcess, frameID, parentFrameID))
+            } else {
+                record = Optional(fromCxx: connection.localNetworkAccessFrameRecord(frameID, parentFrameID))
             }
         }
         let matchingRecord = record.flatMap { $0.origin == sourceOrigin ? $0 : nil }
@@ -2690,9 +2684,7 @@ extension WebKit.NetworkResourceLoader {
         let topOriginDomain = WebCore.RegistrableDomain(topOrigin)
         let topOriginIsAllowed =
             !topOrigin.isOpaque() && !topOriginDomain.isEmpty()
-            && MainActor.assumeIsolated({
-                WebKit.NetworkProcess.singleton().allowsFirstPartyForCookies(connection.webProcessIdentifier(), topOriginDomain)
-            })
+            && networkProcessAllowsFirstPartyForCookies(topOriginDomain)
         clientIsSecureContext =
             clientIsSecureContext && topOriginIsAllowed && WebCore.shouldTreatAsPotentiallyTrustworthy(sourceOrigin.toURL())
 
