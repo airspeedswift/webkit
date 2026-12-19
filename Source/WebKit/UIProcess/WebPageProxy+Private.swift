@@ -1693,3 +1693,40 @@ extension WebKit.WebPageProxy {
         )
     }
 }
+
+// Members of WebPageProxy that update page state and tell the page client, or replay storage access to a process.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func setAllowsLayoutViewportHeightExpansion(_ value: Bool) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        guard internals.allowsLayoutViewportHeightExpansion != value else {
+            return
+        }
+        internals.allowsLayoutViewportHeightExpansion = value
+        pageClient()?.scheduleVisibleContentRectUpdate()
+    }
+
+    @cxx
+    @implementation
+    func effectivePageAppearanceMightHaveChanged() {
+        let newAppearance = computeEffectivePageAppearance()
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        guard internals.effectivePageAppearance != newAppearance else {
+            return
+        }
+        pageClient()?.effectivePageAppearanceWillChange()
+        internals.effectivePageAppearance = newAppearance
+        pageClient()?.effectivePageAppearanceDidChange()
+    }
+
+    @cxx
+    @implementation
+    func sendPageLevelStorageAccessToProcess(_ process: WebKit.WebProcessProxy, _ pageID: WebCore.PageIdentifier) {
+        for entry in m_domainsWithPageLevelStorageAccess {
+            for resourceDomain in entry.value {
+                Messages.WebPage.sendAddDomainWithPageLevelStorageAccess(process, pageID.toUInt64(), entry.key, resourceDomain)
+            }
+        }
+    }
+}

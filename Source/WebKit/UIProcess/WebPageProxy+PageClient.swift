@@ -162,3 +162,12 @@ extension WebKit.WebPageProxy {
         pageClient()?.clearAllEditCommands()
     }
 }
+
+// Members of WebPageProxy that set state on the page client.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func setCursorHiddenUntilMouseMoves(_ hiddenUntilMouseMoves: Bool) {
+        pageClient()?.setCursorHiddenUntilMouseMoves(hiddenUntilMouseMoves)
+    }
+}

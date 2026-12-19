@@ -9910,14 +9910,6 @@ void WebPageProxy::addDomainWithPageLevelStorageAccess(const RegistrableDomain& 
     });
 }
 
-void WebPageProxy::sendPageLevelStorageAccessToProcess(WebProcessProxy& process, PageIdentifier pageID)
-{
-    for (auto& [topLevelDomain, resourceDomains] : m_domainsWithPageLevelStorageAccess) {
-        for (auto& resourceDomain : resourceDomains)
-            process.send(Messages::WebPage::AddDomainWithPageLevelStorageAccess(topLevelDomain, resourceDomain), pageID);
-    }
-}
-
 const Inspector::NetworkInterception& WebPageProxy::networkInterception() const LIFETIME_BOUND
 {
     return internals().networkInterception;
@@ -15014,12 +15006,6 @@ void WebPageProxy::setCursor(const WebCore::Cursor& cursor)
         m_cursorDidChangeCallbackForTesting(cursor);
 }
 
-void WebPageProxy::setCursorHiddenUntilMouseMoves(bool hiddenUntilMouseMoves)
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->setCursorHiddenUntilMouseMoves(hiddenUntilMouseMoves);
-}
-
 static void transformMouseEventForRemoteFrame(NativeWebMouseEvent& event, const WebCore::RemoteUserInputEventData& remoteUserInputEventData)
 {
     const auto originalPosition = event.position();
@@ -17515,22 +17501,6 @@ WebPageProxy::EffectivePageAppearance WebPageProxy::computeEffectivePageAppearan
     auto contrastWithWhite = (1.0 + 0.05) / (luminance + 0.05);
     auto contrastWithBlack = (luminance + 0.05) / (0.0 + 0.05);
     return contrastWithWhite > contrastWithBlack ? EffectivePageAppearance::Dark : EffectivePageAppearance::Light;
-}
-
-void WebPageProxy::effectivePageAppearanceMightHaveChanged()
-{
-    auto newAppearance = computeEffectivePageAppearance();
-    if (internals().effectivePageAppearance == newAppearance)
-        return;
-
-    RefPtr pageClient = this->pageClient();
-    if (pageClient)
-        pageClient->effectivePageAppearanceWillChange();
-
-    internals().effectivePageAppearance = newAppearance;
-
-    if (pageClient)
-        pageClient->effectivePageAppearanceDidChange();
 }
 
 void WebPageProxy::pageExtendedBackgroundColorDidChange(const Color& newPageExtendedBackgroundColor)
@@ -22048,16 +22018,6 @@ void WebPageProxy::setFrameNameAndNotifyOtherProcesses(IPC::Connection& connecti
             return;
         webProcess.send(Messages::WebPage::FrameNameWasChangedInAnotherProcess(frame.frameID(), frameName), pageID);
     });
-}
-
-void WebPageProxy::setAllowsLayoutViewportHeightExpansion(bool value)
-{
-    if (internals().allowsLayoutViewportHeightExpansion == value)
-        return;
-
-    internals().allowsLayoutViewportHeightExpansion = value;
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->scheduleVisibleContentRectUpdate();
 }
 
 bool WebPageProxy::isAlwaysOnLoggingAllowed() const
