@@ -319,6 +319,7 @@
 #include <WebCore/TextManipulationController.h>
 #include <WebCore/TextManipulationItem.h>
 #include <WebCore/UserContentURLPattern.h>
+#include <WebCore/UserInterfaceLayoutDirection.h>
 #include <WebCore/ValidationBubble.h>
 #include <WebCore/WindowFeatures.h>
 #include <WebCore/WrappedCryptoKey.h>
@@ -19171,6 +19172,9 @@ void WebPageProxy::getLoadDecisionForIcons(IPC::Connection& connection, const Ve
     });
 #endif
 }
+
+// WebPageProxy+Private.swift sends the direction to the web process as this raw value.
+static_assert(!static_cast<uint32_t>(WebCore::UserInterfaceLayoutDirection::LTR) && static_cast<uint32_t>(WebCore::UserInterfaceLayoutDirection::RTL) == 1);
 
 WebCore::UserInterfaceLayoutDirection WebPageProxy::userInterfaceLayoutDirection()
 {
