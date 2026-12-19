@@ -1735,4 +1735,17 @@ extension WebKit.WebPageProxy {
     func didDestroyNavigation(_ connection: IPC.Connection, _ navigationID: WebCore.NavigationIdentifier) {
         didDestroyNavigationShared(consuming: WebKit.WebProcessProxy.fromConnection(connection), navigationID)
     }
+
+    @cxx
+    @implementation
+    func stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary() {
+        guard m_madeViewBlankDueToLackOfRenderingUpdate else {
+            return
+        }
+        assert(m_hasUpdatedRenderingAfterDidCommitLoad)
+        let log = WebKit.LogChannel.Process().releaseLog
+        log.log("\(releaseLogPrefix(), privacy: .public)stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary:")
+        pageClient()?.makeViewBlank(false)
+        m_madeViewBlankDueToLackOfRenderingUpdate = false
+    }
 }

@@ -4306,18 +4306,6 @@ void WebPageProxy::layerTreeCommitComplete()
 }
 #endif
 
-void WebPageProxy::stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary()
-{
-    if (!m_madeViewBlankDueToLackOfRenderingUpdate)
-        return;
-
-    ASSERT(m_hasUpdatedRenderingAfterDidCommitLoad);
-    WEBPAGEPROXY_RELEASE_LOG(Process, "stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary:");
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->makeViewBlank(false);
-    m_madeViewBlankDueToLackOfRenderingUpdate = false;
-}
-
 // If we have not painted yet since the last load commit, then we are likely still displaying the previous page.
 // Displaying a JS prompt for the new page with the old page behind would be confusing so we make the view blank
 // until the next paint in such case.
