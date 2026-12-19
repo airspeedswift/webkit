@@ -66,13 +66,13 @@ extension WebKit.WebPageProxy {
     }
 
     func learnWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
-        try messageCheck { hasPendingLearnOrIgnoreWordMessage() }
-        learnPendingWord(word.map { WTF.String($0) } ?? WTF.String())
+        try messageCheck { takePendingLearnOrIgnoreWordMessage() }
+        WebKit.TextChecker.learnWord(spellDocumentTag(), word.map { WTF.String($0) } ?? WTF.String())
     }
 
     func ignoreWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
-        try messageCheck { hasPendingLearnOrIgnoreWordMessage() }
-        ignorePendingWord(word.map { WTF.String($0) } ?? WTF.String())
+        try messageCheck { takePendingLearnOrIgnoreWordMessage() }
+        WebKit.TextChecker.ignoreWord(spellDocumentTag(), word.map { WTF.String($0) } ?? WTF.String())
     }
 
     func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {

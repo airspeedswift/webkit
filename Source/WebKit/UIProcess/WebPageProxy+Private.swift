@@ -23,6 +23,8 @@
 
 import WebKit_Internal
 
+private let resetRecentCrashCountDelay = WTF.Seconds(30)
+
 extension API.Navigation {
     fileprivate borrowing func originatingFrameIDCopy() -> WebCore.FrameIdentifier? {
         // FIXME: (rdar://145054011) Remove `unsafe` when possible.
@@ -110,20 +112,12 @@ extension WebKit.WebPageProxy {
         m_pluginMaxZoomFactor = .init(maxScale)
     }
 
-    func hasPendingLearnOrIgnoreWordMessage() -> Bool {
-        m_pendingLearnOrIgnoreWordMessageCount != 0
-    }
-
-    // The message check is the caller's: it runs messageCheck { hasPendingLearnOrIgnoreWordMessage() } first.
-    func learnPendingWord(_ word: WTF.String) {
+    func takePendingLearnOrIgnoreWordMessage() -> Bool {
+        guard m_pendingLearnOrIgnoreWordMessageCount != 0 else {
+            return false
+        }
         m_pendingLearnOrIgnoreWordMessageCount -= 1
-        WebKit.TextChecker.learnWord(spellDocumentTag(), word)
-    }
-
-    // The message check is the caller's: it runs messageCheck { hasPendingLearnOrIgnoreWordMessage() } first.
-    func ignorePendingWord(_ word: WTF.String) {
-        m_pendingLearnOrIgnoreWordMessageCount -= 1
-        WebKit.TextChecker.ignoreWord(spellDocumentTag(), word)
+        return true
     }
 
     func storePluginScaleFactor(_ scaleFactor: Double) {
@@ -480,8 +474,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func resetRecentCrashCountSoon() {
-        // The recent crash count returns to zero once the page has gone 30 seconds without a web process crash.
-        WebKit.WebPageProxy.Internals.fromPage(self).resetRecentCrashCountTimer.startOneShot(WTF.Seconds(30))
+        WebKit.WebPageProxy.Internals.fromPage(self).resetRecentCrashCountTimer.startOneShot(resetRecentCrashCountDelay)
     }
 
     @cxx
@@ -714,7 +707,6 @@ extension WebKit.WebPageProxy {
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
         guard let frameID = navigation?.originatingFrameIDCopy(),
             let page = WebKit.WebFrameProxy.webFrame(WebKit.OptionalFrameIdentifier(frameID))?.page(),
-            // A group's identifier is never reused, so this is the same test as comparing the groups.
             page.browsingContextGroup().identifier().toUInt64() == browsingContextGroup().identifier().toUInt64()
         else {
             return WebKit.RefWebPageProxy(self)
