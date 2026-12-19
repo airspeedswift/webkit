@@ -101,8 +101,7 @@ extension WebKit.NetworkProcess {
     }
 
     fileprivate func removePageWithRelaxedThirdPartyCookieBlocking(_ pageID: WebKit.WebPageProxyIdentifier) {
-        // Safety: removes a key from the process's own set, on the main thread; the set holds identifiers only.
-        _ = unsafe m_pagesWithRelaxedThirdPartyCookieBlocking.remove(pageID)
+        _ = m_pagesWithRelaxedThirdPartyCookieBlocking.remove(pageID)
     }
 }
 
