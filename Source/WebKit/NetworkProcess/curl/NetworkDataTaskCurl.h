@@ -47,7 +47,7 @@ namespace WebKit {
 // resume, cancel, invalidateAndCancel, state, setTimingAllowFailedFlag, shouldStartHTTPRedirection,
 // shouldRedirectAsGET, continueHTTPRedirection, continueProxyAuthentication, continueServerTrustEvaluation,
 // restartWithCredential, continueHttpAuthentication, curlDidSendData, curlDidComplete, curlDidFailWithError,
-// invokeDidReceiveResponse, shouldBlockCookies, blockCookies and deleteDownloadFile are implemented in NetworkDataTaskCurl.swift.
+// invokeDidReceiveResponse, blockCookies and deleteDownloadFile are implemented in NetworkDataTaskCurl.swift.
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCurl.swift") NetworkDataTaskCurl final : public NetworkDataTask {
 public:
     static Ref<NetworkDataTask> create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
@@ -109,8 +109,7 @@ private:
     void appendCookieHeader(WebCore::ResourceRequest&);
     void handleCookieHeaders(const WebCore::ResourceRequest&, const WebCore::CurlResponse&);
 
-    // By value, so that Swift can implement it.
-    SWIFT_MAIN_ACTOR bool shouldBlockCookies(URL firstPartyForCookies, URL);
+    bool shouldBlockCookies(const WebCore::ResourceRequest&);
     void blockCookies();
 
     void updateNetworkLoadMetrics(WebCore::NetworkLoadMetrics&);

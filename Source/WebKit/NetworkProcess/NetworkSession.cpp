@@ -328,11 +328,6 @@ NetworkSession::~NetworkSession()
     destroySwiftState(m_swiftStateToken);
 }
 
-String NetworkSession::logIdentifier() const
-{
-    return toString(RawPointer(this));
-}
-
 void NetworkSession::invalidateAndCancel()
 {
     m_dataTaskSet.forEach([] (auto& task) {
@@ -352,6 +347,35 @@ void NetworkSession::invalidateAndCancel()
         server->close();
 }
 
+void NetworkSession::setTrackingPreventionEnabled(bool enabled)
+{
+    ASSERT(!m_isInvalidated);
+    bool isCurrentlyEnabled = !!m_resourceLoadStatistics;
+    if (isCurrentlyEnabled == enabled)
+        return;
+
+    RELEASE_LOG(Storage, "%p - NetworkSession::setTrackingPreventionEnabled: sessionID=%" PRIu64 ", enabled=%d", this, m_sessionID.toUInt64(), enabled);
+
+    if (auto* storageSession = networkStorageSession())
+        storageSession->setTrackingPreventionEnabled(enabled);
+    if (!enabled) {
+        destroyResourceLoadStatistics([] { });
+        return;
+    }
+
+    Ref resourceLoadStatistics = WebResourceLoadStatisticsStore::create(*this, m_resourceLoadStatisticsDirectory, m_shouldIncludeLocalhostInResourceLoadStatistics, (m_sessionID.isEphemeral() ? ResourceLoadStatistics::IsEphemeral::Yes : ResourceLoadStatistics::IsEphemeral::No));
+    m_resourceLoadStatistics = resourceLoadStatistics.copyRef();
+    if (!m_sessionID.isEphemeral())
+        resourceLoadStatistics->populateMemoryStoreFromDisk();
+
+    if (m_enableResourceLoadStatisticsDebugMode == EnableResourceLoadStatisticsDebugMode::Yes)
+        resourceLoadStatistics->setResourceLoadStatisticsDebugMode(true);
+    // This should always be forwarded since debug mode may be enabled at runtime.
+    if (!m_resourceLoadStatisticsManualPrevalentResource.isEmpty())
+        resourceLoadStatistics->setPrevalentResourceForDebugMode(RegistrableDomain { m_resourceLoadStatisticsManualPrevalentResource });
+    forwardResourceLoadStatisticsSettings();
+}
+
 IsKnownCrossSiteTracker NetworkSession::isRequestToKnownCrossSiteTracker(const ResourceRequest& request)
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
@@ -361,10 +385,27 @@ IsKnownCrossSiteTracker NetworkSession::isRequestToKnownCrossSiteTracker(const R
 #endif
 }
 
+void NetworkSession::deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType> dataTypes, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor&& domains, CompletionHandler<void(HashSet<RegistrableDomain>&&)>&& completionHandler)
+{
+    if (CheckedPtr storageSession = networkStorageSession()) {
+        for (auto& domain : borrow(domains.domainsToEnforceSameSiteStrictFor))
+            storageSession->setAllCookiesToSameSiteStrict(domain, [] { });
+    }
+    domains.domainsToEnforceSameSiteStrictFor.clear();
+
+    NetworkProcess::singleton().deleteAndRestrictWebsiteDataForRegistrableDomains(m_sessionID, dataTypes, WTF::move(domains), WTF::move(completionHandler));
+}
+
 bool NetworkSession::isPrevalentDomain(const URL& url) const
 {
     CheckedPtr storageSession = networkStorageSession();
     return storageSession && storageSession->shouldBlockThirdPartyCookies(RegistrableDomain { url });
+}
+
+void NetworkSession::setExemptAllowlistedCookiesFromITP(bool exempt)
+{
+    if (CheckedPtr storageSession = networkStorageSession())
+        storageSession->setExemptAllowlistedCookiesFromITP(exempt);
 }
 
 void NetworkSession::setFirstPartyHostCNAMEDomain(String&& firstPartyHost, WebCore::RegistrableDomain&& cnameDomain)

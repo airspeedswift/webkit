@@ -1159,9 +1159,28 @@ void NetworkResourceLoader::filterRedirectedRequest(ResourceRequest&& request, R
 }
 #endif
 
+NetworkCache::OptionalSeconds NetworkResourceLoader::validateCacheEntryForMaxAgeCapValidation(const ResourceRequest& request, const ResourceRequest& redirectRequest, const ResourceResponse& redirectResponse)
+{
+    bool existingCacheEntryMatchesNewResponse = false;
+    if (auto cacheEntryForMaxAgeCapValidation = m_impl->takeCacheEntryForMaxAgeCapValidation()) {
+        ASSERT(redirectResponse.source() == ResourceResponse::Source::Network);
+        ASSERT(redirectResponse.isRedirection());
+        if (redirectResponse.httpHeaderField(WebCore::HTTPHeaderName::Location) == cacheEntryForMaxAgeCapValidation.get().response().httpHeaderField(WebCore::HTTPHeaderName::Location))
+            existingCacheEntryMatchesNewResponse = true;
+
+        m_cache->removeKey(cacheEntryForMaxAgeCapValidation.get().key());
+    }
+
+    if (!existingCacheEntryMatchesNewResponse) {
+        if (CheckedPtr networkStorageSession = protect(NetworkProcess::singleton())->storageSession(sessionID()))
+            return networkStorageSession->maxAgeCacheCap(request, NetworkSession::isRequestToKnownCrossSiteTracker(request));
+    }
+    return std::nullopt;
+}
+
 void NetworkResourceLoader::storeRedirectInCacheIfNeeded(const ResourceRequest& request, const ResourceRequest& redirectRequest, const ResourceResponse& redirectResponse)
 {
-    auto maxAgeCap = m_impl->validateCacheEntryForMaxAgeCapValidation(sessionID(), request, redirectResponse);
+    auto maxAgeCap = validateCacheEntryForMaxAgeCapValidation(request, redirectRequest, redirectResponse);
     if (redirectResponse.source() == ResourceResponse::Source::Network && canUseCachedRedirect(request))
         m_cache->storeRedirect(request, redirectResponse, redirectRequest, maxAgeCap);
 }
