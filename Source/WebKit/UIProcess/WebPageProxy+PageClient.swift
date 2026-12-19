@@ -103,3 +103,62 @@ extension WebKit.WebPageProxy {
     }
     #endif
 }
+
+// Members of WebPageProxy that read a value from the page client, with the value C++ used when there is no client.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func viewScrollPosition() -> WebCore.FloatPoint {
+        pageClient()?.viewScrollPosition() ?? .init()
+    }
+
+    @cxx
+    @implementation
+    func viewSize() -> WebCore.IntSize {
+        pageClient()?.viewSize() ?? .init()
+    }
+
+    @cxx
+    @implementation
+    func useDarkAppearance() -> Bool {
+        pageClient()?.effectiveAppearanceIsDark() ?? false
+    }
+
+    @cxx
+    @implementation
+    func useElevatedUserInterfaceLevel() -> Bool {
+        pageClient()?.effectiveUserInterfaceLevelIsElevated() ?? false
+    }
+
+    @cxx
+    @implementation
+    func canStartNavigationSwipeAtLastInteractionLocation() -> Bool {
+        pageClient()?.canStartNavigationSwipeAtLastInteractionLocation() ?? true
+    }
+}
+
+// Members of WebPageProxy that forward a request to the page client.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func requestScroll(
+        _ scrollPosition: WebCore.FloatPoint,
+        _ scrollOrigin: WebCore.IntPoint,
+        _ animated: WebCore.ScrollIsAnimated,
+        _ interruptAnimation: WebCore.InterruptScrollAnimation
+    ) {
+        pageClient()?.requestScroll(scrollPosition, scrollOrigin, animated, interruptAnimation)
+    }
+
+    @cxx
+    @implementation
+    func syncRootViewToScreen(_ viewRect: WebCore.IntRect) -> WebCore.IntRect {
+        pageClient()?.rootViewToScreen(viewRect) ?? .init()
+    }
+
+    @cxx
+    @implementation
+    func clearAllEditCommands() {
+        pageClient()?.clearAllEditCommands()
+    }
+}

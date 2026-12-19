@@ -3700,18 +3700,6 @@ void WebPageProxy::setViewNeedsDisplay(const Region& region)
         pageClient->setViewNeedsDisplay(region);
 }
 
-void WebPageProxy::requestScroll(FloatPoint scrollPosition, IntPoint scrollOrigin, ScrollIsAnimated animated, WebCore::InterruptScrollAnimation interruptAnimation)
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->requestScroll(scrollPosition, scrollOrigin, animated, interruptAnimation);
-}
-
-WebCore::FloatPoint WebPageProxy::viewScrollPosition() const
-{
-    RefPtr pageClient = this->pageClient();
-    return pageClient ? pageClient->viewScrollPosition() : WebCore::FloatPoint { };
-}
-
 void WebPageProxy::setSuppressVisibilityUpdates(bool flag)
 {
     if (m_suppressVisibilityUpdates == flag)
@@ -4094,12 +4082,6 @@ void WebPageProxy::waitForDidUpdateActivityState(ActivityStateChangeID activityS
     m_waitingForDidUpdateActivityState = true;
 
     protect(drawingArea())->waitForDidUpdateActivityState(activityStateChangeID);
-}
-
-IntSize WebPageProxy::viewSize() const
-{
-    RefPtr pageClient = this->pageClient();
-    return pageClient ? pageClient->viewSize() : IntSize { };
 }
 
 void WebPageProxy::setInitialFocus(bool forward, bool isKeyboardEventValid, RefPtr<WebKeyboardEvent>&& keyboardEvent, CompletionHandler<void()>&& callbackFunction)
@@ -12895,12 +12877,6 @@ void WebPageProxy::rootViewRectToScreen(const IntRect& viewRect, CompletionHandl
     reply(pageClient ? pageClient->rootViewToScreen(viewRect) : IntRect { });
 }
 
-IntRect WebPageProxy::syncRootViewToScreen(IntRect viewRect)
-{
-    RefPtr pageClient = this->pageClient();
-    return pageClient ? pageClient->rootViewToScreen(viewRect) : IntRect { };
-}
-
 void WebPageProxy::accessibilityScreenToRootView(const IntPoint& screenPoint, CompletionHandler<void(IntPoint)>&& completionHandler)
 {
     RefPtr pageClient = this->pageClient();
@@ -14166,12 +14142,6 @@ void WebPageProxy::executeUndoRedo(IPC::Connection& connection, UndoOrRedo actio
     });
 
     completionHandler(firstSequence, WTF::move(undoRedoInCallingProcess));
-}
-
-void WebPageProxy::clearAllEditCommands()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->clearAllEditCommands();
 }
 
 uint64_t WebPageProxy::addPendingUndoRedo(WebUndoStepID commandID, UndoOrRedo action, WebCore::ProcessIdentifier process)
@@ -19380,18 +19350,6 @@ void WebPageProxy::requestStorageAccessConfirm(const RegistrableDomain& subFrame
     m_navigationClient->didPromptForStorageAccess(*this, topFrameDomain.string(), subFrameDomain.string(), !!organizationStorageAccessPromptQuirk);
 }
 
-bool WebPageProxy::useDarkAppearance() const
-{
-    RefPtr pageClient = this->pageClient();
-    return pageClient && pageClient->effectiveAppearanceIsDark();
-}
-
-bool WebPageProxy::useElevatedUserInterfaceLevel() const
-{
-    RefPtr pageClient = this->pageClient();
-    return pageClient && pageClient->effectiveUserInterfaceLevelIsElevated();
-}
-
 void WebPageProxy::setUseColorAppearance(bool useDarkAppearance, bool useElevatedUserInterfaceLevel)
 {
     if (!hasRunningProcess())
@@ -22149,12 +22107,6 @@ void WebPageProxy::setPresentingApplicationAuditToken(const audit_token_t& prese
         gpuProcess->setPresentingApplicationAuditToken(legacyMainFrameProcess().coreProcessIdentifier(), m_webPageID, presentingApplicationAuditToken);
 }
 #endif
-
-bool WebPageProxy::canStartNavigationSwipeAtLastInteractionLocation() const
-{
-    RefPtr client = pageClient();
-    return !client || client->canStartNavigationSwipeAtLastInteractionLocation();
-}
 
 bool WebPageProxy::isRemoteFrameNavigation(Ref<WebProcessProxy> process)
 {
