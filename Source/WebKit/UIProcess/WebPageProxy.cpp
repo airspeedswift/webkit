@@ -9893,6 +9893,14 @@ void WebPageProxy::addDomainWithPageLevelStorageAccess(const RegistrableDomain& 
     });
 }
 
+void WebPageProxy::sendPageLevelStorageAccessToProcess(WebProcessProxy& process, PageIdentifier pageID)
+{
+    for (auto& [topLevelDomain, resourceDomains] : m_domainsWithPageLevelStorageAccess) {
+        for (auto& resourceDomain : resourceDomains)
+            process.send(Messages::WebPage::AddDomainWithPageLevelStorageAccess(topLevelDomain, resourceDomain), pageID);
+    }
+}
+
 const Inspector::NetworkInterception& WebPageProxy::networkInterception() const LIFETIME_BOUND
 {
     return internals().networkInterception;

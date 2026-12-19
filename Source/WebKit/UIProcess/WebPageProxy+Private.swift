@@ -1722,16 +1722,6 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
-    func sendPageLevelStorageAccessToProcess(_ process: WebKit.WebProcessProxy, _ pageID: WebCore.PageIdentifier) {
-        for entry in m_domainsWithPageLevelStorageAccess {
-            for resourceDomain in entry.value {
-                Messages.WebPage.sendAddDomainWithPageLevelStorageAccess(process, pageID.toUInt64(), entry.key, resourceDomain)
-            }
-        }
-    }
-
-    @cxx
-    @implementation
     func didDestroyNavigation(_ connection: IPC.Connection, _ navigationID: WebCore.NavigationIdentifier) {
         didDestroyNavigationShared(consuming: WebKit.WebProcessProxy.fromConnection(connection), navigationID)
     }
