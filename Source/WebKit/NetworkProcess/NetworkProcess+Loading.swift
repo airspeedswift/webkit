@@ -112,6 +112,18 @@ extension WebKit.NetworkProcess {
     func applicationWillEnterForeground() {
         protectedDownloadManager().get().applicationWillEnterForeground()
     }
+
+    @cxx
+    @implementation
+    override func didCreateDownload() {
+        disableTermination()
+    }
+
+    @cxx
+    @implementation
+    override func didDestroyDownload() {
+        enableTermination()
+    }
 }
 
 // MARK: Session queries and data tasks
