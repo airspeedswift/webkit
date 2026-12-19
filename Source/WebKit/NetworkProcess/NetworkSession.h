@@ -165,7 +165,7 @@ public:
     using WebsiteDataTypes = OptionSet<WebsiteDataType>;
     using RegistrableDomainSetReply = WTF::MoveOnlyArgument<CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>>;
     SWIFT_MAIN_ACTOR void deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType>, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor, RegistrableDomainSetReply);
-    void registrableDomainsWithWebsiteData(WebsiteDataTypes, RegistrableDomainSetReply);
+    SWIFT_MAIN_ACTOR void registrableDomainsWithWebsiteData(WebsiteDataTypes, RegistrableDomainSetReply);
     bool enableResourceLoadStatisticsLogTestingEvent() const { return m_enableResourceLoadStatisticsLogTestingEvent; }
     void setResourceLoadStatisticsLogTestingEvent(bool log) { m_enableResourceLoadStatisticsLogTestingEvent = log; }
     virtual bool hasIsolatedSession(const WebCore::RegistrableDomain&) const { return false; }

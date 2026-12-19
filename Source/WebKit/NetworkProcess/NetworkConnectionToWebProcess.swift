@@ -789,6 +789,7 @@ extension WebKit.NetworkConnectionToWebProcess {
 
     @cxx
     @implementation
+    @MainActor
     func dropNonSerializableInProcessCache(
         _ originProcess: WebCore.ProcessIdentifier,
         _ identifier: WebCore.NonSerializedDataIdentifier
@@ -1040,6 +1041,7 @@ extension WebKit.NetworkConnectionToWebProcess {
 extension WebKit.NetworkConnectionToWebProcess {
     @cxx
     @implementation
+    @MainActor
     func validateCookieAccess(
         _ messageName: IPC.MessageName,
         _ firstParty: WTF.URL,

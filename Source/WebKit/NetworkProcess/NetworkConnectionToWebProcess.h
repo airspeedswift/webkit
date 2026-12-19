@@ -417,7 +417,7 @@ private:
     void registerURLSchemesAsCORSEnabled(Vector<String>&& schemes);
 
     // claimsSameSite is the message's SameSiteInfo::isSameSite, false for a message without one.
-    CookieAccess validateCookieAccess(IPC::MessageName, URL firstParty, URL, bool claimsSameSite, std::optional<WebPageProxyIdentifier>, AllowUnhostedURL = AllowUnhostedURL::No);
+    SWIFT_MAIN_ACTOR CookieAccess validateCookieAccess(IPC::MessageName, URL firstParty, URL, bool claimsSameSite, std::optional<WebPageProxyIdentifier>, AllowUnhostedURL = AllowUnhostedURL::No);
     // Whether a message's claim that its cookie access is same-site holds (validateCookieAccess). Always true outside COCOA and SOUP.
     static bool shouldTreatAsSameSite(const URL& firstParty, const URL&);
 
@@ -511,7 +511,7 @@ private:
 
     void storageAccessQuirkForTopFrameDomain(URL topFrameURL, RegistrableDomainsReply);
 
-    void dropNonSerializableInProcessCache(WebCore::ProcessIdentifier, WebCore::NonSerializedDataIdentifier);
+    SWIFT_MAIN_ACTOR void dropNonSerializableInProcessCache(WebCore::ProcessIdentifier, WebCore::NonSerializedDataIdentifier);
     void addOriginAccessAllowListEntry(String sourceOrigin, String destinationProtocol, String destinationHost, bool allowDestinationSubdomains);
     void removeOriginAccessAllowListEntry(String sourceOrigin, String destinationProtocol, String destinationHost, bool allowDestinationSubdomains);
     void resetOriginAccessAllowLists();

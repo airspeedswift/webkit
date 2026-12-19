@@ -875,8 +875,12 @@ extension WebKit.NetworkResourceLoader {
         let options = m_parameters.options
         // The C++ passed pageID() as an optional, which it always has.
         let mayDisableCORS = options.destination == .EmptyString && options.mode == .NoCors
+        // The loader runs on the main run loop only (NetworkResourceLoader::startRequest asserts it), and the network
+        // process is main-actor, so the check enters the main actor in place.
         if !mayDisableCORS
-            || !WebKit.NetworkProcess.singleton().shouldDisableCORSForRequestTo(pageID(), m_parameters.request.urlCopy())
+            || !MainActor.assumeIsolated({
+                WebKit.NetworkProcess.singleton().shouldDisableCORSForRequestTo(pageID(), m_parameters.request.urlCopy())
+            })
         {
             response.sanitizeHTTPHeaderFields(type)
         }
@@ -1274,7 +1278,11 @@ extension WebKit.NetworkResourceLoader {
     @cxx
     @implementation
     static func shouldLogCookieInformation(_ connection: WebKit.NetworkConnectionToWebProcess, _ sessionID: PAL.SessionID) -> Bool {
-        WebKit.NetworkProcess.singleton().networkSession(sessionID)?.shouldLogCookieInformation() ?? false
+        // Main run loop only: the C++ callers are the loader's, which startRequest asserts, and the network process is
+        // main-actor.
+        MainActor.assumeIsolated {
+            WebKit.NetworkProcess.singleton().networkSession(sessionID)?.shouldLogCookieInformation() ?? false
+        }
     }
     #endif
 
@@ -2689,10 +2697,16 @@ extension WebKit.NetworkResourceLoader {
         // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
         if let requester, requester.processIdentifier.has_value() {
             let requesterProcess = WebKit.processIdentifierValue(requester.processIdentifier)
-            if requesterProcess.toUInt64() != connection.webProcessIdentifier().toUInt64(),
-                WebKit.NetworkProcess.singleton().allowsWebPageProxyIdentifier(requesterProcess, .init(webPageProxyID()))
-            {
-                clientConnection = WebKit.NetworkProcess.singleton().protectedWebProcessConnection(requesterProcess).get()
+            if requesterProcess.toUInt64() != connection.webProcessIdentifier().toUInt64() {
+                // The loader runs on the main run loop only (NetworkResourceLoader::startRequest asserts it), and the
+                // network process is main-actor, so this enters the main actor in place. The connection is assigned out,
+                // as a non-Sendable result cannot leave assumeIsolated.
+                MainActor.assumeIsolated {
+                    let networkProcess = WebKit.NetworkProcess.singleton()
+                    if networkProcess.allowsWebPageProxyIdentifier(requesterProcess, .init(webPageProxyID())) {
+                        clientConnection = networkProcess.protectedWebProcessConnection(requesterProcess).get()
+                    }
+                }
             }
         }
         var record: WebKit.NetworkConnectionToWebProcess.LocalNetworkAccessFrameRecord? = nil
@@ -2722,7 +2736,9 @@ extension WebKit.NetworkResourceLoader {
         let topOriginDomain = WebCore.RegistrableDomain(topOrigin)
         let topOriginIsAllowed =
             !topOrigin.isOpaque() && !topOriginDomain.isEmpty()
-            && WebKit.NetworkProcess.singleton().allowsFirstPartyForCookies(connection.webProcessIdentifier(), topOriginDomain)
+            && MainActor.assumeIsolated({
+                WebKit.NetworkProcess.singleton().allowsFirstPartyForCookies(connection.webProcessIdentifier(), topOriginDomain)
+            })
         clientIsSecureContext =
             clientIsSecureContext && topOriginIsAllowed && WebCore.shouldTreatAsPotentiallyTrustworthy(sourceOrigin.toURL())
 
@@ -2942,6 +2958,7 @@ extension WebKit.NetworkResourceLoader {
     }
 
     /// Hands the attribution trigger data a redirect gave, if any, to the session's private click measurement.
+    @MainActor
     func handlePrivateClickMeasurementConversion(
         _ attributionTriggerData: consuming WebCore.PrivateClickMeasurement.OptionalAttributionTriggerData,
         _ requestURL: borrowing WTF.URL,

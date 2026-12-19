@@ -899,6 +899,7 @@ extension WebKit.NetworkSession {
 extension WebKit.NetworkSession {
     @cxx
     @implementation
+    @MainActor
     func registrableDomainsWithWebsiteData(
         _ dataTypes: WebKit.NetworkSession.WebsiteDataTypes,
         _ reply: WebKit.NetworkSession.RegistrableDomainSetReply
