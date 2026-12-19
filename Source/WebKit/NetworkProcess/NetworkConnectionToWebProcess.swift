@@ -111,6 +111,7 @@ extension WebKit.NetworkConnectionToWebProcess {
 
     @cxx
     @implementation
+    @MainActor
     func consumeDownloadAuthorization(_ downloadID: WebKit.DownloadID) -> Bool {
         // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
         let authorizedProcess = WebKit.NetworkProcess.singleton().authorizedProcessForDownload(downloadID)
