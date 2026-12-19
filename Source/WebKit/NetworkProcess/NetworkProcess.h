@@ -149,7 +149,7 @@ namespace NetworkCache {
 enum class CacheOption : uint8_t;
 }
 
-class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT NetworkProcess final : public AuxiliaryProcess, public ThreadSafeRefCounted<NetworkProcess>, private DownloadManager::Client
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_PRIVATE_FILEID("WebKit/NetworkProcess+Loading.swift") NetworkProcess final : public AuxiliaryProcess, public ThreadSafeRefCounted<NetworkProcess>, private DownloadManager::Client
 {
     WTF_MAKE_NONCOPYABLE(NetworkProcess);
     WTF_MAKE_TZONE_ALLOCATED(NetworkProcess);

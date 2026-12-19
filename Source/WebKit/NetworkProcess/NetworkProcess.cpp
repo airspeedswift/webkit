@@ -3053,30 +3053,6 @@ void NetworkProcess::addWebPageNetworkParameters(PAL::SessionID sessionID, WebPa
         session->addWebPageNetworkParameters(pageID, WTF::move(parameters));
 }
 
-void NetworkProcess::removeWebPageNetworkParameters(PAL::SessionID sessionID, WebPageProxyIdentifier pageID)
-{
-    if (CheckedPtr storageSession = this->storageSession(sessionID))
-        storageSession->clearPageSpecificDataForResourceLoadStatistics(pageID);
-
-    CheckedPtr session = networkSession(sessionID);
-    if (!session)
-        return;
-
-    session->removeWebPageNetworkParameters(pageID);
-    session->storageManager().clearStorageForWebPage(pageID);
-
-    if (RefPtr resourceLoadStatistics = session->resourceLoadStatistics()) {
-        resourceLoadStatistics->clearFrameLoadRecordsForStorageAccess(pageID);
-        resourceLoadStatistics->wasRevokedStorageAccessPermissionInPage(pageID);
-    }
-
-    m_pagesWithRelaxedThirdPartyCookieBlocking.remove(pageID);
-
-    // Not removing pageID from m_allowedWebPageProxyIdentifiers: a web process can still have page-scoped loads in
-    // flight after teardown, and dropping the grant would cancel them. Entries are cleared when the connection goes
-    // away, and a stale identifier grants nothing as long as everything keyed by pageID is revoked above.
-}
-
 void NetworkProcess::allowFilesAccessFromWebProcess(WebCore::ProcessIdentifier processID, const Vector<String>& paths, CompletionHandler<void()>&& completionHandler)
 {
     Borrow borrowedPaths = paths;
