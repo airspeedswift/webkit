@@ -1694,7 +1694,7 @@ extension WebKit.WebPageProxy {
     }
 }
 
-// Members of WebPageProxy that update page state and tell the page client, or replay storage access to a process.
+// Members of WebPageProxy that update page state and tell the page client, or act for a process.
 extension WebKit.WebPageProxy {
     @cxx
     @implementation
@@ -1728,5 +1728,11 @@ extension WebKit.WebPageProxy {
                 Messages.WebPage.sendAddDomainWithPageLevelStorageAccess(process, pageID.toUInt64(), entry.key, resourceDomain)
             }
         }
+    }
+
+    @cxx
+    @implementation
+    func didDestroyNavigation(_ connection: IPC.Connection, _ navigationID: WebCore.NavigationIdentifier) {
+        didDestroyNavigationShared(consuming: WebKit.WebProcessProxy.fromConnection(connection), navigationID)
     }
 }
