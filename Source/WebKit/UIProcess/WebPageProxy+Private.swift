@@ -883,11 +883,9 @@ extension WebKit.WebPageProxy {
             reason = .NonMainFrameWebContentProcessCrash
         }
 
-        let scopeName = WTF.String(WebKit.processTerminationScopeToString(scope)).description
-        let reasonName = WTF.String(WebKit.processTerminationReasonToString(reason)).description
         let log = WebKit.LogChannel.Loading().releaseLog
         log.error(
-            "\(releaseLogPrefix(), privacy: .public)dispatchProcessDidTerminate: terminatedPID=\(processID, privacy: .public) (\(scopeName, privacy: .public)), reason=\(reasonName, privacy: .public)"
+            "\(releaseLogPrefix(), privacy: .public)dispatchProcessDidTerminate: terminatedPID=\(processID, privacy: .public) (\(WTF.String(WebKit.processTerminationScopeToString(scope)).description, privacy: .public)), reason=\(WTF.String(WebKit.processTerminationReasonToString(reason)).description, privacy: .public)"
         )
 
         if m_isClosed {
