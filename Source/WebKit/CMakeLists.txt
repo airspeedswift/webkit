@@ -1877,6 +1877,7 @@ set_source_files_properties(
     ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerFetchTaskMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebAuthenticatorCoordinatorProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebBackForwardListMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebPageProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebProcessMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerConnectionMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebSWServerToContextConnectionMessageReceiver.swift
@@ -1999,6 +2000,12 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/Inspector/WebPageInspectorController.swift
     ${WEBKIT_DIR}/UIProcess/StdlibExtras.swift
     ${WEBKIT_DIR}/UIProcess/WebBackForwardList.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Messages.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+PageClient.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Policy.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Private.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Senders.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebPageProxyMessageReceiver.swift
 )
 
 if (PORT STREQUAL "GTK" OR PORT STREQUAL "WPE")

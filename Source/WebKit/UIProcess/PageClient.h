@@ -57,6 +57,7 @@
 #include <WebCore/ViewportArguments.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
 #include <wtf/WeakPtr.h>
@@ -260,8 +261,8 @@ public:
     PageClient() = default;
     virtual ~PageClient() { }
 
-    void ref() { refView(); }
-    void deref() { derefView(); }
+    SWIFT_UNSAFE void ref() { refView(); }
+    SWIFT_UNSAFE void deref() { derefView(); }
 
     // Create a new drawing area proxy for the given page.
     virtual Ref<DrawingAreaProxy> createDrawingAreaProxy(WebProcessProxy&) = 0;
@@ -781,8 +782,10 @@ public:
     virtual WebCore::WebMediaSessionManager& mediaSessionManager() = 0;
 #endif
 
-    virtual void refView() = 0;
-    virtual void derefView() = 0;
+    // Only ref() and deref() call these. Swift cannot: an unbalanced derefView() releases the view, which owns this
+    // client.
+    SWIFT_UNAVAILABLE_IN_SWIFT virtual void refView() = 0;
+    SWIFT_UNAVAILABLE_IN_SWIFT virtual void derefView() = 0;
 
     virtual void pageDidScroll(const WebCore::IntPoint& scrollOffset) { }
 
@@ -936,6 +939,6 @@ public:
     virtual void presentImmersiveElement(ImmersiveElementDetails&&, Ref<API::FrameInfo>&&, CompletionHandler<void(bool)>&& completion) const { completion(false); }
     virtual void dismissImmersiveElement(CompletionHandler<void()>&& completion) const { completion(); }
 #endif
-};
+} SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit

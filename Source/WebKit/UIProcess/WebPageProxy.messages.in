@@ -24,7 +24,8 @@ Copyright (C) 2010-2024 Apple Inc. All rights reserved.
     ExceptionForEnabledBy,
     DispatchedFrom=WebContent,
     DispatchedTo=UI,
-    SharedPreferencesNeedsConnection
+    SharedPreferencesNeedsConnection,
+    SwiftImplementation
 ]
 messages -> WebPageProxy {
     # UI messages
@@ -43,7 +44,7 @@ messages -> WebPageProxy {
     TakeFocus(enum:uint8_t WebCore::FocusDirection direction)
     FocusFromServiceWorker() -> ()
     FocusedFrameChanged(std::optional<WebCore::FrameIdentifier> frameID)
-    SetRenderTreeSize(uint64_t treeSize)
+    SetRenderTreeSize(uint64_t treeSize) SwiftTypes
     SetIsResizable(bool isResizable)
     SetWindowFrameIPC(WebCore::FloatRect windowFrame)
 #if ENABLE(DOCUMENT_PIP)
@@ -96,15 +97,15 @@ messages -> WebPageProxy {
     RunModal()
     NotifyScrollerThumbIsVisibleInRect(WebCore::IntRect scrollerThumb)
     RecommendedScrollbarStyleDidChange(int32_t newStyle)
-    DidChangeScrollbarsForMainFrame(bool hasHorizontalScrollbar, bool hasVerticalScrollbar)
+    DidChangeScrollbarsForMainFrame(bool hasHorizontalScrollbar, bool hasVerticalScrollbar) SwiftTypes
     DidChangeScrollOffsetPinningForMainFrame(WebCore::RectEdges<bool> pinnedState)
-    DidChangePageCount(unsigned pageCount)
+    DidChangePageCount(unsigned pageCount) SwiftTypes
 #if PLATFORM(MAC) || PLATFORM(WPE) || PLATFORM(GTK)
     ThemeColorChanged(WebCore::Color themeColor)
 #endif
     PageExtendedBackgroundColorDidChange(WebCore::Color backgroundColor)
     SampledPageTopColorChanged(WebCore::Color sampledPageTopColor)
-    SetCanShortCircuitHorizontalWheelEvents(bool canShortCircuitHorizontalWheelEvents)
+    SetCanShortCircuitHorizontalWheelEvents(bool canShortCircuitHorizontalWheelEvents) SwiftTypes
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
     [EnabledBy=ModelElementImmersiveEnabled || ImageElementImmersiveEnabled] AllowImmersiveElement() -> (bool allow)
@@ -178,7 +179,7 @@ messages -> WebPageProxy {
     [EnabledBy=SiteIsolationEnabled] RelayAccessibilitySelectedTextChangeToMainFrame(WebCore::FrameIdentifier frameID, struct WebCore::AXRemoteFrameSelectedTextChange change)
 #endif
 
-    MainFramePluginHandlesPageScaleGestureDidChange(bool mainFramePluginHandlesPageScaleGesture, double minScale, double maxScale)
+    MainFramePluginHandlesPageScaleGestureDidChange(bool mainFramePluginHandlesPageScaleGesture, double minScale, double maxScale) SwiftTypes
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     # Resource load messages
@@ -229,8 +230,8 @@ messages -> WebPageProxy {
 
     DidSetPageScaleFactor(double scaleFactor)
     ViewScaleFactorDidChange(double scaleFactor)
-    PluginScaleFactorDidChange(double zoomFactor)
-    PluginZoomFactorDidChange(double zoomFactor)
+    PluginScaleFactorDidChange(double zoomFactor) SwiftTypes
+    PluginZoomFactorDidChange(double zoomFactor) SwiftTypes
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     # Support for connecting the Accessibility worlds of the UI and the Web processes
@@ -349,12 +350,12 @@ messages -> WebPageProxy {
 #endif
     CheckSpellingOfString(String text) -> (int32_t misspellingLocation, int32_t misspellingLength) Synchronous
     CheckGrammarOfString(String text) -> (Vector<WebCore::GrammarDetail> results, int32_t badGrammarLocation, int32_t badGrammarLength) Synchronous
-    SpellingUIIsShowing() -> (bool isShowing) Synchronous
-    UpdateSpellingUIWithMisspelledWord(String misspelledWord)
+    SpellingUIIsShowing() -> (bool isShowing) Synchronous SwiftTypes
+    UpdateSpellingUIWithMisspelledWord(String misspelledWord) SwiftTypes
     UpdateSpellingUIWithGrammarString(String badGrammarPhrase, struct WebCore::GrammarDetail grammarDetail)
-    GetGuessesForWord(String word, String context, int32_t insertionPoint) -> (Vector<String> guesses) Synchronous
-    LearnWord(String word)
-    IgnoreWord(String word)
+    GetGuessesForWord(String word, String context, int32_t insertionPoint) -> (Vector<String> guesses) Synchronous SwiftTypes
+    LearnWord(String word) SwiftTypes
+    IgnoreWord(String word) SwiftTypes
     RequestCheckingOfString(WebKit::TextCheckerRequestID requestID, WebCore::TextCheckingRequestData request, int32_t insertionPoint)
     RequestExtendedCheckingOfString(WebKit::TextCheckerRequestID requestID, WebCore::TextCheckingRequestData request, int32_t insertionPoint)
 
@@ -466,7 +467,7 @@ messages -> WebPageProxy {
     ShowDataDetectorsUIForPositionInformation(struct WebKit::InteractionInformationAtPosition information)
 #endif
 
-    DidChangeInspectorFrontendCount(uint32_t count)
+    DidChangeInspectorFrontendCount(uint32_t count) SwiftTypes
     SendMessageToInspectorFrontend(String targetId, String message)
     FrameDidPauseForDebugger(WebCore::FrameIdentifier frameID)
     FrameDidContinueForDebugger(WebCore::FrameIdentifier frameID)
@@ -510,7 +511,7 @@ messages -> WebPageProxy {
 
     DidResignInputElementStrongPasswordAppearance(WebKit::UserData userData)
 
-    PerformSwitchHapticFeedback()
+    PerformSwitchHapticFeedback() SwiftTypes
 
 #if ENABLE(CONTENT_EXTENSIONS)
     ContentRuleListNotification(URL url, struct WebCore::ContentRuleListResults results)
@@ -545,12 +546,12 @@ messages -> WebPageProxy {
 
     ImageOrMediaDocumentSizeChanged(WebCore::IntSize newSize)
 
-    UseFixedLayoutDidChange(bool useFixedLayout)
+    UseFixedLayoutDidChange(bool useFixedLayout) SwiftTypes
     FixedLayoutSizeDidChange(WebCore::IntSize fixedLayoutSize)
 
-    DidRestoreScrollPosition()
+    DidRestoreScrollPosition() SwiftTypes
     
-    RequestScrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin)
+    RequestScrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin) SwiftTypes
 
     GetLoadDecisionForIcons(Vector<std::pair<WebKit::CallbackID, WebCore::LinkIcon>> icons)
 
@@ -616,7 +617,7 @@ messages -> WebPageProxy {
     SetPDFDisplayMode(enum:uint8_t WebKit::PDFPluginDisplayMode mode)
 #endif
 
-    ConfigureLoggingChannel(String channelName, enum:uint8_t WTFLogChannelState state, enum:uint8_t WTFLogLevel level)
+    ConfigureLoggingChannel(String channelName, enum:uint8_t WTFLogChannelState state, enum:uint8_t WTFLogLevel level) SwiftTypes
 
 #if PLATFORM(GTK)
     ShowEmojiPicker(WebCore::IntRect caretRect) -> (String result)
@@ -643,7 +644,7 @@ messages -> WebPageProxy {
     RemoveMediaUsageManagerSession(WebCore::MediaSessionIdentifier identifier);
 #endif
 
-    SetHasExecutedAppBoundBehaviorBeforeNavigation()
+    SetHasExecutedAppBoundBehaviorBeforeNavigation() SwiftTypes
 
 #if PLATFORM(MAC)
     ChangeUniversalAccessZoomFocus(WebCore::IntRect viewRect, WebCore::IntRect caretRect)

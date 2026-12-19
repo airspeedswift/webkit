@@ -232,6 +232,8 @@ public:
     virtual ~Internals();
 
     static Internals& fromPage(WebPageProxy& page) { return page.internals(); }
+    // For Swift: returns the pageLoadState member by reference.
+    PageLoadState& pageLoadStateForSwift() SWIFT_RETURNS_UNRETAINED { return pageLoadState; }
 
 #if ENABLE(WEB_AUTHN) && ENABLE(WEBDRIVER_BIDI)
     std::optional<VirtualWalletBehavior> testingVirtualWalletBehavior;

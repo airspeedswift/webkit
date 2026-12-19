@@ -559,6 +559,8 @@ if (ENABLE_WEBKIT)
         Tests/WebKit/WKPage/PageLoadDidChangeLocationWithinPageForFrame.cpp
         Tests/WebKit/WKPage/PageLoadEmptyURL.cpp
         Tests/WebKit/WKPage/PageLoadState.cpp
+        Tests/WebKit/WKPage/PageSettersRoundTrip.cpp
+        Tests/WebKit/WKPage/PageTryCloseTimeout.cpp
         Tests/WebKit/WKPage/ParentFrame.cpp
         Tests/WebKit/WKPage/PendingAPIRequestURL.cpp
         Tests/WebKit/WKPage/PreventEmptyUserAgent.cpp
@@ -572,6 +574,7 @@ if (ENABLE_WEBKIT)
         Tests/WebKit/WKPage/SpacebarScrolling.cpp
         Tests/WebKit/WKPage/TerminateTwice.cpp
         Tests/WebKit/WKPage/TextFieldDidBeginAndEndEditing.cpp
+        Tests/WebKit/WKPage/UseFixedLayout.cpp
         Tests/WebKit/WKPage/UserMedia.cpp
         Tests/WebKit/WKPage/UserMessage.cpp
         Tests/WebKit/WKPage/WKPageConfiguration.cpp

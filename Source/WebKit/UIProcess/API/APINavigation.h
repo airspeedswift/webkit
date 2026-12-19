@@ -217,6 +217,8 @@ public:
 
     void setUnpartitionedStorageSite(std::optional<WebCore::RegistrableDomain>&& site) { m_unpartitionedStorageSite = WTF::move(site); }
     const std::optional<WebCore::RegistrableDomain>& unpartitionedStorageSite() const LIFETIME_BOUND { return m_unpartitionedStorageSite; }
+    // FIXME: (rdar://145054011) Swift imports the LIFETIME_BOUND accessor as unsafe, so it reads this copy.
+    std::optional<WebCore::RegistrableDomain> unpartitionedStorageSiteCopy() const { return m_unpartitionedStorageSite; }
 
     void setBrowsingContextGroupSwitchDecisionForEmptyDocument(WebCore::BrowsingContextGroupSwitchDecision decision) { m_browsingContextGroupSwitchDecisionForEmptyDocument = decision; }
     WebCore::BrowsingContextGroupSwitchDecision browsingContextGroupSwitchDecisionForEmptyDocument() const { return m_browsingContextGroupSwitchDecisionForEmptyDocument; }

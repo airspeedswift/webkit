@@ -32,6 +32,8 @@
 #include <coroutine>
 #endif
 
+#include "APINavigationAction.h"
+#include "APINavigationResponse.h"
 #include "AuxiliaryProcess.h"
 #include "IPCConnectionTester.h"
 #include "IPCConnectionTesterMessages.h"
@@ -46,6 +48,7 @@
 #include "LogInitialization.h"
 #include "Logging.h"
 #include "NetworkConnectionToWebProcess.h"
+#include "PageScaleFactor.h"
 #include "ProcessThrottler.h"
 #include "SecurityFlags.h"
 #include "StreamClientConnection.h"
@@ -472,3 +475,6 @@
 #include "EventDispatcherMessages.h"
 #include "WebFrameMessages.h"
 #include "WebPageMessages.h"
+
+// WebPageProxyMessageReceiver.swift implements the dispatch functions this header declares (SwiftDispatch::WebPageProxy).
+#include "WebPageProxyMessages.h"

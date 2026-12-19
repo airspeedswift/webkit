@@ -46,6 +46,7 @@
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/OptionSet.h>
 #include <wtf/ProcessID.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RunLoop.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/UniqueRef.h>
@@ -773,6 +774,7 @@ enum class QuickLookPreviewActivity : uint8_t;
 enum class RespectSelectionAnchor : bool;
 enum class RotationMonitoringReason : uint8_t;
 enum class SOAuthorizationLoadPolicy : bool;
+enum class SafeBrowsingCheckOngoing : bool;
 enum class SameDocumentNavigationType : uint8_t;
 enum class SelectionExtentAnchor : bool;
 enum class SelectionFlags : uint8_t;
@@ -820,7 +822,9 @@ using LayerHostingContextID = uint32_t;
 using NetworkResourceLoadIdentifier = ObjectIdentifier<NetworkResourceLoadIdentifierType>;
 using OptionalColor = std::optional<WebCore::Color>;
 using OptionalFloatRect = std::optional<WebCore::FloatRect>;
+using OptionalFrameIdentifier = std::optional<WebCore::FrameIdentifier>;
 using OptionalInt = std::optional<int>;
+using OptionalResourceLoaderIdentifier = std::optional<WebCore::ResourceLoaderIdentifier>;
 using PDFPluginIdentifier = ObjectIdentifier<PDFPluginIdentifierType>;
 using PlaybackSessionContextIdentifier = WebCore::ProcessQualified<WebCore::HTMLMediaElementIdentifier>;
 using SnapshotOptions = OptionSet<SnapshotOption>;
@@ -840,8 +844,11 @@ template<typename... Arguments> struct ReplyWithConnectionType<CompletionHandler
 };
 template<typename Message> using ReplyWithConnection = typename ReplyWithConnectionType<typename Message::Reply>::Type;
 
-class WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
+class SWIFT_PRIVATE_FILEID("WebKit/WebPageProxy+Private.swift") WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
 public:
+    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names this through an alias.
+    using VoidCompletionHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+
     static Ref<WebPageProxy> create(PageClient&, WebProcessProxy&, Ref<API::PageConfiguration>&&);
     virtual ~WebPageProxy();
 
@@ -1218,7 +1225,7 @@ public:
     void clearSelection(std::optional<WebCore::FrameIdentifier> = std::nullopt);
     void restoreSelectionInFocusedEditableElement();
 
-    NODELETE PageClient* pageClient() const;
+    NODELETE PageClient* pageClient() const SWIFT_RETURNS_UNRETAINED;
 
     void setViewNeedsDisplay(const WebCore::Region&);
     void requestScroll(WebCore::FloatPoint scrollPosition, WebCore::IntPoint scrollOrigin, WebCore::ScrollIsAnimated, WebCore::InterruptScrollAnimation);
@@ -1500,7 +1507,6 @@ public:
     void setInputMethodState(std::optional<InputMethodState>&&);
 #endif
         
-    void requestScrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
     void scrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin);
     void setContentOffset(OptionalInt x, OptionalInt y, WebCore::ScrollIsAnimated);
     void scrollToEdge(BoolRectEdges, WebCore::ScrollIsAnimated);
@@ -1615,11 +1621,11 @@ public:
     void recordUIProcessUserActivation(const WebEvent&);
     void dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent>);
 
-    void doAfterProcessingAllPendingMouseEvents(CompletionHandler<void()>&&);
+    void doAfterProcessingAllPendingMouseEvents(VoidCompletionHandlerArgument);
     void didFinishProcessingAllPendingMouseEvents();
     void flushPendingMouseEventCallbacks();
 
-    void doAfterProcessingAllPendingKeyEvents(CompletionHandler<void()>&&);
+    void doAfterProcessingAllPendingKeyEvents(VoidCompletionHandlerArgument);
     void didFinishProcessingAllPendingKeyEvents();
     void flushPendingKeyEventCallbacks();
 
@@ -1873,8 +1879,6 @@ public:
 
     void didSetPageScaleFactor(IPC::Connection&, double);
     void viewScaleFactorDidChange(IPC::Connection&, double);
-    void pluginScaleFactorDidChange(IPC::Connection&, double);
-    void pluginZoomFactorDidChange(IPC::Connection&, double);
 
     // Find.
     void findString(const String&, OptionSet<FindOptions>, unsigned maxMatchCount);
@@ -1958,6 +1962,10 @@ public:
 
     enum class WillContinueLoadInNewProcess : bool { No, Yes };
     void receivedPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, WebCore::PolicyAction, API::Navigation*, std::optional<std::pair<Ref<API::WebsitePolicies>, Ref<WebProcessProxy>>>&&, Ref<API::NavigationAction>&&, WillContinueLoadInNewProcess, std::optional<SandboxExtensionHandle>, std::optional<PolicyDecisionConsoleMessage>&&, CompletionHandler<void(PolicyDecision&&)>&&);
+    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names these through aliases.
+    using PolicyDecisionCompletionHandler = CompletionHandler<void(PolicyDecision&&)>;
+    using PolicyDecisionCompletionHandlerArgument = WTF::MoveOnlyArgument<PolicyDecisionCompletionHandler>;
+    using RefNavigationAction = Ref<API::NavigationAction>;
     void receivedNavigationResponsePolicyDecision(WebProcessProxy& processReceivingPolicyDecision, WebCore::PolicyAction, API::Navigation*, const WebCore::ResourceRequest&, Ref<API::NavigationResponse>&&, CompletionHandler<void(PolicyDecision&&)>&&);
     URL topLevelCreationURL(URL, bool isMainFrame) const;
     bool topLevelIsSecureContext(URL, bool isMainFrame) const;
@@ -1965,7 +1973,7 @@ public:
     void updateAgentClusterAssignmentForContinuingLoad(API::Navigation&, BrowsingContextGroup&, bool isMainFrame);
     void receivedNavigationActionPolicyDecision(WebProcessProxy&, WebCore::PolicyAction, API::Navigation&, Ref<API::NavigationAction>&&, ProcessSwapRequestedByClient, WebFrameProxy&, const FrameInfoData&, WasNavigationIntercepted, std::optional<PolicyDecisionConsoleMessage>&&, CompletionHandler<void(PolicyDecision&&)>&&);
 
-    void authorizeDownloadForProcess(WebProcessProxy&, DownloadID, CompletionHandler<void()>&&);
+    void authorizeDownloadForProcess(WebProcessProxy&, DownloadID, VoidCompletionHandlerArgument);
 
     void backForwardRemovedItem(WebCore::BackForwardFrameItemIdentifier);
 
@@ -2395,12 +2403,11 @@ public:
 
     bool scrollingUpdatesDisabledForTesting();
 
-    void installActivityStateChangeCompletionHandler(CompletionHandler<void()>&&);
+    void installActivityStateChangeCompletionHandler(VoidCompletionHandlerArgument);
 
 #if USE(UNIFIED_TEXT_CHECKING)
     void checkTextOfParagraph(const String& text, OptionSet<WebCore::TextCheckingType> checkingTypes, int32_t insertionPoint, CompletionHandler<void(Vector<WebCore::TextCheckingResult>&&)>&&);
 #endif
-    void getGuessesForWord(const String& word, const String& context, int32_t insertionPoint, CompletionHandler<void(Vector<String>&&)>&&);
 
     void setShouldDispatchFakeMouseMoveEvents(bool);
 
@@ -2461,8 +2468,6 @@ public:
     Awaitable<void> nextPresentationUpdate();
 
     void didReachLayoutMilestone(OptionSet<WebCore::LayoutMilestone>, WallTime timestamp);
-
-    void didRestoreScrollPosition();
 
     void getLoadDecisionForIcons(IPC::Connection&, const Vector<std::pair<WebKit::CallbackID, WebCore::LinkIcon>>&);
 
@@ -2613,8 +2618,6 @@ public:
     void speechSynthesisResume(CompletionHandler<void()>&&);
     void speechSynthesisResetState();
 #endif
-
-    void configureLoggingChannel(const String&, WTFLogChannelState, WTFLogLevel);
 
     void addDidMoveToWindowObserver(WebViewDidMoveToWindowObserver&);
     void removeDidMoveToWindowObserver(WebViewDidMoveToWindowObserver&);
@@ -2792,8 +2795,6 @@ public:
 #endif
 
     void setDevicePostureType(WebCore::DevicePostureType);
-
-    void setHasExecutedAppBoundBehaviorBeforeNavigation() { m_hasExecutedAppBoundBehaviorBeforeNavigation = true; }
 
     WebPopupMenuProxy* activePopupMenu() const LIFETIME_BOUND { return m_activePopupMenu.get(); }
 #if ENABLE(CONTEXT_MENUS) && !PLATFORM(MAC)
@@ -3173,6 +3174,10 @@ public:
     template<typename M> IPC::ConnectionSendSyncResult<M> sendSyncToProcessContainingFrame(std::optional<WebCore::FrameIdentifier>, M&&, const IPC::Timeout&);
     template<typename M> IPC::ConnectionSendSyncResult<M> sendSyncToProcessContainingFrame(std::optional<WebCore::FrameIdentifier>, M&&, const IPC::Timeout&, OptionSet<IPC::SendSyncOption>);
     Ref<WebProcessProxy> processContainingFrame(std::optional<WebCore::FrameIdentifier>);
+    // The process and page identifier that sendToProcessContainingFrame() sends to, for Swift's generated senders.
+    // FIXME: Move these to Swift when sendToWebPage() is in Swift.
+    WebProcessProxy* WTF_NONNULL processForFrameForSwift(OptionalFrameIdentifier) SWIFT_NAME(sendTargetProcess(_:));
+    WebCore::PageIdentifier pageIDForFrameForSwift(OptionalFrameIdentifier) SWIFT_NAME(sendTargetPageID(_:));
 
     RefPtr<WebFrameProxy> frameForRemoteUserInputEventRedispatch(IPC::Connection* replyingConnection, std::optional<WebCore::FrameIdentifier> sourceFrameID, WebCore::FrameIdentifier targetFrameID);
 
@@ -3376,9 +3381,6 @@ private:
 
     void recordFirstPartyVisit(const URL&);
 
-    bool attachmentElementEnabled();
-    bool modelElementEnabled();
-
     bool shouldForceForegroundPriorityForClientNavigation() const;
 
     void updateMouseEventTargetAfterWindowAndViewFramesChanged(const WebCore::FloatRect&);
@@ -3394,7 +3396,11 @@ private:
 
     bool canCreateFrame(WebCore::FrameIdentifier) const;
     Ref<WebPageProxy> downloadOriginatingPage(const API::Navigation*);
-    Ref<WebPageProxy> navigationOriginatingPage(const FrameInfoData&);
+    void decideReceivedPolicy(WebProcessProxy&, WebCore::PolicyAction, API::Navigation*, API::NavigationAction&, WillContinueLoadInNewProcess, PolicyDecisionCompletionHandlerArgument);
+    void startDownloadForPolicyDecision(WebProcessProxy&, API::Navigation*, Ref<API::NavigationAction>, SafeBrowsingCheckOngoing, PolicyDecisionCompletionHandler&&);
+    void completePolicyDecision(WebCore::PolicyAction, API::Navigation*, SafeBrowsingCheckOngoing, WebCore::AgentClusterAssignment, std::optional<WebCore::RegistrableDomain>, PolicyDecisionCompletionHandler&&);
+    void decideNavigationResponsePolicy(WebCore::PolicyAction, API::Navigation*, API::NavigationResponse&, PolicyDecisionCompletionHandlerArgument);
+    WebCore::AgentClusterAssignment assignAgentClusterForNavigationResponse(API::Navigation*, API::NavigationResponse&);
 
     RefPtr<API::Navigation> goToBackForwardItem(WebBackForwardListFrameItem&, WebCore::FrameLoadType, IsSessionRestoreNavigation = IsSessionRestoreNavigation::No, CompletionHandler<void()>&& = [] { }, WebBackForwardListItem* committedItem = nullptr);
 
@@ -3455,7 +3461,6 @@ private:
     void didReceiveTitleForFrame(IPC::Connection&, WebCore::FrameIdentifier, String&&, const UserData&);
     NODELETE void didFirstLayoutForFrame(WebCore::FrameIdentifier, const UserData&);
     void didFirstVisuallyNonEmptyLayoutForFrame(IPC::Connection&, WebCore::FrameIdentifier, const UserData&, WallTime);
-    NODELETE void mainFramePluginHandlesPageScaleGestureDidChange(bool, double minScale, double maxScale);
     void didStartProgress();
     void didChangeProgress(double);
     void didFinishProgress();
@@ -3602,9 +3607,7 @@ private:
     void runModal();
     NODELETE void notifyScrollerThumbIsVisibleInRect(const WebCore::IntRect&);
     void recommendedScrollbarStyleDidChange(int32_t newStyle);
-    NODELETE void didChangeScrollbarsForMainFrame(bool hasHorizontalScrollbar, bool hasVerticalScrollbar);
     void didChangeScrollOffsetPinningForMainFrame(WebCore::RectEdges<bool>);
-    NODELETE void didChangePageCount(unsigned);
     void themeColorChanged(const WebCore::Color&);
     void pageExtendedBackgroundColorDidChange(const WebCore::Color&);
     EffectivePageAppearance computeEffectivePageAppearance() const;
@@ -3621,7 +3624,6 @@ private:
 #endif
 
     WebCore::Color platformUnderPageBackgroundColor() const;
-    void setCanShortCircuitHorizontalWheelEvents(bool);
 
     enum class ProcessLaunchReason {
         InitialProcess,
@@ -3730,11 +3732,7 @@ private:
     // Spelling and grammar.
     void checkSpellingOfString(const String& text, CompletionHandler<void(int32_t misspellingLocation, int32_t misspellingLength)>&&);
     void checkGrammarOfString(const String& text, CompletionHandler<void(Vector<WebCore::GrammarDetail>&&, int32_t badGrammarLocation, int32_t badGrammarLength)>&&);
-    void spellingUIIsShowing(CompletionHandler<void(bool)>&&);
-    void updateSpellingUIWithMisspelledWord(const String& misspelledWord);
     void updateSpellingUIWithGrammarString(const String& badGrammarPhrase, const WebCore::GrammarDetail&);
-    void learnWord(IPC::Connection&, const String& word);
-    void ignoreWord(IPC::Connection&, const String& word);
     void requestCheckingOfString(IPC::Connection&, TextCheckerRequestID, const WebCore::TextCheckingRequestData&, int32_t insertionPoint);
     void requestExtendedCheckingOfString(IPC::Connection&, TextCheckerRequestID, const WebCore::TextCheckingRequestData&, int32_t insertionPoint);
 
@@ -3831,8 +3829,6 @@ private:
 
     void updateBackingStoreDiscardableState();
 
-    void setRenderTreeSize(uint64_t treeSize) { m_renderTreeSize = treeSize; }
-
     void handleWheelEvent(Ref<WebWheelEvent>&&);
     void sendWheelEvent(WebCore::FrameIdentifier, Ref<WebWheelEvent>&&, OptionSet<WebCore::WheelEventProcessingSteps>, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges, std::optional<bool> willStartSwipe, bool wasHandledForScrolling);
     void handleWheelEventReply(IPC::Connection*, const WebWheelEvent&, std::optional<WebCore::FrameIdentifier> defaultHandlingFrameID, std::optional<WebCore::ScrollingNodeID>, std::optional<WebCore::WheelScrollGestureState>, bool wasHandledForScrolling, bool wasHandledByWebProcess);
@@ -3884,7 +3880,6 @@ private:
     void viewDidLeaveWindow();
     void viewDidEnterWindow();
 
-    void useFixedLayoutDidChange(bool useFixedLayout) { m_useFixedLayout = useFixedLayout; }
     NODELETE void fixedLayoutSizeDidChange(WebCore::IntSize);
 
     void imageOrMediaDocumentSizeChanged(const WebCore::IntSize&);
@@ -3903,8 +3898,6 @@ private:
     void handleAutoFillButtonClick(IPC::Connection&, const UserData&);
 
     void didResignInputElementStrongPasswordAppearance(IPC::Connection&, const UserData&);
-
-    void performSwitchHapticFeedback();
 
     void handleMessage(IPC::Connection&, const String& messageName, const UserData& messageBody);
     void handleSynchronousMessage(IPC::Connection&, const String& messageName, const UserData& messageBody, CompletionHandler<void(UserData&&)>&&);
@@ -4788,6 +4781,7 @@ private:
 
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebPageProxy, derefWebPageProxy);
 
+using RefWebPageProxy = Ref<WebPageProxy>;
 using WeakPtrWebPageProxy = WeakPtr<WebPageProxy>;
 
 } // namespace WebKit
