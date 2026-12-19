@@ -23,6 +23,13 @@
 
 import WebKit_Internal
 
+extension WTF.String {
+    // A null string for nil, as the C++ decoder gives for an absent string.
+    fileprivate init(_ string: Swift.String?) {
+        self = string.map { WTF.String($0) } ?? WTF.String()
+    }
+}
+
 // Handlers of WebPageProxy.messages.in's SwiftTypes messages, called by WebPageProxyMessageReceiver.swift.
 extension WebKit.WebPageProxy {
     func setRenderTreeSize(connection: IPC.Connection, treeSize: UInt64) {
@@ -61,18 +68,17 @@ extension WebKit.WebPageProxy {
     }
 
     func updateSpellingUIWithMisspelledWord(connection: IPC.Connection, misspelledWord: String?) {
-        let word = misspelledWord.map { WTF.String($0) } ?? WTF.String()
-        WebKit.TextChecker.updateSpellingUIWithMisspelledWord(spellDocumentTag(), word)
+        WebKit.TextChecker.updateSpellingUIWithMisspelledWord(spellDocumentTag(), WTF.String(misspelledWord))
     }
 
     func learnWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
         try messageCheck { takePendingLearnOrIgnoreWordMessage() }
-        WebKit.TextChecker.learnWord(spellDocumentTag(), word.map { WTF.String($0) } ?? WTF.String())
+        WebKit.TextChecker.learnWord(spellDocumentTag(), WTF.String(word))
     }
 
     func ignoreWord(connection: IPC.Connection, word: String?) throws(InvalidMessage) {
         try messageCheck { takePendingLearnOrIgnoreWordMessage() }
-        WebKit.TextChecker.ignoreWord(spellDocumentTag(), word.map { WTF.String($0) } ?? WTF.String())
+        WebKit.TextChecker.ignoreWord(spellDocumentTag(), WTF.String(word))
     }
 
     func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {
@@ -115,7 +121,7 @@ extension WebKit.WebPageProxy {
         guard let level = WTFLogLevel(rawValue: level.rawValue) else {
             return
         }
-        let channel = WebKit.getLogChannel(channelName.map { WTF.String($0) } ?? WTF.String())
+        let channel = WebKit.getLogChannel(WTF.String(channelName))
         channel?.state = state
         channel?.level = level
         #endif

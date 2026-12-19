@@ -113,20 +113,13 @@ extension WebKit.WebPageProxy {
     }
 }
 
-// The focused frame and the focused-or-main frame that the senders below pass sendTargetProcess() and sendTargetPageID().
 extension WebKit.WebPageProxy {
-    fileprivate func focusedFrameID() -> WebKit.OptionalFrameIdentifier {
-        guard let frame = focusedFrame() else {
-            return WebKit.OptionalFrameIdentifier()
-        }
-        return WebKit.OptionalFrameIdentifier(frame.frameID())
+    fileprivate var focusedFrameID: WebKit.OptionalFrameIdentifier {
+        focusedFrame().map { WebKit.OptionalFrameIdentifier($0.frameID()) } ?? WebKit.OptionalFrameIdentifier()
     }
 
-    fileprivate func focusedOrMainFrameID() -> WebKit.OptionalFrameIdentifier {
-        guard let frame = focusedOrMainFrame() else {
-            return WebKit.OptionalFrameIdentifier()
-        }
-        return WebKit.OptionalFrameIdentifier(frame.frameID())
+    fileprivate var focusedOrMainFrameID: WebKit.OptionalFrameIdentifier {
+        focusedOrMainFrame().map { WebKit.OptionalFrameIdentifier($0.frameID()) } ?? WebKit.OptionalFrameIdentifier()
     }
 }
 
@@ -141,7 +134,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendChangeFontAttributes(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), changes)
     }
 
@@ -151,7 +144,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendRestoreSelectionInFocusedEditableElement(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -161,7 +154,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendIncreaseListLevel(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -171,7 +164,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendDecreaseListLevel(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -181,7 +174,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendChangeListType(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -191,7 +184,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendApplyBlockPresentationIntent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), intent)
     }
 
@@ -201,7 +194,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendSetBaseWritingDirection(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), direction)
     }
 
@@ -211,7 +204,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendSelectAll(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -221,7 +214,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendCenterSelectionInVisibleArea(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -231,7 +224,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendCloseCurrentTypingCommand(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -240,7 +233,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func advanceToNextMisspelling(_ startBeforeSelection: Bool) {
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendAdvanceToNextMisspelling(
             sendTargetProcess(frameID),
             sendTargetPageID(frameID).toUInt64(),
@@ -254,7 +247,7 @@ extension WebKit.WebPageProxy {
         guard !word.isEmpty() else {
             return
         }
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendChangeSpellingToWord(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), word)
     }
 
@@ -263,7 +256,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func copyLinkWithHighlight() {
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendCopyLinkWithHighlight(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
@@ -271,7 +264,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func handleContextMenuKeyEvent() {
-        let frameID = focusedOrMainFrameID()
+        let frameID = focusedOrMainFrameID
         Messages.WebPage.sendContextMenuForKeyEvent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
     #endif
@@ -298,7 +291,7 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        let frameID = focusedFrameID()
+        let frameID = focusedFrameID
         Messages.WebPage.sendScheduleFullEditorStateUpdate(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
