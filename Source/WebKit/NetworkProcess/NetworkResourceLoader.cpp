@@ -1610,26 +1610,26 @@ bool NetworkResourceLoader::isCrossOriginPrefetch() const
 // process from the loader's nonisolated functions, so these make the call here and return only values.
 bool NetworkResourceLoader::networkProcessShouldDisableCORSForRequest() const
 {
-    ASSERT(RunLoop::isMain());
+    RELEASE_ASSERT(RunLoop::isMain());
     return NetworkProcess::singleton().shouldDisableCORSForRequestTo(pageID(), m_parameters.request.url());
 }
 
 bool NetworkResourceLoader::networkProcessAllowsWebPageProxyIdentifier(WebCore::ProcessIdentifier processIdentifier) const
 {
-    ASSERT(RunLoop::isMain());
+    RELEASE_ASSERT(RunLoop::isMain());
     return NetworkProcess::singleton().allowsWebPageProxyIdentifier(processIdentifier, webPageProxyID());
 }
 
 auto NetworkResourceLoader::localNetworkAccessFrameRecordInWebProcess(WebCore::ProcessIdentifier processIdentifier, WebCore::FrameIdentifier frameID, std::optional<WebCore::FrameIdentifier> parentFrameID) const -> NetworkConnectionToWebProcess::OptionalLocalNetworkAccessFrameRecord
 {
-    ASSERT(RunLoop::isMain());
+    RELEASE_ASSERT(RunLoop::isMain());
     RefPtr connection = NetworkProcess::singleton().webProcessConnection(processIdentifier);
     return connection ? connection->localNetworkAccessFrameRecord(frameID, parentFrameID) : std::nullopt;
 }
 
 bool NetworkResourceLoader::networkProcessAllowsFirstPartyForCookies(const RegistrableDomain& domain) const
 {
-    ASSERT(RunLoop::isMain());
+    RELEASE_ASSERT(RunLoop::isMain());
     return NetworkProcess::singleton().allowsFirstPartyForCookies(connectionToWebProcess().webProcessIdentifier(), domain);
 }
 
