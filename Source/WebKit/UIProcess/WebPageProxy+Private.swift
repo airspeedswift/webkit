@@ -438,11 +438,7 @@ extension WebKit.WebPageProxy {
         m_maintainsInactiveSelection = newValue
     }
 
-    /// The spelling guesses for a word.
-    ///
-    /// The strings come from the message decoder as Swift strings, which keep no unpaired
-    /// surrogate (V3 in EQUIVALENCE.md: the decoder repairs an unpaired one); after that repair they
-    /// reach the text checker code unit for code unit, the null string for nil.
+    /// The text checker's spelling guesses for a word, with the null string standing for nil.
     func getGuessesForWord(connection: IPC.Connection, word: String?, context: String?, insertionPoint: Int32) -> [String?] {
         func wtfString(_ string: String?) -> WTF.String {
             string.map { WTF.String(utf16Units: Array($0.utf16)) } ?? WTF.String()
@@ -711,10 +707,10 @@ extension WebKit.WebPageProxy {
     }
     #endif
 
-    @cxx
-    @implementation
     // A download is attributed to the page whose frame started its navigation, when that page shares this page's
     // browsing context group.
+    @cxx
+    @implementation
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
         guard let frameID = navigation?.originatingFrameIDCopy(),
             let page = WebKit.WebFrameProxy.webFrame(WebKit.OptionalFrameIdentifier(frameID))?.page(),
@@ -760,11 +756,12 @@ extension WebKit.WebPageProxy {
                 safeBrowsingCheckOngoing,
                 consuming: completionHandler.take()
             )
+            // Consuming the transaction ends it, after the decision, as the end of its scope does.
             _ = consume transaction
             return
         }
 
-        // `.init()` is a disengaged optional, as the C++ left the site unless the action was Use with a navigation.
+        // Only a used navigation has an unpartitioned storage site.
         let unpartitionedStorageSite = (action == .Use ? navigation?.unpartitionedStorageSiteCopy() : nil) ?? .init()
 
         var agentClusterAssignment = WebCore.AgentClusterAssignment()
@@ -813,7 +810,7 @@ extension WebKit.WebPageProxy {
             action == .Use
             ? assignAgentClusterForNavigationResponse(navigation, navigationResponse) : WebCore.AgentClusterAssignment()
 
-        // The C++ never set a storage site on a response decision, so `.init()` is a disengaged optional.
+        // A response decision carries no unpartitioned storage site.
         completePolicyDecision(
             action,
             navigation,
@@ -1512,8 +1509,6 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        // The message carries the direction as its raw value: LTR is 0, RTL is 1. This equals the C++
-        // static_cast<uint32_t> because UserInterfaceLayoutDirection's underlying type is bool.
         let rawDirection: UInt32 = direction == .RTL ? 1 : 0
         for page in webContentProcessPages() {
             Messages.WebPage.sendSetUserInterfaceLayoutDirection(page.process.ptr(), page.pageID.toUInt64(), rawDirection)
@@ -1613,7 +1608,7 @@ extension WebKit.WebPageProxy {
         }
     }
 
-    /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
+    /// The prefix of the page's release log lines.
     private func releaseLogPrefix() -> Swift.String {
         "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"
     }

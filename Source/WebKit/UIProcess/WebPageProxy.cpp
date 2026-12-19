@@ -6754,7 +6754,6 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
     if (websitePoliciesAndProcess)
         websitePoliciesData = protect(websitePoliciesAndProcess->first)->dataForProcess(protect(websitePoliciesAndProcess->second));
 
-    // decideReceivedPolicy() never reads these values, so they go to the decision with the handler.
     decideReceivedPolicy(processReceivingPolicyDecision, action, navigation, navigationAction, willContinueLoadInNewProcess, [websitePoliciesData = WTF::move(websitePoliciesData), sandboxExtensionHandle = WTF::move(sandboxExtensionHandle), consoleMessage = WTF::move(consoleMessage), completionHandler = WTF::move(completionHandler)](PolicyDecision&& decision) mutable {
         decision.websitePoliciesData = WTF::move(websitePoliciesData);
         decision.sandboxExtensionHandle = WTF::move(sandboxExtensionHandle);

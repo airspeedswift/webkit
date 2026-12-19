@@ -181,6 +181,7 @@ public:
     void setPendingAPIRequest(const Transaction::Token&, PendingAPIRequest&& pendingAPIRequest, const URL& resourceDirectoryPath = { });
     void clearPendingAPIRequest(const Transaction::Token&);
     void clearPendingAPIRequestForSwift(Transaction& transaction) { clearPendingAPIRequest(transaction); }
+    // FIXME: (rdar://145054011) Swift imports the LIFETIME_BOUND accessor as unsafe, so it compares here.
     bool isPendingAPIRequestForSwift(WebCore::NavigationIdentifier navigationID) const { return pendingAPIRequest().navigationID == navigationID; }
     void setNetworkRequestsInProgressForSwift(Transaction& transaction, bool networkRequestsInProgress) { setNetworkRequestsInProgress(transaction, networkRequestsInProgress); }
 

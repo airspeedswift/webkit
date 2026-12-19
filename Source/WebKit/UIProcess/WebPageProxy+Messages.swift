@@ -111,7 +111,7 @@ extension WebKit.WebPageProxy {
         level: IPCTypes.WTFLogLevel
     ) {
         #if !RELEASE_LOG_DISABLED
-        // The decoder accepts only the values that the C++ enum declares.
+        // The decoder accepts only the values WTFLogLevel declares.
         guard let level = WTFLogLevel(rawValue: level.rawValue) else {
             return
         }
