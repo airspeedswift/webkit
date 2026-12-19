@@ -6762,7 +6762,7 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
     });
 }
 
-void WebPageProxy::startDownloadForPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, API::Navigation* navigation, Ref<API::NavigationAction> navigationAction, bool isSafeBrowsingCheckOngoing, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
+void WebPageProxy::startDownloadForPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, API::Navigation* navigation, Ref<API::NavigationAction> navigationAction, SafeBrowsingCheckOngoing safeBrowsingCheckOngoing, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
 {
     RefPtr<DownloadProxy> download;
 
@@ -6786,16 +6786,16 @@ void WebPageProxy::startDownloadForPolicyDecision(WebProcessProxy& processReceiv
     auto isNavigatingToAppBoundDomain = this->isNavigatingToAppBoundDomain();
     auto navigationID = navigation ? std::optional { navigation->navigationID() } : std::nullopt;
 
-    auto downloadPolicyCompletionHandler = [isNavigatingToAppBoundDomain, navigationID, downloadID, isSafeBrowsingCheckOngoing, completionHandler = WTF::move(completionHandler)] mutable {
-        completionHandler(PolicyDecision { isNavigatingToAppBoundDomain, PolicyAction::Download, navigationID, downloadID, std::nullopt, std::nullopt, std::nullopt, isSafeBrowsingCheckOngoing ? SafeBrowsingCheckOngoing::Yes : SafeBrowsingCheckOngoing::No });
+    auto downloadPolicyCompletionHandler = [isNavigatingToAppBoundDomain, navigationID, downloadID, safeBrowsingCheckOngoing, completionHandler = WTF::move(completionHandler)] mutable {
+        completionHandler(PolicyDecision { isNavigatingToAppBoundDomain, PolicyAction::Download, navigationID, downloadID, std::nullopt, std::nullopt, std::nullopt, safeBrowsingCheckOngoing });
     };
 
     authorizeDownloadForProcess(processReceivingPolicyDecision, downloadID, WTF::move(downloadPolicyCompletionHandler));
 }
 
-void WebPageProxy::completePolicyDecision(CompletionHandler<void(PolicyDecision&&)>&& completionHandler, PolicyAction action, API::Navigation* navigation, bool isSafeBrowsingCheckOngoing, AgentClusterAssignment agentClusterAssignment, std::optional<RegistrableDomain> unpartitionedStorageSite)
+void WebPageProxy::completePolicyDecision(PolicyAction action, API::Navigation* navigation, SafeBrowsingCheckOngoing safeBrowsingCheckOngoing, AgentClusterAssignment agentClusterAssignment, std::optional<RegistrableDomain> unpartitionedStorageSite, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
 {
-    completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, isSafeBrowsingCheckOngoing ? SafeBrowsingCheckOngoing::Yes : SafeBrowsingCheckOngoing::No, nullptr, agentClusterAssignment, WTF::move(unpartitionedStorageSite) });
+    completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, safeBrowsingCheckOngoing, nullptr, agentClusterAssignment, WTF::move(unpartitionedStorageSite) });
 }
 
 // FIXME: This trusts the response the web process reports, like Origin-Agent-Cluster and

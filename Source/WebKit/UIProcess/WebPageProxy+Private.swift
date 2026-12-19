@@ -34,8 +34,14 @@ extension API.Navigation {
     }
 }
 
-// FIXME: Write these members from WebPageProxy+Messages.swift when Swift can give a class's private members to more than one file.
+// The members of WebPageProxy that are Swift and read or write its private members. The class's
+// SWIFT_PRIVATE_FILEID names this file, so only this file can reach them; the message handlers in
+// WebPageProxy+Messages.swift write them through the members here.
 extension WebKit.WebPageProxy {
+    private var pageInternals: WebKit.WebPageProxy.Internals {
+        WebKit.WebPageProxy.Internals.fromPage(self)
+    }
+
     func storeRenderTreeSize(_ treeSize: UInt64) {
         m_renderTreeSize = treeSize
     }
@@ -146,7 +152,7 @@ extension WebKit.WebPageProxy {
 
         m_useFixedLayout = fixed
         if !fixed {
-            WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize = WebCore.IntSize()
+            pageInternals.fixedLayoutSize = WebCore.IntSize()
         }
 
         guard hasRunningProcess() else {
@@ -158,12 +164,11 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setFixedLayoutSize(_ size: WebCore.IntSize) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        if size.width() == internals.fixedLayoutSize.width() && size.height() == internals.fixedLayoutSize.height() {
+        if size.width() == pageInternals.fixedLayoutSize.width() && size.height() == pageInternals.fixedLayoutSize.height() {
             return
         }
 
-        internals.fixedLayoutSize = size
+        pageInternals.fixedLayoutSize = size
 
         guard hasRunningProcess() else {
             return
@@ -178,14 +183,13 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setDefaultUnobscuredSize(_ size: WebCore.FloatSize) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        if size.width() == internals.defaultUnobscuredSize.width()
-            && size.height() == internals.defaultUnobscuredSize.height()
+        if size.width() == pageInternals.defaultUnobscuredSize.width()
+            && size.height() == pageInternals.defaultUnobscuredSize.height()
         {
             return
         }
 
-        internals.defaultUnobscuredSize = size
+        pageInternals.defaultUnobscuredSize = size
 
         guard hasRunningProcess() else {
             return
@@ -200,14 +204,13 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setMinimumUnobscuredSize(_ size: WebCore.FloatSize) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        if size.width() == internals.minimumUnobscuredSize.width()
-            && size.height() == internals.minimumUnobscuredSize.height()
+        if size.width() == pageInternals.minimumUnobscuredSize.width()
+            && size.height() == pageInternals.minimumUnobscuredSize.height()
         {
             return
         }
 
-        internals.minimumUnobscuredSize = size
+        pageInternals.minimumUnobscuredSize = size
 
         guard hasRunningProcess() else {
             return
@@ -222,14 +225,13 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setMaximumUnobscuredSize(_ size: WebCore.FloatSize) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        if size.width() == internals.maximumUnobscuredSize.width()
-            && size.height() == internals.maximumUnobscuredSize.height()
+        if size.width() == pageInternals.maximumUnobscuredSize.width()
+            && size.height() == pageInternals.maximumUnobscuredSize.height()
         {
             return
         }
 
-        internals.maximumUnobscuredSize = size
+        pageInternals.maximumUnobscuredSize = size
 
         guard hasRunningProcess() else {
             return
@@ -403,12 +405,11 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setScrollPinningBehavior(_ pinning: WebCore.ScrollPinningBehavior) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        guard pinning != internals.scrollPinningBehavior else {
+        guard pinning != pageInternals.scrollPinningBehavior else {
             return
         }
 
-        internals.scrollPinningBehavior = pinning
+        pageInternals.scrollPinningBehavior = pinning
 
         guard hasRunningProcess() else {
             return
@@ -485,7 +486,7 @@ extension WebKit.WebPageProxy {
     @implementation
     func resetRecentCrashCountSoon() {
         // The recent crash count returns to zero once the page has gone 30 seconds without a web process crash.
-        WebKit.WebPageProxy.Internals.fromPage(self).resetRecentCrashCountTimer.startOneShot(WTF.Seconds(30))
+        pageInternals.resetRecentCrashCountTimer.startOneShot(WTF.Seconds(30))
     }
 
     @cxx
@@ -497,16 +498,15 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func discardQueuedMouseEvents() {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        while internals.mouseEventQueue.size() > 1 {
-            internals.mouseEventQueue.removeLast()
+        while pageInternals.mouseEventQueue.size() > 1 {
+            pageInternals.mouseEventQueue.removeLast()
         }
     }
 
     @cxx
     @implementation
     func remoteFrameMouseEventTimedOut() {
-        guard !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty() else {
+        guard !pageInternals.mouseEventQueue.isEmpty() else {
             return
         }
 
@@ -520,7 +520,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func isNoLongerAssociatedWithRemotePage(_: WebKit.RemotePageProxy) {
-        WebKit.WebPageProxy.Internals.fromPage(self).updatePlayingMediaDidChangeTimer.startOneShot(WTF.Seconds(0))
+        pageInternals.updatePlayingMediaDidChangeTimer.startOneShot(WTF.Seconds(0))
     }
 
     @cxx
@@ -532,25 +532,25 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func defaultUnobscuredSize() -> WebCore.FloatSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).defaultUnobscuredSize
+        pageInternals.defaultUnobscuredSize
     }
 
     @cxx
     @implementation
     func alwaysBounceVertical() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceVertical
+        pageInternals.alwaysBounceVertical
     }
 
     @cxx
     @implementation
     func setAlwaysBounceVertical(_ value: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceVertical = value
+        pageInternals.alwaysBounceVertical = value
     }
 
     @cxx
     @implementation
     func setAlwaysBounceHorizontal(_ value: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceHorizontal = value
+        pageInternals.alwaysBounceHorizontal = value
     }
 
     @cxx
@@ -562,7 +562,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func alwaysBounceHorizontal() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceHorizontal
+        pageInternals.alwaysBounceHorizontal
     }
 
     @cxx
@@ -592,122 +592,122 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func minimumUnobscuredSize() -> WebCore.FloatSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).minimumUnobscuredSize
+        pageInternals.minimumUnobscuredSize
     }
 
     @cxx
     @implementation
     func maximumUnobscuredSize() -> WebCore.FloatSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).maximumUnobscuredSize
+        pageInternals.maximumUnobscuredSize
     }
 
     @cxx
     @implementation
     func visibleScrollerThumbRect() -> WebCore.IntRect {
-        WebKit.WebPageProxy.Internals.fromPage(self).visibleScrollerThumbRect
+        pageInternals.visibleScrollerThumbRect
     }
 
     @cxx
     @implementation
     func scrollPinningBehavior() -> WebCore.ScrollPinningBehavior {
-        WebKit.WebPageProxy.Internals.fromPage(self).scrollPinningBehavior
+        pageInternals.scrollPinningBehavior
     }
 
     @cxx
     @implementation
     func isInWindow() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsInWindow)
+        pageInternals.activityState.contains(.IsInWindow)
     }
 
     @cxx
     @implementation
     func isViewVisible() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsVisible)
+        pageInternals.activityState.contains(.IsVisible)
     }
 
     @cxx
     @implementation
     func isViewFocused() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsFocused)
+        pageInternals.activityState.contains(.IsFocused)
     }
 
     @cxx
     @implementation
     func isViewWindowActive() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.WindowIsActive)
+        pageInternals.activityState.contains(.WindowIsActive)
     }
 
     @cxx
     @implementation
     func isAudioMuted() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mutedState.contains(.AudioIsMuted)
+        pageInternals.mutedState.contains(.AudioIsMuted)
     }
 
     @cxx
     @implementation
     func mutedStateFlags() -> WebCore.MediaProducerMutedStateFlags {
-        WebKit.WebPageProxy.Internals.fromPage(self).mutedState
+        pageInternals.mutedState
     }
 
     @cxx
     @implementation
     func windowKind() -> WebKit.WindowKind {
-        WebKit.WebPageProxy.Internals.fromPage(self).windowKind
+        pageInternals.windowKind
     }
 
     @cxx
     @implementation
     func isPlayingAudio() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.IsPlayingAudio)
+        pageInternals.mediaState.contains(.IsPlayingAudio)
     }
 
     @cxx
     @implementation
     func hasMediaStreaming() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasStreamingActivity)
+        pageInternals.mediaState.contains(.HasStreamingActivity)
     }
 
     @cxx
     @implementation
     func hasProtectedMedia() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasProtectedMedia)
+        pageInternals.mediaState.contains(.HasProtectedMedia)
     }
 
     @cxx
     @implementation
     func hasActiveAudioStream() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasActiveAudioCaptureDevice)
+        pageInternals.mediaState.contains(.HasActiveAudioCaptureDevice)
     }
 
     @cxx
     @implementation
     func hasActiveVideoStream() -> Bool {
-        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasActiveVideoCaptureDevice)
+        pageInternals.mediaState.contains(.HasActiveVideoCaptureDevice)
     }
 
     @cxx
     @implementation
     func minimumSizeForAutoLayout() -> WebCore.IntSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).minimumSizeForAutoLayout
+        pageInternals.minimumSizeForAutoLayout
     }
 
     @cxx
     @implementation
     func sizeToContentAutoSizeMaximumSize() -> WebCore.IntSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).sizeToContentAutoSizeMaximumSize
+        pageInternals.sizeToContentAutoSizeMaximumSize
     }
 
     #if ENABLE_DRAG_SUPPORT
     @cxx
     @implementation
     func currentDragCaretRect() -> WebCore.IntRect {
-        WebKit.WebPageProxy.Internals.fromPage(self).currentDragCaretRect
+        pageInternals.currentDragCaretRect
     }
 
     @cxx
     @implementation
     func currentDragCaretEditableElementRect() -> WebCore.IntRect {
-        WebKit.WebPageProxy.Internals.fromPage(self).currentDragCaretEditableElementRect
+        pageInternals.currentDragCaretEditableElementRect
     }
     #endif
 
@@ -736,7 +736,7 @@ extension WebKit.WebPageProxy {
         _ willContinueLoadInNewProcess: WebKit.WebPageProxy.WillContinueLoadInNewProcess,
         _ completionHandler: WebKit.WebPageProxy.PolicyDecisionCompletionHandlerArgument
     ) {
-        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        let pageLoadState = pageInternals.pageLoadStateForSwift()
         var transaction = pageLoadState.transaction()
         let continuesInNewProcess = willContinueLoadInNewProcess == .Yes
 
@@ -750,14 +750,14 @@ extension WebKit.WebPageProxy {
             restoreBackForwardListCurrentItemAfterCanceledTraversal(navigation)
         }
 
-        let isSafeBrowsingCheckOngoing = navigation?.safeBrowsingCheckOngoing() ?? false
+        let safeBrowsingCheckOngoing: WebKit.SafeBrowsingCheckOngoing = navigation?.safeBrowsingCheckOngoing() == true ? .Yes : .No
 
         if action == .Download {
             startDownloadForPolicyDecision(
                 processReceivingPolicyDecision,
                 navigation,
                 WebKit.WebPageProxy.RefNavigationAction(navigationAction),
-                isSafeBrowsingCheckOngoing,
+                safeBrowsingCheckOngoing,
                 consuming: completionHandler.take()
             )
             _ = consume transaction
@@ -784,12 +784,12 @@ extension WebKit.WebPageProxy {
         }
 
         completePolicyDecision(
-            consuming: completionHandler.take(),
             action,
             navigation,
-            isSafeBrowsingCheckOngoing,
+            safeBrowsingCheckOngoing,
             agentClusterAssignment,
-            unpartitionedStorageSite
+            unpartitionedStorageSite,
+            consuming: completionHandler.take()
         )
         _ = consume transaction
     }
@@ -802,7 +802,7 @@ extension WebKit.WebPageProxy {
         _ navigationResponse: API.NavigationResponse,
         _ completionHandler: WebKit.WebPageProxy.PolicyDecisionCompletionHandlerArgument
     ) {
-        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        let pageLoadState = pageInternals.pageLoadStateForSwift()
         var transaction = pageLoadState.transaction()
 
         if action == .Ignore, let navigation, pageLoadState.isPendingAPIRequestForSwift(navigation.navigationID()) {
@@ -815,12 +815,12 @@ extension WebKit.WebPageProxy {
 
         // The C++ never set a storage site on a response decision, so `.init()` is a disengaged optional.
         completePolicyDecision(
-            consuming: completionHandler.take(),
             action,
             navigation,
-            false,
+            .No,
             agentClusterAssignment,
-            .init()
+            .init(),
+            consuming: completionHandler.take()
         )
         _ = consume transaction
     }
@@ -920,31 +920,30 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func notifyClientOfMainFrameProcessTerminationEvent(_ reason: WebKit.ProcessTerminationReason) {
-        WebKit.WebPageProxy.Internals.fromPage(self).subframeTerminationEvent = .init()
+        pageInternals.subframeTerminationEvent = .init()
         notifyClientOfProcessTermination(reason, .MainFrame)
     }
 
     @cxx
     @implementation
     func themeColor() -> WebCore.Color {
-        WebKit.WebPageProxy.Internals.fromPage(self).themeColor
+        pageInternals.themeColor
     }
 
     @cxx
     @implementation
     func underlayColor() -> WebCore.Color {
-        WebKit.WebPageProxy.Internals.fromPage(self).underlayColor
+        pageInternals.underlayColor
     }
 
     @cxx
     @implementation
     func underPageBackgroundColorIgnoringPlatformColor() -> WebCore.Color {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        if internals.underPageBackgroundColorOverride.isValid() {
-            return internals.underPageBackgroundColorOverride
+        if pageInternals.underPageBackgroundColorOverride.isValid() {
+            return pageInternals.underPageBackgroundColorOverride
         }
-        if internals.pageExtendedBackgroundColor.isValid() {
-            return internals.pageExtendedBackgroundColor
+        if pageInternals.pageExtendedBackgroundColor.isValid() {
+            return pageInternals.pageExtendedBackgroundColor
         }
         return WebCore.Color()
     }
@@ -962,61 +961,61 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func pageExtendedBackgroundColor() -> WebCore.Color {
-        WebKit.WebPageProxy.Internals.fromPage(self).pageExtendedBackgroundColor
+        pageInternals.pageExtendedBackgroundColor
     }
 
     @cxx
     @implementation
     func sampledPageTopColor() -> WebCore.Color {
-        WebKit.WebPageProxy.Internals.fromPage(self).sampledPageTopColor
+        pageInternals.sampledPageTopColor
     }
 
     @cxx
     @implementation
     func underPageBackgroundColorOverride() -> WebCore.Color {
-        WebKit.WebPageProxy.Internals.fromPage(self).underPageBackgroundColorOverride
+        pageInternals.underPageBackgroundColorOverride
     }
 
     @cxx
     @implementation
     func pinnedState() -> WebKit.BoolRectEdges {
-        WebKit.WebPageProxy.Internals.fromPage(self).mainFramePinnedState
+        pageInternals.mainFramePinnedState
     }
 
     @cxx
     @implementation
     func rubberBandableEdges() -> WebKit.BoolRectEdges {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges
+        pageInternals.rubberBandableEdges
     }
 
     @cxx
     @implementation
     func setRubberBandableEdges(_ edges: WebKit.BoolRectEdges) {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges = edges
+        pageInternals.rubberBandableEdges = edges
     }
 
     @cxx
     @implementation
     func setRubberBandsAtLeft(_ rubberBandsAtLeft: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setLeft(rubberBandsAtLeft)
+        pageInternals.rubberBandableEdges.setLeft(rubberBandsAtLeft)
     }
 
     @cxx
     @implementation
     func setRubberBandsAtRight(_ rubberBandsAtRight: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setRight(rubberBandsAtRight)
+        pageInternals.rubberBandableEdges.setRight(rubberBandsAtRight)
     }
 
     @cxx
     @implementation
     func setRubberBandsAtTop(_ rubberBandsAtTop: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setTop(rubberBandsAtTop)
+        pageInternals.rubberBandableEdges.setTop(rubberBandsAtTop)
     }
 
     @cxx
     @implementation
     func setRubberBandsAtBottom(_ rubberBandsAtBottom: Bool) {
-        WebKit.WebPageProxy.Internals.fromPage(self).rubberBandableEdges.setBottom(rubberBandsAtBottom)
+        pageInternals.rubberBandableEdges.setBottom(rubberBandsAtBottom)
     }
 
     @cxx
@@ -1064,13 +1063,13 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func hasQueuedKeyEvent() -> Bool {
-        !WebKit.WebPageProxy.Internals.fromPage(self).keyEventQueue.isEmpty()
+        !pageInternals.keyEventQueue.isEmpty()
     }
 
     @cxx
     @implementation
     func isProcessingKeyboardEvents() -> Bool {
-        !WebKit.WebPageProxy.Internals.fromPage(self).keyEventQueue.isEmpty()
+        !pageInternals.keyEventQueue.isEmpty()
     }
 
     // Runs `action` now when no key event is queued, or else when the last queued one has been processed.
@@ -1082,14 +1081,14 @@ extension WebKit.WebPageProxy {
             handler()
             return
         }
-        WebKit.WebPageProxy.Internals.fromPage(self).callbackHandlersAfterProcessingPendingKeyEvents
+        pageInternals.callbackHandlersAfterProcessingPendingKeyEvents
             .append(consuming: handler)
     }
 
     @cxx
     @implementation
     func isProcessingMouseEvents() -> Bool {
-        !WebKit.WebPageProxy.Internals.fromPage(self).mouseEventQueue.isEmpty()
+        !pageInternals.mouseEventQueue.isEmpty()
     }
 
     // Runs `action` now when no mouse event is queued, or else when the last queued one has been processed.
@@ -1101,7 +1100,7 @@ extension WebKit.WebPageProxy {
             handler()
             return
         }
-        WebKit.WebPageProxy.Internals.fromPage(self).callbackHandlersAfterProcessingPendingMouseEvents
+        pageInternals.callbackHandlersAfterProcessingPendingMouseEvents
             .append(consuming: handler)
     }
 
@@ -1137,7 +1136,7 @@ extension WebKit.WebPageProxy {
             hasNetworkRequestsInProgress = hasNetworkRequestsInProgress || remotePage.ptr().hasNetworkRequestsInProgress()
         }
 
-        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        let pageLoadState = pageInternals.pageLoadStateForSwift()
         var transaction = pageLoadState.transaction()
         pageLoadState.setNetworkRequestsInProgressForSwift(&transaction, hasNetworkRequestsInProgress)
     }
@@ -1147,7 +1146,7 @@ extension WebKit.WebPageProxy {
     func setNetworkRequestsInProgress(_ networkRequestsInProgress: Bool) {
         m_hasNetworkRequestsInProgress = networkRequestsInProgress
 
-        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        let pageLoadState = pageInternals.pageLoadStateForSwift()
         var transaction = pageLoadState.transaction()
         var hasNetworkRequestsInProgress = networkRequestsInProgress
         for remotePage in browsingContextGroup().remotePages(self) {
@@ -1287,13 +1286,13 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func fixedLayoutSize() -> WebCore.IntSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize
+        pageInternals.fixedLayoutSize
     }
 
     @cxx
     @implementation
     func viewExposedRect() -> WebKit.OptionalFloatRect {
-        WebKit.WebPageProxy.Internals.fromPage(self).viewExposedRect
+        pageInternals.viewExposedRect
     }
 
     @cxx
@@ -1476,7 +1475,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func effectivePageAppearance() -> WebKit.WebPageProxy.EffectivePageAppearance {
-        WebKit.WebPageProxy.Internals.fromPage(self).effectivePageAppearance
+        pageInternals.effectivePageAppearance
     }
 
     @cxx
@@ -1488,7 +1487,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func viewportSizeForCSSViewportUnits() -> WebCore.FloatSize {
-        WebKit.WebPageProxy.Internals.fromPage(self).viewportSizeForCSSViewportUnits.value ?? WebCore.FloatSize()
+        pageInternals.viewportSizeForCSSViewportUnits.value ?? WebCore.FloatSize()
     }
 
     @cxx
@@ -1552,8 +1551,7 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setBackgroundColor(_ color: WebKit.OptionalColor) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        let current = internals.backgroundColor
+        let current = pageInternals.backgroundColor
         if let newColor = color.value, let currentColor = current.value {
             if newColor == currentColor {
                 return
@@ -1562,7 +1560,7 @@ extension WebKit.WebPageProxy {
             return
         }
 
-        internals.backgroundColor = color
+        pageInternals.backgroundColor = color
         guard hasRunningProcess() else {
             return
         }
@@ -1580,18 +1578,17 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func contentInversion() -> WebKit.ContentInversion {
-        WebKit.WebPageProxy.Internals.fromPage(self).contentInversion
+        pageInternals.contentInversion
     }
 
     @cxx
     @implementation
     func setContentInversion(_ contentInversion: WebKit.ContentInversion) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        guard contentInversion != internals.contentInversion else {
+        guard contentInversion != pageInternals.contentInversion else {
             return
         }
 
-        internals.contentInversion = contentInversion
+        pageInternals.contentInversion = contentInversion
         guard hasRunningProcess() else {
             return
         }
@@ -1603,12 +1600,11 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func setDevicePostureType(_ type: WebCore.DevicePostureType) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        guard Optional(fromCxx: internals.currentDevicePostureType) != type else {
+        guard Optional(fromCxx: pageInternals.currentDevicePostureType) != type else {
             return
         }
 
-        internals.currentDevicePostureType = .init(type)
+        pageInternals.currentDevicePostureType = .init(type)
         guard hasRunningProcess() else {
             return
         }
@@ -1695,9 +1691,8 @@ extension WebKit.WebPageProxy {
     @cxx
     @implementation
     func mouseMoveWasHandledInFrame(_ frameID: WebCore.FrameIdentifier) {
-        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
-        let previousFrameID = internals.lastFrameHandlingMouseMove
-        internals.lastFrameHandlingMouseMove = WebKit.OptionalFrameIdentifier(frameID)
+        let previousFrameID = pageInternals.lastFrameHandlingMouseMove
+        pageInternals.lastFrameHandlingMouseMove = WebKit.OptionalFrameIdentifier(frameID)
         guard let previous = previousFrameID.value, !contentsMatch(previous, frameID),
             WebKit.WebFrameProxy.webFrame(previousFrameID) != nil
         else {

@@ -774,6 +774,7 @@ enum class QuickLookPreviewActivity : uint8_t;
 enum class RespectSelectionAnchor : bool;
 enum class RotationMonitoringReason : uint8_t;
 enum class SOAuthorizationLoadPolicy : bool;
+enum class SafeBrowsingCheckOngoing : bool;
 enum class SameDocumentNavigationType : uint8_t;
 enum class SelectionExtentAnchor : bool;
 enum class SelectionFlags : uint8_t;
@@ -843,7 +844,6 @@ template<typename... Arguments> struct ReplyWithConnectionType<CompletionHandler
 };
 template<typename Message> using ReplyWithConnection = typename ReplyWithConnectionType<typename Message::Reply>::Type;
 
-// Accessors of private members, each reading one member or writing one non-const scalar: WebPageProxy+Private.swift.
 class SWIFT_PRIVATE_FILEID("WebKit/WebPageProxy+Private.swift") WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
 public:
     static Ref<WebPageProxy> create(PageClient&, WebProcessProxy&, Ref<API::PageConfiguration>&&);
@@ -3396,8 +3396,8 @@ private:
     bool canCreateFrame(WebCore::FrameIdentifier) const;
     Ref<WebPageProxy> downloadOriginatingPage(const API::Navigation*);
     void decideReceivedPolicy(WebProcessProxy&, WebCore::PolicyAction, API::Navigation*, API::NavigationAction&, WillContinueLoadInNewProcess, PolicyDecisionCompletionHandlerArgument);
-    void startDownloadForPolicyDecision(WebProcessProxy&, API::Navigation*, Ref<API::NavigationAction>, bool isSafeBrowsingCheckOngoing, PolicyDecisionCompletionHandler&&);
-    void completePolicyDecision(PolicyDecisionCompletionHandler&&, WebCore::PolicyAction, API::Navigation*, bool isSafeBrowsingCheckOngoing, WebCore::AgentClusterAssignment, std::optional<WebCore::RegistrableDomain>);
+    void startDownloadForPolicyDecision(WebProcessProxy&, API::Navigation*, Ref<API::NavigationAction>, SafeBrowsingCheckOngoing, PolicyDecisionCompletionHandler&&);
+    void completePolicyDecision(WebCore::PolicyAction, API::Navigation*, SafeBrowsingCheckOngoing, WebCore::AgentClusterAssignment, std::optional<WebCore::RegistrableDomain>, PolicyDecisionCompletionHandler&&);
     void decideNavigationResponsePolicy(WebCore::PolicyAction, API::Navigation*, API::NavigationResponse&, PolicyDecisionCompletionHandlerArgument);
     WebCore::AgentClusterAssignment assignAgentClusterForNavigationResponse(API::Navigation*, API::NavigationResponse&);
 
