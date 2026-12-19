@@ -44,24 +44,15 @@
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
-// WebPageProxy benchmarks over the C API (WKPage), in TestWebKit. Each TEST drives one page through a fixed sequence
-// of verbs and waits on the client callbacks, so the UI process's navigation (start, policy, commit, finish) and
-// input-event paths run as they do for an embedder. The inputs are local: Resources files loaded by
-// Util::createURLForResource, and HTML strings loaded against fixed base URLs, so no network is involved.
-//
-// Each TEST runs one pass and compares the checksum of what the page's clients observed (the callbacks in order, the
-// URLs the policy callbacks were asked about, the counts the page reports back) with the value recorded below. With
-// WEBKIT_RUN_BENCHMARKS=1 it repeats the pass for at least a second, checks that every pass has the same checksum and
-// prints
-//     <Shape>: <ms> ms <n> MB/s checksum=<digest>
-// where n is the number of client callbacks and input events delivered, counted in bytes, so MB/s is millions of them
-// per second.
+// Each TEST drives one WKPage through local loads and input events and waits on the client callbacks.
+// It compares a checksum of the callbacks it observed with the value recorded below.
+// With WEBKIT_RUN_BENCHMARKS=1 it repeats for at least a second and prints the time and millions of callbacks per second (as MB/s).
 
 namespace TestWebKitAPI {
 
 namespace {
 
-// Recorded from the C++ arm on Windows (Release); the digest has no platform data, so another port prints its own
+// Recorded on Windows (Release) before this change; the digest has no platform data, so another port prints its own
 // values on the first run if its callbacks differ.
 struct RecordedChecksums {
     uint64_t navigationSameOrigin { 0x742a2d01d929c67d };
@@ -394,7 +385,7 @@ std::string pageForIndex(unsigned index)
 
 } // namespace
 
-// An empty test: compare-arms.py runs it as the start-up process whose cost it subtracts.
+// An empty test, which measures the cost of starting the test process.
 TEST(WebPageProxyBench, StartUp)
 {
 }

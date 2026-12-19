@@ -700,8 +700,7 @@ extension WebKit.WebPageProxy {
     }
     #endif
 
-    // A download is attributed to the page whose frame started its navigation, when that page shares this page's
-    // browsing context group.
+    // The page whose frame started the navigation, when it shares this page's browsing context group.
     @cxx
     @implementation
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
@@ -1608,8 +1607,7 @@ extension WebKit.WebPageProxy {
     }
 }
 
-// Members of WebPageProxy that reach the page's frames, its main frame's process or the process of a message's
-// connection: each a counted reference, held by a Swift local for the call.
+// Members of WebPageProxy that reach the page's frames or the process of a message's connection.
 extension WebKit.WebPageProxy {
     @cxx
     @implementation

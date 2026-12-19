@@ -23,8 +23,7 @@
 
 import WebKit_Internal
 
-// Members of WebPageProxy whose whole work is to tell the page client something. Each reaches the client only through
-// a `pageClient()?.f(...)` statement, which keeps no reference to the client past the call.
+// Members of WebPageProxy that forward to the page client.
 extension WebKit.WebPageProxy {
     // MARK: View
 

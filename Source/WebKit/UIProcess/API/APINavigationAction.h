@@ -46,7 +46,7 @@ public:
 
     FrameInfo* sourceFrame() const LIFETIME_BOUND { return m_sourceFrame.get(); }
     FrameInfo* targetFrame() const LIFETIME_BOUND { return m_targetFrame.get(); }
-    // FIXME: (rdar://193769594) Swift imports the LIFETIME_BOUND accessor as unsafe, so it reads this reference.
+    // FIXME: (rdar://145054011) Swift imports the LIFETIME_BOUND accessor as unsafe, so it reads this reference.
     RefPtr<FrameInfo> protectedTargetFrame() const { return m_targetFrame; }
     const WTF::String& targetFrameName() const LIFETIME_BOUND { return m_targetFrameName; }
 
