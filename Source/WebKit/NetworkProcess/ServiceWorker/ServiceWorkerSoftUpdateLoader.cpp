@@ -199,13 +199,6 @@ void ServiceWorkerSoftUpdateLoader::didFailLoading(const ResourceError& error)
     fail(ResourceError(error));
 }
 
-void ServiceWorkerSoftUpdateLoader::didComplete()
-{
-    m_networkLoad = nullptr;
-    if (CheckedPtr session = m_session.get())
-        session->removeSoftUpdateLoader(this);
-}
-
 CertificateInfo ServiceWorkerSoftUpdateLoader::certificateInfo(const ResourceResponse& response)
 {
     return *response.certificateInfo();

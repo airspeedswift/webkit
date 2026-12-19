@@ -69,4 +69,14 @@ extension WebKit.ServiceWorkerSoftUpdateLoader {
 
         return WebCore.ResourceError()
     }
+
+    @cxx
+    @implementation
+    func didComplete() {
+        m_networkLoad = .init()
+        if let session = m_session.get() {
+            // May release the last reference to this loader, as the C++ did.
+            session.removeSoftUpdateLoader(self)
+        }
+    }
 }
