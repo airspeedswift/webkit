@@ -180,8 +180,23 @@ final class NetworkResourceLoaderImpl {
     ///
     /// Removes the redirect entry checked again at the prevalent resource age cap from its cache, if the loader holds
     /// one. The cap is none when that entry's Location is the new redirect response's, and else the storage session's.
-    @MainActor
+    ///
+    /// C++ cannot call an actor-isolated function, and Swift's `retrieveCacheEntry` is not isolated either, so this one
+    /// checks it is on the main actor. The loader is main run loop only (`startRequest` asserts it), so it is.
     func validateCacheEntryForMaxAgeCapValidation(
+        _ sessionID: PAL.SessionID,
+        _ request: borrowing WebCore.ResourceRequest,
+        _ redirectResponse: borrowing WebCore.ResourceResponse
+    ) -> WebKit.NetworkCache.OptionalSeconds {
+        var maxAgeCap = WebKit.NetworkCache.OptionalSeconds()
+        MainActor.assumeIsolated {
+            maxAgeCap = validateCacheEntryForMaxAgeCapValidationOnMainActor(sessionID, request, redirectResponse)
+        }
+        return maxAgeCap
+    }
+
+    @MainActor
+    private func validateCacheEntryForMaxAgeCapValidationOnMainActor(
         _ sessionID: PAL.SessionID,
         _ request: borrowing WebCore.ResourceRequest,
         _ redirectResponse: borrowing WebCore.ResourceResponse
