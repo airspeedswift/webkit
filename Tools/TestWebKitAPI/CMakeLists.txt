@@ -559,6 +559,7 @@ if (ENABLE_WEBKIT)
         Tests/WebKit/WKPage/PageLoadDidChangeLocationWithinPageForFrame.cpp
         Tests/WebKit/WKPage/PageLoadEmptyURL.cpp
         Tests/WebKit/WKPage/PageLoadState.cpp
+        Tests/WebKit/WKPage/PageRubberBandingAndPinning.cpp
         Tests/WebKit/WKPage/PageSettersRoundTrip.cpp
         Tests/WebKit/WKPage/PageTryCloseTimeout.cpp
         Tests/WebKit/WKPage/ParentFrame.cpp
