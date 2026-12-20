@@ -73,6 +73,7 @@ if (ENABLE_WEBKIT)
 
         Tests/WebKit/WKPage/CookieStorageFile.cpp
         Tests/WebKit/WKPage/PointerLockEscape.cpp
+        Tests/WebKit/WKPage/ScrollBarMessages.cpp
 
         win/PlatformUtilitiesWin.cpp
         win/PlatformWebViewWin.cpp
