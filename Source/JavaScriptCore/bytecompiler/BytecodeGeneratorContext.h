@@ -269,7 +269,12 @@ public:
     // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
     static ALWAYS_INLINE JSGenValue encodedNumber(int32_t value) { return JSGenValue(jsNumber(value)); }
     static ALWAYS_INLINE JSGenValue encodedNumber(uint32_t value) { return JSGenValue(jsNumber(value)); }
-    static ALWAYS_INLINE JSGenValue encodedNumber(double value) { return JSGenValue(jsNumber(value)); }
+    static ALWAYS_INLINE JSGenValue encodedNumber(double value)
+    {
+        if (auto int32Value = tryConvertToStrictInt32(value))
+            return JSGenValue(jsNumber(int32Value.value()));
+        return JSGenValue(jsDoubleNumber(value));
+    }
     static ALWAYS_INLINE JSGenValue encodedNull() { return JSGenValue(jsNull()); }
     static ALWAYS_INLINE JSGenValue encodedUndefined() { return JSGenValue(jsUndefined()); }
     static ALWAYS_INLINE JSGenValue encodedEmpty() { return JSGenValue(JSValue()); }
