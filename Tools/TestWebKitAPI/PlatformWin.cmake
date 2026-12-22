@@ -71,7 +71,11 @@ if (ENABLE_WEBKIT)
     list(APPEND TestWebKit_SOURCES
         ${test_main_SOURCES}
 
+        Tests/WebKit/WKPage/ContinueLoadInNewProcess.cpp
         Tests/WebKit/WKPage/CookieStorageFile.cpp
+        Tests/WebKit/WKPage/ScrollBarMessages.cpp
+        Tests/WebKit/WKPage/ViewStateSetters.cpp
+        Tests/WebKit/WKPage/WindowCloseAsksClient.cpp
 
         win/PlatformUtilitiesWin.cpp
         win/PlatformWebViewWin.cpp

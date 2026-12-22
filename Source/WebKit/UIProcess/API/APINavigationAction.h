@@ -47,11 +47,15 @@ public:
 
     FrameInfo* sourceFrame() const LIFETIME_BOUND { return m_sourceFrame.get(); }
     FrameInfo* targetFrame() const LIFETIME_BOUND { return m_targetFrame.get(); }
+    // FIXME: (rdar://145054011) Swift imports the LIFETIME_BOUND accessor as unsafe, so it reads this reference.
+    RefPtr<FrameInfo> protectedTargetFrame() const { return m_targetFrame; }
     const WTF::String& targetFrameName() const LIFETIME_BOUND { return m_targetFrameName; }
 
     SWIFT_UNAVAILABLE_IN_SWIFT const WebCore::ResourceRequest& request() const LIFETIME_BOUND { return m_request; }
     // For Swift, which imports a reference getter as an UnsafePointer: builds the API object with the one copy.
     Ref<API::URLRequest> requestForSwift() const { return API::URLRequest::create(m_request); }
+    // FIXME: (rdar://145054011) Swift imports the LIFETIME_BOUND accessor as unsafe, so it reads this copy.
+    WTF::URL requestURL() const { return m_request.url(); }
     const WTF::URL& originalURL() const LIFETIME_BOUND { return !m_originalURL.isNull() ? m_originalURL : m_request.url(); }
 
     WebCore::NavigationType navigationType() const { return m_navigationActionData.navigationType; }

@@ -1921,6 +1921,7 @@ set_source_files_properties(
     ${WebKit_DERIVED_SOURCES_DIR}/WebAuthenticatorCoordinatorProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebBackForwardListMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebNotificationManagerMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebPageProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebPaymentCoordinatorMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebPaymentCoordinatorProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebProcessMessageReceiver.swift
@@ -2169,6 +2170,11 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/StdlibExtras.swift
     ${WEBKIT_DIR}/UIProcess/UserContent/WebUserContentControllerProxy.swift
     ${WEBKIT_DIR}/UIProcess/WebBackForwardList.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Messages.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+PageClient.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Policy.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Private.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Senders.swift
     ${WEBKIT_DIR}/UIProcess/WebsiteData/EnhancedSecuritySitesHolder.swift
     ${WEBKIT_DIR}/UIProcess/WebsiteData/EnhancedSecuritySitesPersistence.swift
     ${WEBKIT_DIR}/UIProcess/WebsiteData/IsolatedSitePersistence.swift
@@ -2180,6 +2186,7 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/WebsiteData/WebsiteDataStore+Network.swift
     ${WEBKIT_DIR}/UIProcess/WebsiteData/WebsiteDataStore+Statistics.swift
     ${WEBKIT_DIR}/UIProcess/WebsiteData/WebsiteDataStoreConfiguration.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/WebPageProxyMessageReceiver.swift
 )
 
 if (PORT STREQUAL "GTK" OR PORT STREQUAL "WPE")

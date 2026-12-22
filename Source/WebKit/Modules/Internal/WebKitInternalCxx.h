@@ -35,6 +35,8 @@
 #include "APIClient.h"
 #include "APIHTTPCookieStore.h"
 #include "APILegacyContextHistoryClient.h"
+#include "APINavigationAction.h"
+#include "APINavigationResponse.h"
 #include "APIWebsiteDataRecord.h"
 #include "AuxiliaryProcess.h"
 #include "DeviceIdHashSaltStorage.h"
@@ -54,6 +56,7 @@
 #include "LogInitialization.h"
 #include "Logging.h"
 #include "NetworkConnectionToWebProcess.h"
+#include "PageScaleFactor.h"
 #include "ProcessThrottler.h"
 #include "SecurityFlags.h"
 #include "StreamClientConnection.h"
@@ -718,7 +721,11 @@
 #if ENABLE(SEC_ITEM_SHIM)
 #include "SecItemShimProxy.h"
 #endif
+
 // The UI process's Swift sends to the web content process with these messages' C++ senders (CxxSenders).
 #include "EventDispatcherMessages.h"
 #include "WebFrameMessages.h"
 #include "WebPageMessages.h"
+
+// WebPageProxyMessageReceiver.swift implements the dispatch functions this header declares (SwiftDispatch::WebPageProxy).
+#include "WebPageProxyMessages.h"
