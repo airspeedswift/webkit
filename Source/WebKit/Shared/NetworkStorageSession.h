@@ -42,6 +42,7 @@
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/Platform.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
@@ -100,7 +101,7 @@ namespace WebKit {
 
 enum class ExemptAllowlistedCookies : bool { No, Yes };
 
-class NetworkStorageSession
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkStorageSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkStorageSession
     : public WebCore::CookieStorageSession
     , public CanMakeWeakPtr<NetworkStorageSession> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkStorageSession);
@@ -191,7 +192,7 @@ public:
     NODELETE void setTrackingPreventionDebugLoggingEnabled(bool);
     bool trackingPreventionDebugLoggingEnabled() const { return m_isTrackingPreventionDebugLoggingEnabled; }
     WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const WebCore::ResourceRequest&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
-    WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const URL& firstPartyForCookies, const URL& resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
+    WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(URL firstPartyForCookies, URL resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
     bool shouldBlockCookies(const WebCore::ResourceRequest&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     bool shouldBlockCookies(URL firstPartyForCookies, URL resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     bool shouldBlockThirdPartyCookies(WebCore::RegistrableDomain) const;
@@ -319,6 +320,6 @@ private:
 #endif
     uint64_t m_cookiesVersion { 0 };
     Deque<CookieVersionChangeCallback> m_cookiesVersionChangeCallbacks;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount);
 
 } // namespace WebKit

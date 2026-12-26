@@ -686,7 +686,7 @@ bool NetworkProcess::allowsFirstPartyForCookies(WebCore::ProcessIdentifier proce
     return set.contains(firstPartyDomain);
 }
 
-bool NetworkProcess::hostsDomain(WebCore::ProcessIdentifier processIdentifier, const RegistrableDomain& domain) const
+bool NetworkProcess::hostsDomain(WebCore::ProcessIdentifier processIdentifier, RegistrableDomain domain) const
 {
     RefPtr connection = webProcessConnection(processIdentifier);
     return connection && connection->hostsDomain(domain);

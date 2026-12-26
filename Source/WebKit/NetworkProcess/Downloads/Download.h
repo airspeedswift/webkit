@@ -37,6 +37,7 @@
 #include <memory>
 #include <pal/SessionID.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -62,7 +63,7 @@ class NetworkDataTask;
 class NetworkSession;
 class WebPage;
 
-class Download final : public IPC::MessageSender, public RefCountedAndCanMakeWeakPtr<Download> {
+class SWIFT_PRIVATE_FILEID("WebKit/Download.swift") SWIFT_NONSENDABLE Download final : public IPC::MessageSender, public RefCountedAndCanMakeWeakPtr<Download> {
     WTF_MAKE_TZONE_ALLOCATED(Download);
     WTF_MAKE_NONCOPYABLE(Download);
 public:
@@ -164,6 +165,6 @@ private:
     const OptionSet<WebCore::AdvancedPrivacyProtections> m_advancedPrivacyProtections;
     DownloadMonitor m_monitor { *this };
     unsigned m_testSpeedMultiplier { 1 };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDownload, derefDownload);
 
 } // namespace WebKit

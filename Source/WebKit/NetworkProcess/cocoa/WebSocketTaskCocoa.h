@@ -30,6 +30,7 @@
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
@@ -54,7 +55,7 @@ class NetworkSessionCocoa;
 class NetworkSocketChannel;
 struct SessionWrapper;
 
-class WebSocketTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebSocketTask>, public NetworkTaskCocoa {
+class SWIFT_PRIVATE_FILEID("WebKit/WebSocketTask.swift") SWIFT_NONSENDABLE WebSocketTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebSocketTask>, public NetworkTaskCocoa {
     WTF_MAKE_TZONE_ALLOCATED(WebSocketTask);
 public:
     static Ref<WebSocketTask> create(NetworkSocketChannel&, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, WeakPtr<SessionWrapper>&&, const WebCore::ResourceRequest&, const WebCore::ClientOrigin&, RetainPtr<NSURLSessionWebSocketTask>&&, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
@@ -105,6 +106,6 @@ private:
     WebCore::StoredCredentialsPolicy m_storedCredentialsPolicy { WebCore::StoredCredentialsPolicy::DoNotUse };
     WebCore::SecurityOriginData m_topOrigin;
     WebCore::IsInitiatedByWorker m_isInitiatedByWorker;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebSocketTask, derefWebSocketTask);
 
 } // namespace WebKit

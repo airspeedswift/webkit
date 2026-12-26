@@ -57,7 +57,7 @@ enum class NetworkTransportStreamState : uint8_t { Ready, ReadClosed, WriteClose
 
 class NetworkTransportSession;
 
-class NetworkTransportStream : public RefCounted<NetworkTransportStream>, public CanMakeWeakPtr<NetworkTransportStream> {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkTransportSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkTransportStream : public RefCounted<NetworkTransportStream>, public CanMakeWeakPtr<NetworkTransportStream> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkTransportStream);
 public:
     using NetworkTransportStreamReadyHandler = CompletionHandler<void(std::optional<NetworkTransportStreamType>)>;
@@ -94,6 +94,7 @@ private:
     NetworkTransportStreamState m_streamState;
     uint64_t m_bytesSent { 0 };
     uint64_t m_bytesReceived { 0 };
-};
+    // FIXME: Swift needs a shared-reference annotation to hold this ref-counted class; remove it when the base class carries one.
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkTransportStream, derefNetworkTransportStream);
 
 }

@@ -66,15 +66,16 @@ struct WebTransportSessionIdentifierType;
 
 using WebTransportSessionIdentifier = AtomicObjectIdentifier<WebTransportSessionIdentifierType>;
 
-class NetworkTransportSession : public RefCounted<NetworkTransportSession>, public IPC::MessageReceiver, public IPC::MessageSender {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkTransportSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkTransportSession : public RefCounted<NetworkTransportSession>, public IPC::MessageReceiver, public IPC::MessageSender {
     WTF_MAKE_TZONE_ALLOCATED(NetworkTransportSession);
 public:
     static RefPtr<NetworkTransportSession> create(NetworkConnectionToWebProcess&, WebTransportSessionIdentifier, URL&&, WebCore::WebTransportOptions&&, Vector<KeyValuePair<String, String>>&&, WebKit::WebPageProxyIdentifier&&, WebCore::ClientOrigin&&);
 
     ~NetworkTransportSession();
 
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    // FIXME: Swift cannot call a C++ ref()/deref() the importer sees as unsafe; remove the annotation when the shared-reference attribute reaches the base class.
+    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     void initialize(CompletionHandler<void(std::optional<WebCore::WebTransportConnectionInfo>&&)>&&);
 
@@ -154,6 +155,7 @@ private:
     const RetainPtr<nw_connection_t> m_datagramConnection;
     RetainPtr<nw_protocol_metadata_t> m_sessionMetadata;
 #endif
-};
+    // FIXME: Swift needs a shared-reference annotation to hold this ref-counted class; remove it when the base class carries one.
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkTransportSession, derefNetworkTransportSession);
 
 }

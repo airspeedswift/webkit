@@ -50,7 +50,7 @@ class Download;
 class NetworkSessionCocoa;
 struct SessionWrapper;
 
-class NetworkDataTaskCocoa final : public NetworkDataTask, public NetworkTaskCocoa {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCocoa.swift") SWIFT_NONSENDABLE NetworkDataTaskCocoa final : public NetworkDataTask, public NetworkTaskCocoa {
 public:
     static Ref<NetworkDataTask> create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
     {

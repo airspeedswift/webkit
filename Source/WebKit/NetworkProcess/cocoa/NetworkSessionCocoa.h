@@ -121,7 +121,7 @@ private:
     { }
 };
 
-class NetworkSessionCocoa final : public NetworkSession {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkSessionCocoa+State.swift") NetworkSessionCocoa final : public NetworkSession {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSessionCocoa);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSessionCocoa);
 public:

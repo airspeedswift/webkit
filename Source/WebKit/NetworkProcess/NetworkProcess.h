@@ -148,7 +148,7 @@ namespace NetworkCache {
 enum class CacheOption : uint8_t;
 }
 
-class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT NetworkProcess final : public AuxiliaryProcess, public ThreadSafeRefCounted<NetworkProcess>, private DownloadManager::Client
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_NONSENDABLE SWIFT_PRIVATE_FILEID("WebKit/NetworkProcess+Cocoa.swift") NetworkProcess final : public AuxiliaryProcess, public ThreadSafeRefCounted<NetworkProcess>, private DownloadManager::Client
 {
     WTF_MAKE_NONCOPYABLE(NetworkProcess);
     WTF_MAKE_TZONE_ALLOCATED(NetworkProcess);
@@ -160,7 +160,7 @@ public:
     using DomainInNeedOfStorageAccess = WebCore::RegistrableDomain;
     using OpenerDomain = WebCore::RegistrableDomain;
 
-    NODELETE static NetworkProcess& singleton();
+    SWIFT_MAIN_ACTOR NODELETE static NetworkProcess& singleton();
     ~NetworkProcess();
     static constexpr WTF::AuxiliaryProcessType processType = WTF::AuxiliaryProcessType::Network;
 
@@ -447,7 +447,7 @@ public:
 
     // Unlike allowsFirstPartyForCookies, this compares the scheme as well as the registrable domain.
     bool allowsFirstPartySite(WebCore::ProcessIdentifier, WebCore::Site) const;
-    bool hostsDomain(WebCore::ProcessIdentifier, const RegistrableDomain&) const;
+    bool hostsDomain(WebCore::ProcessIdentifier, RegistrableDomain) const;
 
     void addAllowedFirstPartyForCookies(WebCore::ProcessIdentifier, WebCore::Site&&, LoadedWebArchive, CompletionHandler<void()>&&);
     void addAllowedFirstPartyDomainForCookies(WebCore::ProcessIdentifier, WebCore::RegistrableDomain&&, LoadedWebArchive, CompletionHandler<void()>&&);
