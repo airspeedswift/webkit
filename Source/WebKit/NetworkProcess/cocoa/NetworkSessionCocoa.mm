@@ -1518,7 +1518,7 @@ CheckedRef<SessionWrapper> SessionSet::isolatedSession(WebCore::StoredCredential
     return sessionWrapper;
 }
 
-bool NetworkSessionCocoa::hasIsolatedSession(const WebCore::RegistrableDomain& domain) const
+bool NetworkSessionCocoa::hasIsolatedSession(WebCore::RegistrableDomain domain) const
 {
     if (m_defaultSessionSet->isolatedSessions.contains(domain))
         return true;
@@ -1597,7 +1597,7 @@ HashSet<WebCore::SecurityOriginData> NetworkSessionCocoa::originsWithCredentials
     return origins;
 }
 
-void NetworkSessionCocoa::removeCredentialsForOrigins(const Vector<WebCore::SecurityOriginData>& origins)
+void NetworkSessionCocoa::removeCredentialsForOrigins(Vector<WebCore::SecurityOriginData> origins)
 {
     RetainPtr credentialStorage = nsCredentialStorage();
     if (!credentialStorage)
@@ -1716,7 +1716,7 @@ bool NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(const WebCore::Res
     return request.firstPartyForCookies().protocolIsFile();
 }
 
-RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdentifier webPageProxyID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, NetworkSocketChannel& channel, const WebCore::ResourceRequest& originalRequest, const String& protocol, const WebCore::ClientOrigin& clientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByWorker isInitiatedByWorker)
+RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdentifier webPageProxyID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, NetworkSocketChannel& channel, WebCore::ResourceRequest originalRequest, String protocol, WebCore::ClientOrigin clientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByWorker isInitiatedByWorker)
 {
     auto request = originalRequest;
     if (WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty() && !allowsLegacyCookieAccessFromFileURL(request))
@@ -2010,7 +2010,7 @@ void NetworkSessionCocoa::donateToSKAdNetwork(WebCore::PrivateClickMeasurement&&
     protect(NetworkProcess::singleton())->broadcastConsoleMessage(sessionID(), MessageSource::PrivateClickMeasurement, MessageLevel::Debug, debugString);
 }
 
-void NetworkSessionCocoa::deleteAlternativeServicesForHostNames(const Vector<String>& hosts)
+void NetworkSessionCocoa::deleteAlternativeServicesForHostNames(Vector<String> hosts)
 {
 #if HAVE(ALTERNATIVE_SERVICE)
     RetainPtr<_NSHTTPAlternativeServicesStorage> storage = m_defaultSessionSet->sessionWithCredentialStorage->session.get().configuration._alternativeServicesStorage;

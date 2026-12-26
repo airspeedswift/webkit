@@ -120,10 +120,10 @@ public:
     bool isInvalidated() const { return m_isInvalidated; }
     virtual bool shouldLogCookieInformation() const { return false; }
     virtual Vector<WebCore::SecurityOriginData> hostNamesWithAlternativeServices() const { return { }; }
-    virtual void deleteAlternativeServicesForHostNames(const Vector<String>&) { }
+    virtual void deleteAlternativeServicesForHostNames(Vector<String>) { }
     virtual void clearAlternativeServices(WallTime) { }
     virtual HashSet<WebCore::SecurityOriginData> originsWithCredentials() { return { }; }
-    virtual void removeCredentialsForOrigins(const Vector<WebCore::SecurityOriginData>&) { }
+    virtual void removeCredentialsForOrigins(Vector<WebCore::SecurityOriginData>) { }
     virtual void clearCredentials(WallTime) { }
     void loadImageForDecoding(WebCore::ResourceRequest&&, WebPageProxyIdentifier, size_t, CompletionHandler<void(std::expected<Ref<WebCore::FragmentedSharedBuffer>, WebCore::ResourceError>&&)>&&);
 
@@ -152,7 +152,7 @@ public:
     void registrableDomainsWithWebsiteData(OptionSet<WebsiteDataType>, CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>&&);
     bool enableResourceLoadStatisticsLogTestingEvent() const { return m_enableResourceLoadStatisticsLogTestingEvent; }
     void setResourceLoadStatisticsLogTestingEvent(bool log) { m_enableResourceLoadStatisticsLogTestingEvent = log; }
-    virtual bool hasIsolatedSession(const WebCore::RegistrableDomain&) const { return false; }
+    virtual bool hasIsolatedSession(WebCore::RegistrableDomain) const { return false; }
     virtual void clearIsolatedSessions() { }
     NODELETE void setShouldDowngradeReferrerForTesting(bool);
     NODELETE bool shouldDowngradeReferrer() const;
@@ -242,7 +242,7 @@ public:
     NODELETE PrefetchCache& prefetchCache() LIFETIME_BOUND;
 #endif
 
-    virtual RefPtr<WebSocketTask> createWebSocketTask(WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, NetworkSocketChannel&, const WebCore::ResourceRequest&, const String& protocol, const WebCore::ClientOrigin&, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
+    virtual RefPtr<WebSocketTask> createWebSocketTask(WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, NetworkSocketChannel&, WebCore::ResourceRequest, String protocol, WebCore::ClientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
     virtual void removeWebSocketTask(WebSocketTask&) { }
     virtual void addWebSocketTask(WebSocketTask&) { }
 
