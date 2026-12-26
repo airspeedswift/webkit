@@ -44,7 +44,7 @@ enum class ThirdPartyCookieBlockingDecision : uint8_t;
 
 namespace WebKit {
 
-class NetworkTaskCocoa {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkTaskCocoa.swift") NetworkTaskCocoa {
 public:
     virtual ~NetworkTaskCocoa() = default;
 
