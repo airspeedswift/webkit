@@ -505,6 +505,7 @@
 #include "APIUserStyleSheet.h"
 #include "DownloadProxy.h"
 #include "DownloadProxyMap.h"
+#include "DownloadProxyMessages.h"
 #include "InjectUserScriptImmediately.h"
 #include "ProcessLauncher.h"
 #include "ServiceWorkerNotificationHandler.h"
