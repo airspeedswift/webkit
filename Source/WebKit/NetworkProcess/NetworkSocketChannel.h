@@ -59,14 +59,14 @@ class NetworkConnectionToWebProcess;
 class NetworkProcess;
 class NetworkSession;
 
-class NetworkSocketChannel : public IPC::MessageSender, public IPC::MessageReceiver, public RefCounted<NetworkSocketChannel> {
+class SWIFT_NONSENDABLE SWIFT_PRIVATE_FILEID("WebKit/WebSocketTask.swift") NetworkSocketChannel : public IPC::MessageSender, public IPC::MessageReceiver, public RefCounted<NetworkSocketChannel> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSocketChannel);
 public:
     static RefPtr<NetworkSocketChannel> create(NetworkConnectionToWebProcess&, PAL::SessionID, const WebCore::ResourceRequest&, const String& protocol, WebCore::WebSocketIdentifier, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, const WebCore::ClientOrigin&, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
     ~NetworkSocketChannel();
 
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&);
 
@@ -108,6 +108,18 @@ private:
     String m_errorMessage;
     std::optional<std::pair<unsigned short, String>> m_closeInfo;
     WebPageProxyIdentifier m_webPageProxyID;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkSocketChannel, derefNetworkSocketChannel);
 
 } // namespace WebKit
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+SWIFT_UNSAFE inline void refNetworkSocketChannel(WebKit::NetworkSocketChannel* WTF_NONNULL channel)
+{
+    channel->ref();
+}
+
+SWIFT_UNSAFE inline void derefNetworkSocketChannel(WebKit::NetworkSocketChannel* WTF_NONNULL channel)
+{
+    channel->deref();
+}
+#endif
