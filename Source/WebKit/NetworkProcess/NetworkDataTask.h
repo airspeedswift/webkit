@@ -164,6 +164,10 @@ public:
     size_t bytesTransferredOverNetwork() const { return m_bytesTransferredOverNetwork; }
 
     bool hasPendingStreamBody() const;
+    String authenticationUser() const { return m_user; }
+    String authenticationPassword() const { return m_password; }
+    WebCore::Credential initialCredential() const { return m_initialCredential; }
+    String storedSuggestedFilename() const { return m_suggestedFilename; }
 
 protected:
     NetworkDataTask(NetworkSession&, NetworkDataTaskClient&, const WebCore::ResourceRequest&, WebCore::StoredCredentialsPolicy, bool shouldClearReferrerOnHTTPSToHTTPRedirect, bool dataTaskIsForMainFrameNavigation, bool isInitiatedByWorker);
