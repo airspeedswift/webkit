@@ -130,7 +130,7 @@ def matches_bundle(item, bundle_filter):
 # LegacyPopulateFromEmptyConstructor - instead of calling a constructor with the members, call the empty constructor then insert the members one at a time.
 # OptionSet - for enum classes, instead of only allowing deserialization of the exact values, allow deserialization of any bit combination of the values.
 # RValue - serializer takes an rvalue reference, instead of an lvalue.
-# Swift - also generate a Swift form of this struct, class, enum class or Variant using statement into IPCTypes in GeneratedSerializers.swift, for messages whose Swift receivers take Swift types. A RefCounted class becomes a final class, other structs and classes become structs. Enum values must be numbered in declaration order (bits in declaration order for an OptionSet), or each give its number, as Name = 180, which the generated C++ checks. A bool enum class must list its two values. A class serialized as its subclasses becomes an enum with a case for each, which each need a Swift form. Not supported together with CreateUsing, whose function may check values that Swift would not, unless SwiftCreateUsing says what Swift does instead.
+# Swift - also generate a Swift form of this struct, class, enum class or Variant using statement into IPCTypes in GeneratedSerializers.swift, for messages whose Swift receivers take Swift types. A RefCounted class becomes a final class, other structs and classes become structs. Enum values must be numbered in declaration order (bits in declaration order for an OptionSet), or each give its number, as Name = 180 (a single bit for an OptionSet value, as Name = 4), which the generated C++ checks. A bool enum class must list its two values. A class serialized as its subclasses becomes an enum with a case for each, which each need a Swift form. Not supported together with CreateUsing, whose function may check values that Swift would not, unless SwiftCreateUsing says what Swift does instead.
 # SwiftCreateUsing=Memberwise - with Swift and CreateUsing: the CreateUsing function only builds the type from its members and checks nothing, so the Swift form's memberwise initializer is the same construction.
 # WebKitPlatform - put serializer into a file built as part of WebKitPlatform
 # CustomEncoder - Only generate the decoder, not the encoder.
@@ -3144,8 +3144,19 @@ def swift_enum_numbers(enum, context):
         return list(range(len(values)))
     if any(number is None for number in given):
         raise Exception(f'{context}: either every value of an enum marked [Swift] gives its number, or none does.')
-    if enum.is_option_set() or enum.underlying_type == 'bool':
-        raise Exception(f'{context}: the values of an OptionSet or a bool enum marked [Swift] cannot give their numbers.')
+    if enum.underlying_type == 'bool':
+        raise Exception(f'{context}: the values of a bool enum marked [Swift] cannot give their numbers.')
+    if enum.is_option_set():
+        # An OptionSet's values are single bits, as C++ numbers them; Swift's value is 1 << index of the bit each gives.
+        if any(number <= 0 or number & (number - 1) for number in given):
+            raise Exception(f'{context}: the value of each value of an OptionSet marked [Swift] must be a single bit.')
+        if len(set(given)) != len(given):
+            raise Exception(f'{context}: more than one of its values has the same number.')
+        swift_type = swift_types.swift_type_and_coder(enum.underlying_type)[0]
+        bits = int(re.search(r'\d+', swift_type).group(0))
+        if any(number.bit_length() > bits for number in given):
+            raise Exception(f'{context}: the number of one of its values does not fit in {enum.underlying_type}.')
+        return [number.bit_length() - 1 for number in given]
     if len(set(given)) != len(given):
         raise Exception(f'{context}: more than one of its values has the same number.')
     swift_type = swift_types.swift_type_and_coder(enum.underlying_type)[0]

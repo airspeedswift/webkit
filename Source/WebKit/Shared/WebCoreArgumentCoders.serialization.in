@@ -6155,9 +6155,9 @@ enum class WebCore::ContextMenuContextType : uint8_t {
 #endif
 
 header: <WebCore/CrossSiteNavigationDataTransfer.h>
-[OptionSet] enum class WebCore::CrossSiteNavigationDataTransferFlag : uint8_t {
-    DestinationLinkDecoration,
-    ReferrerLinkDecoration
+[OptionSet, Swift] enum class WebCore::CrossSiteNavigationDataTransferFlag : uint8_t {
+    DestinationLinkDecoration = 2,
+    ReferrerLinkDecoration = 4
 };
 
 header: <WebCore/ScrollingCoordinatorTypes.h>

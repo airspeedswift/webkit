@@ -588,10 +588,16 @@ struct WebKit::NotSwift {
 }
 ''', r'the number of one of its values does not fit in int8_t')
         self.assertGenerationFails('''
-[Swift, OptionSet] enum class WebKit::E : uint8_t {
-    A = 1,
+[Swift] enum class WebKit::E : bool {
+    No = 0,
+    Yes = 1,
 }
-''', r'the values of an OptionSet or a bool enum marked \[Swift\] cannot give their numbers')
+''', r'the values of a bool enum marked \[Swift\] cannot give their numbers')
+        self.assertGenerationFails('''
+[Swift, OptionSet] enum class WebKit::E : uint8_t {
+    A = 3,
+}
+''', r'the value of each value of an OptionSet marked \[Swift\] must be a single bit')
         self.assertGenerationFails('''
 enum class WebKit::E : uint8_t {
     A = 1,

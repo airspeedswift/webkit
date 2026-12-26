@@ -23,7 +23,8 @@
 [
     ExceptionForEnabledBy,
     DispatchedFrom=Networking,
-    DispatchedTo=UI
+    DispatchedTo=UI,
+    CxxSenders
 ]
 messages -> DownloadProxy {
     DidStart(WebCore::ResourceRequest request, String suggestedFilename)
