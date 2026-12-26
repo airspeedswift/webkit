@@ -318,6 +318,16 @@ def parse(file):
                 if parameter.name == 'succeeded':
                     raise Exception("ERROR: Message %s.%s has a reply parameter named 'succeeded', which its C++ sender's result ('%s') has itself" % (destination, message.name, model.CXX_STREAM_SENDERS_ATTRIBUTE))
         receiver.cxx_stream_senders_destination = cxx_stream_senders_destination
+    for message in messages:
+        if not isinstance(message, model.Message) or not message.has_attribute(model.CXX_SENDER_ATTRIBUTE):
+            continue
+        if receiver.has_attribute(model.STREAM_ATTRIBUTE):
+            raise Exception("ERROR: Message %s.%s has '%s', which is for messages sent on an IPC::Connection" % (destination, message.name, model.CXX_SENDER_ATTRIBUTE))
+        if message.has_attribute(model.SYNCHRONOUS_ATTRIBUTE):
+            raise Exception("ERROR: Message %s.%s has '%s', which is for asynchronous messages" % (destination, message.name, model.CXX_SENDER_ATTRIBUTE))
+        for parameter in message.parameters:
+            if parameter.name in ('connection', 'destinationID', 'completionHandler'):
+                raise Exception("ERROR: Message %s.%s has a parameter named '%s', which its C++ sender ('%s') takes itself" % (destination, message.name, parameter.name, model.CXX_SENDER_ATTRIBUTE))
     if not messages_from:
         receiver.enforce_swift_types_constraints()
     return receiver

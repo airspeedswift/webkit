@@ -98,11 +98,11 @@ messages -> NetworkProcessProxy WantsDispatchMessage {
     GetPaymentCoordinatorEmbeddingUserAgent([CxxDecoded] WebKit::WebPageProxyIdentifier webPageProxyIdentifier) -> (String userAgent) SwiftTypes
 #endif
 
-    DataTaskReceivedChallenge(WebKit::DataTaskIdentifier identifier, WebCore::AuthenticationChallenge challenge) -> (enum:uint8_t WebKit::AuthenticationChallengeDisposition disposition, WebCore::Credential credential)
-    DataTaskWillPerformHTTPRedirection(WebKit::DataTaskIdentifier identifier, WebCore::ResourceResponse response, WebCore::ResourceRequest request) -> (bool allowed)
-    DataTaskDidReceiveResponse(WebKit::DataTaskIdentifier identifier, WebCore::ResourceResponse response) -> (bool allowed)
-    DataTaskDidReceiveData(WebKit::DataTaskIdentifier identifier, std::span<const uint8_t> data)
-    DataTaskDidCompleteWithError(WebKit::DataTaskIdentifier identifier, WebCore::ResourceError error) SentFromCxx
+    DataTaskReceivedChallenge(WebKit::DataTaskIdentifier identifier, WebCore::AuthenticationChallenge challenge) -> (enum:uint8_t WebKit::AuthenticationChallengeDisposition disposition, WebCore::Credential credential) CxxSender
+    DataTaskWillPerformHTTPRedirection(WebKit::DataTaskIdentifier identifier, WebCore::ResourceResponse response, WebCore::ResourceRequest request) -> (bool allowed) CxxSender
+    DataTaskDidReceiveResponse(WebKit::DataTaskIdentifier identifier, WebCore::ResourceResponse response) -> (bool allowed) CxxSender
+    DataTaskDidReceiveData(WebKit::DataTaskIdentifier identifier, std::span<const uint8_t> data) CxxSender
+    DataTaskDidCompleteWithError(WebKit::DataTaskIdentifier identifier, WebCore::ResourceError error) SentFromCxx CxxSender
 
     OpenWindowFromServiceWorker(PAL::SessionID sessionID, String urlString, [CxxDecoded] WebCore::SecurityOriginData serviceWorkerOrigin) -> (std::optional<WebCore::PageIdentifier> newPage) SwiftTypes
     NavigateServiceWorkerClient([CxxDecoded] WebCore::FrameIdentifier frameIdentifier, [CxxDecoded] WebCore::ScriptExecutionContextIdentifier documentIdentifier, [CxxDecoded] URL url) -> (std::optional<WebCore::PageIdentifier> page, std::optional<WebCore::FrameIdentifier> frame) SwiftTypes

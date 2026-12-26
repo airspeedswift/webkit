@@ -29,7 +29,7 @@ from webkit.opaque_ipc_types import opaque_ipc_types
 from webkit.untrusted_origins import unwrap_if_untrusted, unwrap_untrusted
 from webkit import parser
 from webkit import swift_types
-from webkit.model import CXX_SENDERS_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, CXX_DECODED_TAKERS_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender
+from webkit.model import CXX_SENDERS_ATTRIBUTE, CXX_SENDER_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, CXX_DECODED_TAKERS_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender
 
 # The coder generated Swift uses for a [Lent] argument, whose bytes are lent to its handler.
 LENT_BYTES_CODER = 'IPC.LentBytes'
@@ -479,25 +479,45 @@ def cxx_sender_argument(parameter):
 
 
 # For a receiver with 'CxxSenders': a function for each message without a reply whose arguments C++ needn't move, which
-# sends it on the connection, for Swift, which can't name the message classes or call Connection::send().
+# sends it on the connection, for Swift, which can't name the message classes or call Connection::send(). A message
+# with 'CxxSender' gets one whatever the receiver's attributes, and if it has an asynchronous reply its function takes
+# the reply's completion handler, which Swift makes from a closure, and sends the message with sendWithAsyncReply().
 def generate_cxx_senders(receiver):
     result = []
-    if receiver.cxx_senders_enabled_by:
-        result.append('#if ENABLE(%s)\n' % receiver.cxx_senders_enabled_by)
-    for message in receiver.messages:
-        if message.reply_parameters is not None or message.is_async_reply:
+    if receiver.has_attribute(CXX_SENDERS_ATTRIBUTE):
+        result += generate_cxx_senders_for_messages(receiver, [message for message in receiver.messages if not message.has_attribute(CXX_SENDER_ATTRIBUTE)], receiver.cxx_senders_enabled_by)
+    result += generate_cxx_senders_for_messages(receiver, [message for message in receiver.messages if message.has_attribute(CXX_SENDER_ATTRIBUTE)], None)
+    return result
+
+
+def generate_cxx_senders_for_messages(receiver, messages, enabled_by):
+    result = []
+    if not messages:
+        return result
+    if enabled_by:
+        result.append('#if ENABLE(%s)\n' % enabled_by)
+    for message in messages:
+        if message.is_async_reply:
+            continue
+        if message.reply_parameters is not None and not message.has_attribute(CXX_SENDER_ATTRIBUTE):
             continue
         if any(type_must_be_moved(unwrap_if_untrusted(parameter.type)) for parameter in message.parameters):
             continue
         parameters = ['IPC::Connection& connection', 'uint64_t destinationID'] + [cxx_sender_parameter(x) for x in message.parameters]
+        arguments = '%s(%s)' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters]))
+        if message.reply_parameters is not None:
+            parameters.append('CompletionHandler<void(%s)>&& completionHandler' % ', '.join([function_parameter_type(x.type, x.kind, True) for x in message.reply_parameters]))
         sender = []
         sender.append('inline void send%s(%s)\n' % (message.name, ', '.join(parameters)))
         sender.append('{\n')
-        sender.append('    connection.send(%s(%s), destinationID);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
+        if message.reply_parameters is not None:
+            sender.append('    connection.sendWithAsyncReply(%s, WTF::move(completionHandler), destinationID);\n' % arguments)
+        else:
+            sender.append('    connection.send(%s, destinationID);\n' % arguments)
         sender.append('}\n')
         result.append(surround_in_condition(''.join(sender), message.condition))
         result.append('\n')
-    if receiver.cxx_senders_enabled_by:
+    if enabled_by:
         result.append('#endif\n')
     return result
 
@@ -1770,8 +1790,7 @@ def generate_messages_header(receiver):
     result.append('\n')
     result.append('\n'.join([message_to_struct_declaration(receiver, x) for x in receiver.messages]))
     result.append('\n')
-    if receiver.has_attribute(CXX_SENDERS_ATTRIBUTE):
-        result += generate_cxx_senders(receiver)
+    result += generate_cxx_senders(receiver)
     if receiver.cxx_stream_senders_destination:
         result += generate_cxx_stream_senders(receiver)
     result.append('} // namespace %s\n} // namespace Messages\n' % receiver.name)

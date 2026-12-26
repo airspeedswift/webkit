@@ -571,6 +571,46 @@ messages -> TestReceiver Stream {
         self.assertNotIn('sendView', view_header)
         self.assertIn('sendOwned', view_header)
 
+    def test_cxx_sender(self):
+        receiver = parser.parse(io.StringIO("""
+[
+    ExceptionForEnabledBy,
+    ExceptionForDispatchedFrom,
+    ExceptionForDispatchedTo
+]
+messages -> TestReceiver {
+    PlainMessage(double value, String name)
+    MarkedMessage(double value) CxxSender
+    ReplyMessage(uint32_t value, String name) -> (bool reply) CxxSender
+    TwoReplyMessage(uint32_t value) -> (bool flag, String name) CxxSender
+    EmptyReplyMessage() -> () CxxSender
+    UnmarkedReplyMessage(uint32_t value) -> (bool reply)
+#if HAVE(FEATURE)
+    ConditionalReplyMessage(bool flag) -> (bool reply) CxxSender
+#endif
+}
+"""))
+        header = messages.generate_messages_header(receiver)
+        self.assertIn('inline void sendMarkedMessage(IPC::Connection& connection, uint64_t destinationID, double value)\n{\n    connection.send(MarkedMessage(value), destinationID);\n}\n', header)
+        self.assertIn('inline void sendReplyMessage(IPC::Connection& connection, uint64_t destinationID, uint32_t value, const String& name, CompletionHandler<void(bool)>&& completionHandler)\n{\n    connection.sendWithAsyncReply(ReplyMessage(value, name), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertIn('inline void sendTwoReplyMessage(IPC::Connection& connection, uint64_t destinationID, uint32_t value, CompletionHandler<void(bool, String&&)>&& completionHandler)\n', header)
+        self.assertIn('inline void sendEmptyReplyMessage(IPC::Connection& connection, uint64_t destinationID, CompletionHandler<void()>&& completionHandler)\n{\n    connection.sendWithAsyncReply(EmptyReplyMessage(), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertIn('#if HAVE(FEATURE)\ninline void sendConditionalReplyMessage(IPC::Connection& connection, uint64_t destinationID, bool flag, CompletionHandler<void(bool)>&& completionHandler)\n', header)
+        self.assertNotIn('sendPlainMessage', header)
+        self.assertNotIn('sendUnmarkedReplyMessage', header)
+        self.assertNotIn('sendReplyMessageReply', header)
+
+        # With 'CxxSenders' too, the marked reply message gets its sender, outside the receiver's ENABLE.
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders=FEATURE]\nmessages -> TestReceiver {\n    EmptyMessage()\n    ReplyMessage() -> (bool reply) CxxSender\n}\n')))
+        self.assertIn('#if ENABLE(FEATURE)\ninline void sendEmptyMessage(IPC::Connection& connection, uint64_t destinationID)\n{\n    connection.send(EmptyMessage(), destinationID);\n}\n\n#endif\ninline void sendReplyMessage(IPC::Connection& connection, uint64_t destinationID, CompletionHandler<void(bool)>&& completionHandler)\n', header)
+
+        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Clash has a parameter named 'completionHandler', which its C\+\+ sender \('CxxSender'\) takes itself"):
+            parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    Clash(uint64_t completionHandler) -> (bool reply) CxxSender\n}\n'))
+        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.SyncMessage has 'CxxSender', which is for asynchronous messages"):
+            parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    SyncMessage(uint64_t value) -> (bool reply) Synchronous CxxSender\n}\n'))
+        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.StreamMessage has 'CxxSender', which is for messages sent on an IPC::Connection"):
+            parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver Stream {\n    StreamMessage(uint64_t value) CxxSender\n}\n'))
+
     def test_swift_state(self):
         def parse(messages_text, receiver_attributes='WorkQueue', attributes=('SwiftImplementation', 'SwiftTypes', 'SwiftState=TestState')):
             return parser.parse(io.StringIO("""
