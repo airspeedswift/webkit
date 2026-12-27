@@ -36,7 +36,7 @@ namespace WebKit {
 class SecItemRequestData;
 class SecItemResponseData;
 
-class SecItemShimProxy final : private IPC::MessageReceiver {
+class SWIFT_IMMORTAL_REFERENCE SecItemShimProxy final : private IPC::MessageReceiver {
     WTF_MAKE_NONCOPYABLE(SecItemShimProxy);
     WTF_MAKE_TZONE_ALLOCATED(SecItemShimProxy);
 public:
