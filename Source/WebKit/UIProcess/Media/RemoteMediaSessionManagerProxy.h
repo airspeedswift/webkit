@@ -69,7 +69,7 @@ struct SharedPreferencesForWebProcess;
 
 using RemoteMediaSessionStateVector = Vector<RemoteMediaSessionState>;
 
-class SWIFT_PRIVATE_FILEID("WebKit/RemoteMediaSessionManagerProxy.swift") RemoteMediaSessionManagerProxy
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_PRIVATE_FILEID("WebKit/RemoteMediaSessionManagerProxy.swift") RemoteMediaSessionManagerProxy
     : public WebCore::REMOTE_MEDIA_SESSION_MANAGER_BASE_CLASS
 #if USE(AUDIO_SESSION)
     , public WebCore::AudioSession
