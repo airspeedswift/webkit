@@ -32,18 +32,43 @@ import simd
 
 // MARK: The IPC types into the backend's
 
-// FIXME: Swift cannot make the bytes of a generic Span of BitwiseCopyable without unsafe, so each element type has its own.
-// nil if empty.
+// FIXME: Swift cannot store the bytes of a generic BitwiseCopyable element without unsafe, so each element type has its own.
+// FIXME: Use Data(copying: elements.bytes) once every supported SDK's Foundation has it.
+// The elements' bytes in memory order; nil if empty.
 private func makeOptionalData(_ elements: Span<UInt8>) -> Data? {
-    elements.isEmpty ? nil : Data(copying: elements.bytes)
+    guard !elements.isEmpty else {
+        return nil
+    }
+    var data = Data(count: elements.count)
+    var destination = data.mutableBytes
+    for index in elements.indices {
+        destination.storeBytes(of: elements[index], toByteOffset: index, as: UInt8.self)
+    }
+    return data
 }
 
 private func makeOptionalData(_ elements: Span<UInt32>) -> Data? {
-    elements.isEmpty ? nil : Data(copying: elements.bytes)
+    guard !elements.isEmpty else {
+        return nil
+    }
+    var data = Data(count: elements.count * 4)
+    var destination = data.mutableBytes
+    for index in elements.indices {
+        destination.storeBytes(of: elements[index], toByteOffset: index * 4, as: UInt32.self)
+    }
+    return data
 }
 
 private func makeOptionalData(_ elements: Span<Float>) -> Data? {
-    elements.isEmpty ? nil : Data(copying: elements.bytes)
+    guard !elements.isEmpty else {
+        return nil
+    }
+    var data = Data(count: elements.count * 4)
+    var destination = data.mutableBytes
+    for index in elements.indices {
+        destination.storeBytes(of: elements[index], toByteOffset: index * 4, as: Float.self)
+    }
+    return data
 }
 
 // FIXME: Swift imports the bytes of a Span of Float4x4 or Float3 as unsafe.
