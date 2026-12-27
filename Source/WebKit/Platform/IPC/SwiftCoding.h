@@ -474,6 +474,9 @@ public:
     }
 
 #ifdef __swift__
+    // Swift's retain, which RefCounted declares only where ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS).
+    SWIFT_UNSAFE void swiftRef() const { this->ref(); }
+
     // Swift's release, which frees with fastFree() as decode() allocates. Unsafe: an extra call frees an object that Swift
     // still uses.
     SWIFT_UNSAFE void swiftDeref() const
