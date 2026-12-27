@@ -111,6 +111,7 @@ extension WebKit.NetworkConnectionToWebProcess {
 
     @cxx
     @implementation
+    @MainActor
     func consumeDownloadAuthorization(_ downloadID: WebKit.DownloadID) -> Bool {
         guard let authorizedProcess = WebKit.NetworkProcess.singleton().authorizedProcessForDownload(downloadID).value
         else {
