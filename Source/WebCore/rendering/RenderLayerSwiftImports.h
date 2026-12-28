@@ -691,7 +691,7 @@ inline void lockScrollingTreeHitTestingAndFlushRootLayer([[maybe_unused]] Scroll
     LayerTreeHitTestLocker layerLocker(RefPtr { scrollingCoordinator });
 #endif
     rootLayer.flushCompositingState(visibleRect);
-#if ENABLE(TREE_DEBUGGING)
+#if ENABLE(TREE_DEBUGGING) && !defined(__swift__)
     if (LogLayers.state == WTFLogChannelState::On) {
         LOG(Layers, "RenderLayerCompositor::flushPendingLayerChanges");
         showGraphicsLayerTree(&rootLayer);
