@@ -177,7 +177,10 @@ WK_NO_STATIC_INITIALIZERS_Production__ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INI
 WK_NO_STATIC_INITIALIZERS_Production_NO_ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS);
 
 WK_DEBUG_LDFLAGS =
-WK_DEBUG_LDFLAGS[config=Debug] = -Wl,-debug_variant
+// At -Onone, Swift code that compares or passes an optional AVFoundation object generically takes its class metadata,
+// which names the class object directly (_OBJC_CLASS_$_AVPlayer, for one) instead of through PAL's soft link; the
+// optimized build has no such reference. So the Debug build links AVFoundation, weakly.
+WK_DEBUG_LDFLAGS[config=Debug] = -Wl,-debug_variant -weak_framework AVFoundation
 
 JSC_SEC_LD_FLAGS[sdk=iphoneos*] = -weak_framework BrowserEngineCore;
 JSC_SEC_LD_FLAGS[sdk=macosx*] = -weak_framework BrowserEngineCore;
