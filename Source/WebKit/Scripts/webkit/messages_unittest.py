@@ -752,9 +752,9 @@ messages -> TestReceiver %s {
         # Both blocks are built under the condition the receiver's Swift implementation is built with.
         enabled = parse_swift_receiver(['ExceptionForEnabledBy', 'SwiftImplementation', 'SwiftReceiverBuildEnabledBy=SWIFT_TEST_CONDITION', 'SwiftTypes', 'CxxDecodedTakers'], text)
         header = messages.generate_messages_header(enabled)
-        self.assertIn('#if ENABLE(SWIFT_TEST_CONDITION)\nnamespace IPC {\n\n#if PLATFORM(COCOA)\nWebKit::CocoaForm takeDecoded(', header)
+        self.assertIn('#if ENABLE(SWIFT_TEST_CONDITION)\nnamespace IPC {\nnamespace CxxDecodedTakers {\nnamespace TestReceiver {\n\n#if PLATFORM(COCOA)\nWebKit::CocoaForm takeDecoded(', header)
         self.assertIn('} // namespace CxxEncodedReplies\n\n#endif // ENABLE(SWIFT_TEST_CONDITION)\n', header)
-        self.assertIn('\n#if ENABLE(SWIFT_TEST_CONDITION)\n\nnamespace IPC {\n', messages.generate_message_handler(enabled))
+        self.assertIn('\n#if ENABLE(SWIFT_TEST_CONDITION)\n\nnamespace IPC {\nnamespace CxxDecodedTakers {\nnamespace TestReceiver {\n', messages.generate_message_handler(enabled))
         self.assertIn('} // namespace CxxEncodedReplies\n\n#endif // ENABLE(SWIFT_TEST_CONDITION)\n', messages.generate_message_handler(enabled))
 
     def test_cxx_decoded_arguments(self):

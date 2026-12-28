@@ -1834,10 +1834,10 @@ def generate_messages_header(receiver):
         if taker_condition:
             result.append('#if ENABLE(%s)\n' % taker_condition)
         if cxx_decoded_taker_types(receiver):
-            result.append('namespace IPC {\n\n')
+            result.append('namespace IPC {\nnamespace CxxDecodedTakers {\nnamespace %s {\n\n' % receiver.name)
             for type, conditions in cxx_decoded_taker_types(receiver):
                 result.append(surround_in_conditions('%s takeDecoded(CxxDecodedArgument<%s>&);\n' % (type, type), conditions))
-            result.append('\n} // namespace IPC\n\n')
+            result.append('\n} // namespace %s\n} // namespace CxxDecodedTakers\n} // namespace IPC\n\n' % receiver.name)
         if cxx_encoded_reply_messages(receiver):
             result.append('namespace CxxEncodedReplies {\nnamespace %s {\n\n' % receiver.name)
             for message in cxx_encoded_reply_messages(receiver):
@@ -3452,11 +3452,11 @@ def generate_message_handler(receiver):
         if taker_condition:
             result.append('\n#if ENABLE(%s)\n' % taker_condition)
         if cxx_decoded_taker_types(receiver):
-            result.append('\nnamespace IPC {\n\n')
+            result.append('\nnamespace IPC {\nnamespace CxxDecodedTakers {\nnamespace %s {\n\n' % receiver.name)
             for type, conditions in cxx_decoded_taker_types(receiver):
                 definition = '%s takeDecoded(CxxDecodedArgument<%s>& argument)\n{\n    auto value = argument.take();\n    RELEASE_ASSERT(value);\n    return WTF::move(*value);\n}\n' % (type, type)
                 result.append(surround_in_conditions(definition, conditions))
-            result.append('\n} // namespace IPC\n')
+            result.append('\n} // namespace %s\n} // namespace CxxDecodedTakers\n} // namespace IPC\n' % receiver.name)
         if cxx_encoded_reply_messages(receiver):
             result.append('\nnamespace CxxEncodedReplies {\nnamespace %s {\n\n' % receiver.name)
             for message in cxx_encoded_reply_messages(receiver):

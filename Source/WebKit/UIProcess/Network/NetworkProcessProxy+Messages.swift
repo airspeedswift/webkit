@@ -26,8 +26,9 @@ import WebKit_Internal
 
 // Swift receiver side of NetworkProcessProxy's messages (the receiver's SwiftImplementation). Each body does what the
 // C++ handler it replaced did (NetworkProcessProxy.cpp at 1aaf47a0), in the same order, with the same reply on every
-// path. Arguments the generator cannot map are IPC::CxxDecodedArgument<T> holders; IPC.takeDecoded(_:) takes each one's
-// value once. A parameter C++ takes by rvalue reference is passed `consuming:`, a CompletionHandler is made from a
+// path. Arguments the generator cannot map are IPC::CxxDecodedArgument<T> holders;
+// IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(_:) takes each one's value once. A parameter C++ takes by rvalue
+// reference is passed `consuming:`, a CompletionHandler is made from a
 // closure or a continuation (`consuming: .init(continuation)`), and a handler the C++ passes on is held in a ~Copyable
 // local. A reply the C++ completion handler sent later is awaited here, so the generated receiver sends the reply when
 // the handler's completion handler would have run.
@@ -98,10 +99,10 @@ extension WebKit.NetworkProcessProxy {
         challengeID: CxxDecodedArguments.NetworkProcessProxy.DidReceiveAuthenticationChallengeChallengeID
     ) {
         let sessionID = PAL.SessionID(sessionID.toUInt64)
-        let pageID = IPC.takeDecoded(pageID)
-        let topOrigin = Optional(fromCxx: IPC.takeDecoded(topOrigin))
-        let coreChallenge = IPC.takeDecoded(challenge)
-        let challengeID = IPC.takeDecoded(challengeID)
+        let pageID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)
+        let topOrigin = Optional(fromCxx: IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(topOrigin))
+        let coreChallenge = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(challenge)
+        let challengeID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(challengeID)
         let authenticationChallenge = WebKit.createAuthenticationChallengeProxy(self, sessionID, consuming: coreChallenge, challengeID)
 
         if let page = WebKit.WebProcessProxy.webPage(pageID) {
@@ -139,7 +140,7 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         pageID: CxxDecodedArguments.NetworkProcessProxy.NegotiatedLegacyTLSPageID
     ) {
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.negotiatedLegacyTLS()
         }
     }
@@ -149,8 +150,8 @@ extension WebKit.NetworkProcessProxy {
         pageID: CxxDecodedArguments.NetworkProcessProxy.DidNegotiateModernTLSPageID,
         url: CxxDecodedArguments.NetworkProcessProxy.DidNegotiateModernTLSUrl
     ) {
-        let url = IPC.takeDecoded(url)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        let url = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(url)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.didNegotiateModernTLS(url)
         }
     }
@@ -160,8 +161,8 @@ extension WebKit.NetworkProcessProxy {
         pageID: CxxDecodedArguments.NetworkProcessProxy.DidBlockLoadToKnownTrackerPageID,
         url: CxxDecodedArguments.NetworkProcessProxy.DidBlockLoadToKnownTrackerUrl
     ) {
-        let url = IPC.takeDecoded(url)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        let url = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(url)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.didBlockLoadToKnownTracker(url)
         }
     }
@@ -170,7 +171,8 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         processIdentifier: CxxDecodedArguments.NetworkProcessProxy.ProcessHasUnresponseServiceWorkerProcessIdentifier
     ) {
-        if let process = WebKit.WebProcessProxy.processForIdentifier(IPC.takeDecoded(processIdentifier)).get() {
+        let processIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(processIdentifier)
+        if let process = WebKit.WebProcessProxy.processForIdentifier(processIdentifier).get() {
             process.endServiceWorkerBackgroundProcessing()
             process.disableRemoteWorkers(WebKit.RemoteWorkerTypeOptionSet(.ServiceWorker))
         }
@@ -185,8 +187,8 @@ extension WebKit.NetworkProcessProxy {
         description: String?,
         shouldSample: CxxDecodedArguments.NetworkProcessProxy.LogDiagnosticMessageShouldSample
     ) {
-        let shouldSample = IPC.takeDecoded(shouldSample)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        let shouldSample = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(shouldSample)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.logDiagnosticMessage(wtfString(message), wtfString(description), shouldSample)
         }
     }
@@ -199,8 +201,8 @@ extension WebKit.NetworkProcessProxy {
         result: UInt32,
         shouldSample: CxxDecodedArguments.NetworkProcessProxy.LogDiagnosticMessageWithResultShouldSample
     ) {
-        let shouldSample = IPC.takeDecoded(shouldSample)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        let shouldSample = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(shouldSample)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.logDiagnosticMessageWithResult(wtfString(message), wtfString(description), result, shouldSample)
         }
     }
@@ -214,8 +216,8 @@ extension WebKit.NetworkProcessProxy {
         significantFigures: UInt32,
         shouldSample: CxxDecodedArguments.NetworkProcessProxy.LogDiagnosticMessageWithValueShouldSample
     ) {
-        let shouldSample = IPC.takeDecoded(shouldSample)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) {
+        let shouldSample = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(shouldSample)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) {
             page.logDiagnosticMessageWithValue(wtfString(message), wtfString(description), value, significantFigures, shouldSample)
         }
     }
@@ -239,11 +241,11 @@ extension WebKit.NetworkProcessProxy {
         organizationStorageAccessPromptQuirk: CxxDecodedArguments.NetworkProcessProxy
             .RequestStorageAccessConfirmOrganizationStorageAccessPromptQuirk
     ) async -> Bool {
-        let frameID = IPC.takeDecoded(frameID)
-        let subFrameDomain = IPC.takeDecoded(subFrameDomain)
-        let topFrameDomain = IPC.takeDecoded(topFrameDomain)
-        let quirk = IPC.takeDecoded(organizationStorageAccessPromptQuirk)
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageID)) else {
+        let frameID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(frameID)
+        let subFrameDomain = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(subFrameDomain)
+        let topFrameDomain = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(topFrameDomain)
+        let quirk = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(organizationStorageAccessPromptQuirk)
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)) else {
             return false
         }
         return await withCheckedContinuation { continuation in
@@ -258,9 +260,9 @@ extension WebKit.NetworkProcessProxy {
         fetchOptions: CxxDecodedArguments.NetworkProcessProxy.DeleteWebsiteDataInUIProcessForRegistrableDomainsFetchOptions,
         domains: CxxDecodedArguments.NetworkProcessProxy.DeleteWebsiteDataInUIProcessForRegistrableDomainsDomains
     ) async -> IPCTypes.HashSetInWireOrder<IPCTypes.RegistrableDomain> {
-        let dataTypes = IPC.takeDecoded(dataTypes)
-        let fetchOptions = IPC.takeDecoded(fetchOptions)
-        let domains = IPC.takeDecoded(domains)
+        let dataTypes = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(dataTypes)
+        let fetchOptions = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(fetchOptions)
+        let domains = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(domains)
         guard let websiteDataStore = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)),
             !dataTypes.isEmpty(), !domains.isEmpty()
         else {
@@ -290,7 +292,7 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         pageID: CxxDecodedArguments.NetworkProcessProxy.DidCommitCrossSiteLoadWithDataTransferFromPrevalentResourcePageID
     ) {
-        let pageID = IPC.takeDecoded(pageID)
+        let pageID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)
         guard canSendMessage() else {
             return
         }
@@ -303,7 +305,7 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         domains: CxxDecodedArguments.NetworkProcessProxy.SetDomainsWithUserInteractionDomains
     ) {
-        let domains = IPC.takeDecoded(domains)
+        let domains = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(domains)
         let processPools = WebKit.WebProcessPool.allProcessPools()
         for processPool in processPools {
             processPool.ptr().setDomainsWithUserInteraction(consuming: domains)
@@ -316,9 +318,11 @@ extension WebKit.NetworkProcessProxy {
         topFrameDomain: CxxDecodedArguments.NetworkProcessProxy.DidGrantPageLevelStorageAccessTopFrameDomain,
         subFrameDomain: CxxDecodedArguments.NetworkProcessProxy.DidGrantPageLevelStorageAccessSubFrameDomain
     ) {
-        let topFrameDomain = IPC.takeDecoded(topFrameDomain)
-        let subFrameDomain = IPC.takeDecoded(subFrameDomain)
-        if let page = WebKit.WebPageProxy.fromIdentifier(WebKit.OptionalWebPageProxyIdentifier(IPC.takeDecoded(pageID))) {
+        let topFrameDomain = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(topFrameDomain)
+        let subFrameDomain = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(subFrameDomain)
+        if let page = WebKit.WebPageProxy.fromIdentifier(
+            WebKit.OptionalWebPageProxyIdentifier(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID))
+        ) {
             page.addDomainWithPageLevelStorageAccess(topFrameDomain, subFrameDomain)
         }
     }
@@ -327,7 +331,7 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         domains: CxxDecodedArguments.NetworkProcessProxy.SetDomainsWithCrossPageStorageAccessDomains
     ) async {
-        let domains = IPC.takeDecoded(domains)
+        let domains = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(domains)
         // The reply goes when every process pool has called back, as the C++ CallbackAggregator completed it.
         await withCheckedContinuation { continuation in
             let callbackAggregator = LastReleaseCompletion(continuation)
@@ -347,8 +351,9 @@ extension WebKit.NetworkProcessProxy {
         webProcessIdentifier: CxxDecodedArguments.NetworkProcessProxy.TerminateWebProcessWebProcessIdentifier,
         invalidMessageName: CxxDecodedArguments.NetworkProcessProxy.TerminateWebProcessInvalidMessageName
     ) {
-        let invalidMessageName = IPC.takeDecoded(invalidMessageName)
-        if let process = WebKit.WebProcessProxy.processForIdentifier(IPC.takeDecoded(webProcessIdentifier)).get() {
+        let invalidMessageName = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(invalidMessageName)
+        let webProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(webProcessIdentifier)
+        if let process = WebKit.WebProcessProxy.processForIdentifier(webProcessIdentifier).get() {
             process.requestTermination(.RequestedByNetworkProcess, WebKit.OptionalMessageName(invalidMessageName))
         }
     }
@@ -358,7 +363,8 @@ extension WebKit.NetworkProcessProxy {
         serviceWorkerProcessIdentifier: CxxDecodedArguments.NetworkProcessProxy
             .StartServiceWorkerBackgroundProcessingServiceWorkerProcessIdentifier
     ) {
-        if let process = WebKit.WebProcessProxy.processForIdentifier(IPC.takeDecoded(serviceWorkerProcessIdentifier)).get() {
+        let serviceWorkerProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serviceWorkerProcessIdentifier)
+        if let process = WebKit.WebProcessProxy.processForIdentifier(serviceWorkerProcessIdentifier).get() {
             process.startServiceWorkerBackgroundProcessing()
         }
     }
@@ -368,7 +374,8 @@ extension WebKit.NetworkProcessProxy {
         serviceWorkerProcessIdentifier: CxxDecodedArguments.NetworkProcessProxy
             .EndServiceWorkerBackgroundProcessingServiceWorkerProcessIdentifier
     ) {
-        if let process = WebKit.WebProcessProxy.processForIdentifier(IPC.takeDecoded(serviceWorkerProcessIdentifier)).get() {
+        let serviceWorkerProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serviceWorkerProcessIdentifier)
+        if let process = WebKit.WebProcessProxy.processForIdentifier(serviceWorkerProcessIdentifier).get() {
             process.endServiceWorkerBackgroundProcessing()
         }
     }
@@ -396,7 +403,7 @@ extension WebKit.NetworkProcessProxy {
         backgroundFetchIdentifier: String?,
         change: CxxDecodedArguments.NetworkProcessProxy.NotifyBackgroundFetchChangeChange
     ) {
-        let change = IPC.takeDecoded(change)
+        let change = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(change)
         if let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) {
             client(of: store).notifyBackgroundFetchChange(wtfString(backgroundFetchIdentifier), change)
         }
@@ -414,11 +421,11 @@ extension WebKit.NetworkProcessProxy {
         workerCrossOriginEmbedderPolicy: CxxDecodedArguments.NetworkProcessProxy
             .EstablishRemoteWorkerContextConnectionToNetworkProcessWorkerCrossOriginEmbedderPolicy
     ) async -> IPCTypes.ProcessIdentifier? {
-        let workerType = IPC.takeDecoded(workerType)
-        let site = IPC.takeDecoded(site)
-        let requestingProcessIdentifier = IPC.takeDecoded(requestingProcessIdentifier)
-        let serviceWorkerPageIdentifier = IPC.takeDecoded(serviceWorkerPageIdentifier)
-        let workerCrossOriginEmbedderPolicy = IPC.takeDecoded(workerCrossOriginEmbedderPolicy)
+        let workerType = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(workerType)
+        let site = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(site)
+        let requestingProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(requestingProcessIdentifier)
+        let serviceWorkerPageIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serviceWorkerPageIdentifier)
+        let workerCrossOriginEmbedderPolicy = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(workerCrossOriginEmbedderPolicy)
         let sessionID = PAL.SessionID(sessionID.toUInt64)
         let process: UInt64 = await withCheckedContinuation { continuation in
             WebKit.WebProcessPool.establishRemoteWorkerContextConnectionToNetworkProcess(
@@ -439,8 +446,9 @@ extension WebKit.NetworkProcessProxy {
         workerType: CxxDecodedArguments.NetworkProcessProxy.RemoteWorkerContextConnectionNoLongerNeededWorkerType,
         identifier: CxxDecodedArguments.NetworkProcessProxy.RemoteWorkerContextConnectionNoLongerNeededIdentifier
     ) {
-        let workerType = IPC.takeDecoded(workerType)
-        if let process = WebKit.WebProcessProxy.processForIdentifier(IPC.takeDecoded(identifier)).get() {
+        let workerType = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(workerType)
+        let identifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(identifier)
+        if let process = WebKit.WebProcessProxy.processForIdentifier(identifier).get() {
             process.disableRemoteWorkers(WebKit.RemoteWorkerTypeOptionSet(workerType))
         }
     }
@@ -452,9 +460,9 @@ extension WebKit.NetworkProcessProxy {
         remoteWorkerProcessIdentifier: CxxDecodedArguments.NetworkProcessProxy
             .RegisterRemoteWorkerClientProcessRemoteWorkerProcessIdentifier
     ) {
-        let workerType = IPC.takeDecoded(workerType)
-        let clientProcessIdentifier = IPC.takeDecoded(clientProcessIdentifier)
-        let remoteWorkerProcessIdentifier = IPC.takeDecoded(remoteWorkerProcessIdentifier)
+        let workerType = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(workerType)
+        let clientProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(clientProcessIdentifier)
+        let remoteWorkerProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(remoteWorkerProcessIdentifier)
         let kind = workerType == .ServiceWorker ? "service" : "shared"
         WebKit.LogChannel.Worker().releaseLog
             .log(
@@ -479,9 +487,9 @@ extension WebKit.NetworkProcessProxy {
         remoteWorkerProcessIdentifier: CxxDecodedArguments.NetworkProcessProxy
             .UnregisterRemoteWorkerClientProcessRemoteWorkerProcessIdentifier
     ) {
-        let workerType = IPC.takeDecoded(workerType)
-        let clientProcessIdentifier = IPC.takeDecoded(clientProcessIdentifier)
-        let remoteWorkerProcessIdentifier = IPC.takeDecoded(remoteWorkerProcessIdentifier)
+        let workerType = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(workerType)
+        let clientProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(clientProcessIdentifier)
+        let remoteWorkerProcessIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(remoteWorkerProcessIdentifier)
         let kind = workerType == .ServiceWorker ? "service" : "shared"
         WebKit.LogChannel.Worker().releaseLog
             .log(
@@ -509,7 +517,7 @@ extension WebKit.NetworkProcessProxy {
         spaceRequested: UInt64
     ) {
         let sessionID = PAL.SessionID(sessionID.toUInt64)
-        let identifier = IPC.takeDecoded(identifier)
+        let identifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(identifier)
         let weakThis = WebKit.WeakPtrNetworkProcessProxy(self, .Yes)
         requestStorageSpace(
             sessionID,
@@ -532,10 +540,10 @@ extension WebKit.NetworkProcessProxy {
         request: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidSendRequestRequest,
         httpBody: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidSendRequestHttpBody
     ) {
-        let loadInfo = IPC.takeDecoded(resourceLoadInfo)
-        var request = IPC.takeDecoded(request)
-        let httpBody = Optional(fromCxx: IPC.takeDecoded(httpBody))
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageIdentifier)) else {
+        let loadInfo = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceLoadInfo)
+        var request = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(request)
+        let httpBody = Optional(fromCxx: IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(httpBody))
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)) else {
             return
         }
         if var httpBody {
@@ -551,10 +559,10 @@ extension WebKit.NetworkProcessProxy {
         resourceResponse: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidPerformHTTPRedirectionResourceResponse,
         request: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidPerformHTTPRedirectionRequest
     ) {
-        let loadInfo = IPC.takeDecoded(resourceLoadInfo)
-        let response = IPC.takeDecoded(resourceResponse)
-        let request = IPC.takeDecoded(request)
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageIdentifier)) else {
+        let loadInfo = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceLoadInfo)
+        let response = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceResponse)
+        let request = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(request)
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)) else {
             return
         }
         page.resourceLoadDidPerformHTTPRedirection(consuming: loadInfo, consuming: response, consuming: request)
@@ -566,9 +574,9 @@ extension WebKit.NetworkProcessProxy {
         resourceLoadInfo: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidReceiveChallengeResourceLoadInfo,
         challenge: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidReceiveChallengeChallenge
     ) {
-        let loadInfo = IPC.takeDecoded(resourceLoadInfo)
-        let challenge = IPC.takeDecoded(challenge)
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageIdentifier)) else {
+        let loadInfo = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceLoadInfo)
+        let challenge = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(challenge)
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)) else {
             return
         }
         page.resourceLoadDidReceiveChallenge(consuming: loadInfo, consuming: challenge)
@@ -580,9 +588,9 @@ extension WebKit.NetworkProcessProxy {
         resourceLoadInfo: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidReceiveResponseResourceLoadInfo,
         response: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidReceiveResponseResponse
     ) {
-        let loadInfo = IPC.takeDecoded(resourceLoadInfo)
-        let response = IPC.takeDecoded(response)
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageIdentifier)) else {
+        let loadInfo = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceLoadInfo)
+        let response = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(response)
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)) else {
             return
         }
         page.resourceLoadDidReceiveResponse(consuming: loadInfo, consuming: response)
@@ -595,10 +603,10 @@ extension WebKit.NetworkProcessProxy {
         response: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidCompleteWithErrorResponse,
         error: CxxDecodedArguments.NetworkProcessProxy.ResourceLoadDidCompleteWithErrorError
     ) {
-        let loadInfo = IPC.takeDecoded(resourceLoadInfo)
-        let response = IPC.takeDecoded(response)
-        let error = IPC.takeDecoded(error)
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(pageIdentifier)) else {
+        let loadInfo = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceLoadInfo)
+        let response = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(response)
+        let error = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(error)
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)) else {
             return
         }
         page.resourceLoadDidCompleteWithError(consuming: loadInfo, consuming: response, consuming: error)
@@ -610,7 +618,7 @@ extension WebKit.NetworkProcessProxy {
         wasAllowed: Bool,
         resourceURL: CxxDecodedArguments.NetworkProcessProxy.DidAllowPrivateTokenUsageByThirdPartyForTestingResourceURL
     ) {
-        let resourceURL = IPC.takeDecoded(resourceURL)
+        let resourceURL = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(resourceURL)
         if let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) {
             store.didAllowPrivateTokenUsageByThirdPartyForTesting(wasAllowed, consuming: resourceURL)
         }
@@ -623,8 +631,8 @@ extension WebKit.NetworkProcessProxy {
         origin: WebCore.ClientOrigin,
         addressSpace: CxxDecodedArguments.NetworkProcessProxy.RequestLocalNetworkAccessPermissionAddressSpace
     ) async -> IPCTypes.PermissionState {
-        let pageID = IPC.takeDecoded(pageID)
-        let addressSpace = IPC.takeDecoded(addressSpace)
+        let pageID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)
+        let addressSpace = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(addressSpace)
         guard let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) else {
             return .denied
         }
@@ -646,8 +654,8 @@ extension WebKit.NetworkProcessProxy {
         origin: WebCore.ClientOrigin,
         addressSpace: CxxDecodedArguments.NetworkProcessProxy.QueryLocalNetworkAccessPermissionAddressSpace
     ) async -> IPCTypes.PermissionState? {
-        let pageID = IPC.takeDecoded(pageID)
-        let addressSpace = IPC.takeDecoded(addressSpace)
+        let pageID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageID)
+        let addressSpace = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(addressSpace)
         guard let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) else {
             return .prompt
         }
@@ -676,14 +684,14 @@ extension WebKit.NetworkProcessProxy {
             .ConsiderProcessSwapForNavigationResponseOriginalNavigationStartTime,
         reply: consuming NetworkProcessProxyConsiderProcessSwapForNavigationResponseReply
     ) {
-        let pageID = IPC.takeDecoded(pageIdentifier)
-        let navigationID = IPC.takeDecoded(navigationID)
-        let decision = IPC.takeDecoded(browsingContextGroupSwitchDecision)
-        let reason = IPC.takeDecoded(reason)
-        let response = IPC.takeDecoded(response)
-        let loadingWebProcess = IPC.takeDecoded(loadingWebProcess)
-        let existingLoad = IPC.takeDecoded(existingNetworkResourceLoadIdentifierToResume)
-        let startTime = IPC.takeDecoded(originalNavigationStartTime)
+        let pageID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(pageIdentifier)
+        let navigationID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(navigationID)
+        let decision = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(browsingContextGroupSwitchDecision)
+        let reason = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(reason)
+        let response = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(response)
+        let loadingWebProcess = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(loadingWebProcess)
+        let existingLoad = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(existingNetworkResourceLoadIdentifierToResume)
+        let startTime = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(originalNavigationStartTime)
         let navigationRaw = navigationID.objectValue().toUInt64()
         WebKit.LogChannel.ProcessSwapping().releaseLog
             .log(
@@ -752,7 +760,7 @@ extension WebKit.NetworkProcessProxy {
         connection: IPC.Connection,
         webPageProxyIdentifier: CxxDecodedArguments.NetworkProcessProxy.GetPaymentCoordinatorEmbeddingUserAgentWebPageProxyIdentifier
     ) -> WTF.String? {
-        guard let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(webPageProxyIdentifier)) else {
+        guard let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(webPageProxyIdentifier)) else {
             return WebKit.WebPageProxy.standardUserAgent()
         }
         return page.userAgent()
@@ -765,7 +773,7 @@ extension WebKit.NetworkProcessProxy {
         urlString: String?,
         serviceWorkerOrigin: CxxDecodedArguments.NetworkProcessProxy.OpenWindowFromServiceWorkerServiceWorkerOrigin
     ) async -> IPCTypes.PageIdentifier? {
-        let serviceWorkerOrigin = IPC.takeDecoded(serviceWorkerOrigin)
+        let serviceWorkerOrigin = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serviceWorkerOrigin)
         guard let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) else {
             return nil
         }
@@ -786,9 +794,9 @@ extension WebKit.NetworkProcessProxy {
         documentIdentifier: CxxDecodedArguments.NetworkProcessProxy.NavigateServiceWorkerClientDocumentIdentifier,
         url: CxxDecodedArguments.NetworkProcessProxy.NavigateServiceWorkerClientUrl
     ) async -> (IPCTypes.PageIdentifier?, IPCTypes.FrameIdentifier?) {
-        let frameIdentifier = IPC.takeDecoded(frameIdentifier)
-        let documentIdentifier = IPC.takeDecoded(documentIdentifier)
-        let url = IPC.takeDecoded(url)
+        let frameIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(frameIdentifier)
+        let documentIdentifier = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(documentIdentifier)
+        let url = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(url)
         guard WebKit.WebProcessProxy.processForIdentifier(documentIdentifier.processIdentifier()).get() != nil,
             let frame = WebKit.WebFrameProxy.webFrame(WebKit.OptionalFrameIdentifier(frameIdentifier))
         else {
@@ -820,10 +828,10 @@ extension WebKit.NetworkProcessProxy {
         message: String?,
         requestIdentifier: UInt64
     ) {
-        let scriptURL = IPC.takeDecoded(scriptURL)
-        let serviceWorkerOrigin = IPC.takeDecoded(serviceWorkerOrigin)
-        let messageSource = IPC.takeDecoded(messageSource)
-        let messageLevel = IPC.takeDecoded(messageLevel)
+        let scriptURL = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(scriptURL)
+        let serviceWorkerOrigin = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serviceWorkerOrigin)
+        let messageSource = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(messageSource)
+        let messageLevel = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(messageLevel)
         if let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) {
             store.reportServiceWorkerConsoleMessage(
                 scriptURL,
@@ -852,8 +860,8 @@ extension WebKit.NetworkProcessProxy {
         sessionID: IPCTypes.SessionID,
         webPageProxyID: CxxDecodedArguments.NetworkProcessProxy.DeleteWebsiteDataInWebProcessesForOriginWebPageProxyID
     ) async {
-        let dataTypes = IPC.takeDecoded(websiteDataTypes)
-        let webPageProxyID = IPC.takeDecoded(webPageProxyID)
+        let dataTypes = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(websiteDataTypes)
+        let webPageProxyID = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(webPageProxyID)
         let address = String(WebKit.addressForLog(self))
         WebKit.LogChannel.Process().releaseLog
             .log(
@@ -911,7 +919,7 @@ extension WebKit.NetworkProcessProxy {
         sessionID: IPCTypes.SessionID,
         triggeringFrame: CxxDecodedArguments.NetworkProcessProxy.ReloadExecutionContextsForOriginTriggeringFrame
     ) async {
-        let triggeringFrame = IPC.takeDecoded(triggeringFrame)
+        let triggeringFrame = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(triggeringFrame)
         let address = String(WebKit.addressForLog(self))
         WebKit.LogChannel.Process().releaseLog
             .log("\(address, privacy: .public) - NetworkProcessProxy::reloadExecutionContextsForOrigin BEGIN")
@@ -954,7 +962,7 @@ extension WebKit.NetworkProcessProxy {
         sessionID: IPCTypes.SessionID,
         domains: CxxDecodedArguments.NetworkProcessProxy.DidPerformEvictionForDomainsDomains
     ) {
-        let domains = IPC.takeDecoded(domains)
+        let domains = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(domains)
         if let store = websiteDataStoreFromSessionID(PAL.SessionID(sessionID.toUInt64)) {
             client(of: store).didEvictDataForDomains(domains)
         }
@@ -966,8 +974,8 @@ extension WebKit.NetworkProcessProxy {
         webPageProxyIdentifier: CxxDecodedArguments.NetworkProcessProxy.ReportNetworkIssueWebPageProxyIdentifier,
         requestURL: CxxDecodedArguments.NetworkProcessProxy.ReportNetworkIssueRequestURL
     ) {
-        let requestURL = IPC.takeDecoded(requestURL)
-        if let page = WebKit.WebProcessProxy.webPage(IPC.takeDecoded(webPageProxyIdentifier)) {
+        let requestURL = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(requestURL)
+        if let page = WebKit.WebProcessProxy.webPage(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(webPageProxyIdentifier)) {
             page.reportNetworkIssue(requestURL)
         }
     }
@@ -979,9 +987,11 @@ extension WebKit.NetworkProcessProxy {
         serverTrust: CxxDecodedArguments.NetworkProcessProxy.ReceivedQualifiedServerTrustServerTrust,
         qualifiedServerTrust: CxxDecodedArguments.NetworkProcessProxy.ReceivedQualifiedServerTrustQualifiedServerTrust
     ) {
-        let serverTrust = IPC.takeDecoded(serverTrust)
-        let qualifiedServerTrust = IPC.takeDecoded(qualifiedServerTrust)
-        if let page = WebKit.WebPageProxy.fromIdentifier(WebKit.OptionalWebPageProxyIdentifier(IPC.takeDecoded(webPageProxyIdentifier))) {
+        let serverTrust = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(serverTrust)
+        let qualifiedServerTrust = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(qualifiedServerTrust)
+        if let page = WebKit.WebPageProxy.fromIdentifier(
+            WebKit.OptionalWebPageProxyIdentifier(IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(webPageProxyIdentifier))
+        ) {
             page.receivedQualifiedServerTrust(consuming: serverTrust, consuming: qualifiedServerTrust)
         }
     }
@@ -991,8 +1001,11 @@ extension WebKit.NetworkProcessProxy {
         transferIdentifiers: CxxDecodedArguments.NetworkProcessProxy.HandOverTransferredImageBuffersTransferIdentifiers,
         destinationProcess: CxxDecodedArguments.NetworkProcessProxy.HandOverTransferredImageBuffersDestinationProcess
     ) {
-        let transferIdentifiers = IPC.takeDecoded(transferIdentifiers)
-        WebKit.handOverTransferredImageBuffers(consuming: transferIdentifiers, IPC.takeDecoded(destinationProcess))
+        let transferIdentifiers = IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(transferIdentifiers)
+        WebKit.handOverTransferredImageBuffers(
+            consuming: transferIdentifiers,
+            IPC.CxxDecodedTakers.NetworkProcessProxy.takeDecoded(destinationProcess)
+        )
     }
 }
 

@@ -469,12 +469,16 @@ using TakeCxxDecodedOnCocoaUrl = IPC::CxxDecodedArgument<URL>;
 } // namespace CxxDecodedArguments
 
 namespace IPC {
+namespace CxxDecodedTakers {
+namespace TestWithSwiftImplementation {
 
 URL takeDecoded(CxxDecodedArgument<URL>&);
 #if PLATFORM(COCOA)
 WebCore::ResourceRequest takeDecoded(CxxDecodedArgument<WebCore::ResourceRequest>&);
 #endif
 
+} // namespace TestWithSwiftImplementation
+} // namespace CxxDecodedTakers
 } // namespace IPC
 
 namespace CxxEncodedReplies {

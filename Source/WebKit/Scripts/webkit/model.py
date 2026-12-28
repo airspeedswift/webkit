@@ -80,9 +80,9 @@ SENT_FROM_CXX_ATTRIBUTE = 'SentFromCxx'
 # it into an IPC::CxxDecodedArgument, which the Swift handler passes on to C++.
 CXX_DECODED_ATTRIBUTE = 'CxxDecoded'
 # On a receiver with 'SwiftImplementation': the generated header declares, and its receiver .cpp defines, the functions
-# Swift calls for what it can't: IPC::takeDecoded() for each type that a 'CxxDecoded' parameter has, which takes the value out of
-# its IPC::CxxDecodedArgument, and, for each message with 'CxxEncodedReply', an encoder of its reply in
-# CxxEncodedReplies::<Receiver>. A receiver without it generates neither.
+# Swift calls for what it can't: IPC::CxxDecodedTakers::<Receiver>::takeDecoded() for each type that a 'CxxDecoded' parameter
+# has, which takes the value out of its IPC::CxxDecodedArgument, and, for each message with 'CxxEncodedReply', an encoder of its
+# reply in CxxEncodedReplies::<Receiver>. A receiver without it generates neither.
 CXX_DECODED_TAKERS_ATTRIBUTE = 'CxxDecodedTakers'
 LENT_ATTRIBUTE = 'Lent'
 SWIFT_SYNC_HANDLER_ATTRIBUTE = 'SwiftSyncHandler'

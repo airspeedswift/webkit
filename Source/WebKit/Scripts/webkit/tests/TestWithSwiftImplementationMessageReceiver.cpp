@@ -114,6 +114,8 @@ void TestWithSwiftImplementation::didReceiveSyncMessage(IPC::Connection& connect
 } // namespace WebKit
 
 namespace IPC {
+namespace CxxDecodedTakers {
+namespace TestWithSwiftImplementation {
 
 URL takeDecoded(CxxDecodedArgument<URL>& argument)
 {
@@ -130,6 +132,8 @@ WebCore::ResourceRequest takeDecoded(CxxDecodedArgument<WebCore::ResourceRequest
 }
 #endif
 
+} // namespace TestWithSwiftImplementation
+} // namespace CxxDecodedTakers
 } // namespace IPC
 
 namespace CxxEncodedReplies {
