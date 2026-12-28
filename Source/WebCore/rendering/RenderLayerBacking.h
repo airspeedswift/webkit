@@ -29,6 +29,7 @@
 #include <WebCore/BoxSides.h>
 #include <WebCore/FloatPoint.h>
 #include <WebCore/FloatPoint3D.h>
+#include <WebCore/GraphicsLayerAnimation.h>
 #include <WebCore/GraphicsLayerClient.h>
 #include <WebCore/GraphicsLayerEnums.h>
 #include <WebCore/RenderLayer.h>
