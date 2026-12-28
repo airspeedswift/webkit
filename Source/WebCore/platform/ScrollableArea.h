@@ -485,7 +485,7 @@ public:
 
     // Protected for C++, which destroys a ScrollableArea only as one of its subclasses. Swift imports the class only
     // with a public destructor and move constructor.
-#if !defined(__swift__)
+#if !defined(__swift__) && !OS(WINDOWS)
 protected:
 #endif
     WEBCORE_EXPORT virtual ~ScrollableArea();
