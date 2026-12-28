@@ -418,6 +418,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebKit/WKWebView/MediaStreamTrackDetached.mm
     Tests/WebKit/WKWebView/MediaStreamingActivitySuspended.mm
     Tests/WebKit/WKWebView/ModelBridgeBench.mm
+    Tests/WebKit/WKWebView/NetworkCocoaBench.mm
     Tests/WebKit/WKWebView/NoHistoryItemScrollToFragment.mm
     Tests/WebKit/WKWebView/NowPlayingMetadataObserver.mm
     Tests/WebKit/WKWebView/OriginStorageBench.mm

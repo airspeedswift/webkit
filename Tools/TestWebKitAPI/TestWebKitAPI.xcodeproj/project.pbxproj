@@ -1384,6 +1384,7 @@
 				WebKit/WKWebView/MediaStreamTrackDetached.mm,
 				WebKit/WKWebView/ModelBridgeBench.mm,
 				WebKit/WKWebView/MSEIsTypeSupportedCaching.mm,
+				WebKit/WKWebView/NetworkCocoaBench.mm,
 				WebKit/WKWebView/NoHistoryItemScrollToFragment.mm,
 				WebKit/WKWebView/NowPlayingMetadataObserver.mm,
 				WebKit/WKWebView/OriginStorageBench.mm,
