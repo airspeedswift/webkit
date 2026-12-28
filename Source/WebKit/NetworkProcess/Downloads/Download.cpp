@@ -134,10 +134,12 @@ void Download::didReceiveChallenge(WebCore::AuthenticationChallenge challenge, C
     protect(m_client->downloadsAuthenticationManager())->didReceiveAuthenticationChallenge(*this, challenge, WTF::move(completionHandler));
 }
 
+#if !PLATFORM(COCOA)
 void Download::didCreateDestination(String path)
 {
     send(Messages::DownloadProxy::DidCreateDestination(path));
 }
+#endif
 
 void Download::didReceiveData(uint64_t bytesWritten, uint64_t totalBytesWritten, uint64_t totalBytesExpectedToWrite)
 {
@@ -174,7 +176,7 @@ void Download::didFinish()
     });
 }
 
-void Download::didFail(ResourceError error, std::span<const uint8_t> resumeData)
+void Download::didFail(ResourceError error, std::span<const uint8_t> resumeData NOESCAPE)
 {
     if (m_ignoreDidFailCallback == IgnoreDidFailCallback::Yes)
         return;
@@ -204,11 +206,6 @@ IPC::Connection* Download::messageSenderConnection() const
     if (CheckedPtr downloadManager = m_downloadManager)
         return downloadManager->downloadProxyConnection();
     return nullptr;
-}
-
-uint64_t Download::messageSenderDestinationID() const
-{
-    return m_downloadID.toUInt64();
 }
 
 #if !PLATFORM(COCOA)

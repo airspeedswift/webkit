@@ -355,13 +355,14 @@
 #include "WebModelPlayer.h"
 #endif
 
-// The storage classes Swift implements or calls.
+// The storage classes Swift implements or calls, and the types of the network process's Cocoa session, whose state is Swift.
 #include "BackgroundFetchStoreManager.h"
 #include "CacheStorageCache.h"
 #include "CacheStorageDiskStore.h"
 #include "CacheStorageRegistry.h"
 #include "FileSystemStorageHandle.h"
 #include "FileSystemStorageHandleRegistry.h"
+#include "NetworkCocoaSwiftBoundaryTypes.h"
 #include "NetworkStorageManager.h"
 #include "NetworkStorageManagerMessages.h"
 #include "NetworkStorageSwiftTypes.h"

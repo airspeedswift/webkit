@@ -34,6 +34,7 @@
 #import <wtf/RetainPtr.h>
 
 OBJC_CLASS NSArray;
+OBJC_CLASS NSHTTPCookie;
 OBJC_CLASS NSString;
 OBJC_CLASS NSURLSessionTask;
 
@@ -102,5 +103,9 @@ private:
     Seconds m_ageCapForCNAMECloakedCookies { 24_h * 7 };
     bool m_isAlwaysOnLoggingAllowed { false };
 };
+
+// FIXME: `-[NSHTTPCookieStorage _initWithIdentifier:private:]` is not an initializer to Swift; remove when it is.
+// A free function, not a static member: Swift warns on a call through the abstract NetworkTaskCocoa where it imports no base statics.
+NSHTTPCookieStorage * WTF_NONNULL makeStatelessCookieStorage() NS_RETURNS_RETAINED;
 
 } // namespace WebKit

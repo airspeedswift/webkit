@@ -36,6 +36,7 @@
 #include <WebCore/ResourceRequest.h>
 #include <memory>
 #include <pal/SessionID.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -44,6 +45,7 @@
 #include <wtf/WeakPtr.h>
 
 #if PLATFORM(COCOA)
+OBJC_CLASS NSData;
 OBJC_CLASS NSProgress;
 OBJC_CLASS NSURLSessionDownloadTask;
 #endif
@@ -63,6 +65,14 @@ class NetworkDataTask;
 class NetworkSession;
 class WebPage;
 
+#if PLATFORM(COCOA)
+// What Swift's cancel of the download task calls, on the main thread, with the resume data the task produced.
+using DownloadCancelHandler = CompletionHandler<void(NSData * WTF_NULLABLE)>;
+using DownloadCancelHandlerArgument = WTF::MoveOnlyArgument<DownloadCancelHandler>;
+inline void callDownloadCancelHandler(DownloadCancelHandler& handler, NSData * WTF_NULLABLE resumeData) { handler(resumeData); }
+#endif
+
+// Safety: Swift calls this class's main-thread members only from the main thread: the session delegate's main queue and members C++ calls there; the C++ assertions stay.
 class SWIFT_PRIVATE_FILEID("WebKit/Download.swift") SWIFT_NONSENDABLE Download final : public IPC::MessageSender, public RefCountedAndCanMakeWeakPtr<Download> {
     WTF_MAKE_TZONE_ALLOCATED(Download);
     WTF_MAKE_NONCOPYABLE(Download);
@@ -88,6 +98,8 @@ public:
 #endif
 
     DownloadID downloadID() const { return m_downloadID; }
+    // What Swift's didCreateDestination sends to: the message sender's connection, null once the manager is cleared.
+    IPC::Connection* downloadProxyConnection() const SWIFT_RETURNS_UNRETAINED { return messageSenderConnection(); }
     PAL::SessionID sessionID() const { return m_sessionID; }
 
     void setSandboxExtension(RefPtr<SandboxExtension>&& sandboxExtension) { m_sandboxExtension = WTF::move(sandboxExtension); }
@@ -95,7 +107,7 @@ public:
     void didCreateDestination(String path);
     void didReceiveData(uint64_t bytesWritten, uint64_t totalBytesWritten, uint64_t totalBytesExpectedToWrite);
     void didFinish();
-    void didFail(WebCore::ResourceError, std::span<const uint8_t> resumeData);
+    void didFail(WebCore::ResourceError, std::span<const uint8_t> resumeData NOESCAPE);
 
     void applicationDidEnterBackground() { protect(m_monitor)->applicationDidEnterBackground(); }
     void applicationWillEnterForeground() { protect(m_monitor)->applicationWillEnterForeground(); }
@@ -115,6 +127,10 @@ private:
     uint64_t messageSenderDestinationID() const override;
 
     void platformCancelNetworkLoad(CompletionHandler<void(std::span<const uint8_t>)>&&);
+#if PLATFORM(COCOA)
+    // Swift cancels the task, and calls the handler with its resume data one main-queue turn later.
+    void cancelByProducingResumeData(DownloadCancelHandlerArgument);
+#endif
     void platformDestroyDownload();
     void platformDidFinish(CompletionHandler<void()>&&);
 
@@ -168,3 +184,15 @@ private:
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDownload, derefDownload);
 
 } // namespace WebKit
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+SWIFT_UNSAFE inline void refDownload(WebKit::Download* WTF_NONNULL download)
+{
+    download->ref();
+}
+
+SWIFT_UNSAFE inline void derefDownload(WebKit::Download* WTF_NONNULL download)
+{
+    download->deref();
+}
+#endif

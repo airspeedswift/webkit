@@ -29,12 +29,18 @@
 #include "NetworkDataTask.h"
 #include "NetworkLoadParameters.h"
 #include "NetworkTaskCocoa.h"
+#include "SwiftStateKey.h"
+#include <WebCore/AdvancedPrivacyProtections.h>
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/PrivateClickMeasurement.h>
+#include <WebCore/RegistrableDomain.h>
+#include <wtf/CompletionHandler.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RetainPtr.h>
 
 OBJC_CLASS NSHTTPCookieStorage;
 OBJC_CLASS NSURLSessionDataTask;
+OBJC_CLASS NSURLSessionTask;
 OBJC_CLASS NSMutableURLRequest;
 
 namespace WebCore {
@@ -48,9 +54,16 @@ namespace WebKit {
 
 class Download;
 class NetworkSessionCocoa;
-struct SessionWrapper;
 
-class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCocoa.swift") SWIFT_NONSENDABLE NetworkDataTaskCocoa final : public NetworkDataTask, public NetworkTaskCocoa {
+// The ping's handler as setH2PingCallback builds it, with the finalizer that reports an error if it is dropped uncalled.
+using H2PingHandler = WTF::CompletionHandlerWithFinalizer<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>;
+using H2PingHandlerArgument = WTF::MoveOnlyArgument<H2PingHandler>;
+
+// What the Swift ping entry calls the handler with: the handler takes a `std::expected`, which these build in C++.
+inline void callH2PingHandler(H2PingHandler& handler, double interval) { handler(WTF::Seconds(interval)); }
+inline void callH2PingHandlerWithError(H2PingHandler& handler, const String& url) { handler(makeUnexpected(WebCore::internalError(URL { url }))); }
+
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCocoa.swift") SWIFT_NONSENDABLE NetworkDataTaskCocoa final : public NetworkDataTask, public NetworkTaskCocoa, public SwiftStateKey {
 public:
     static Ref<NetworkDataTask> create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
     {
@@ -100,6 +113,41 @@ public:
     void needsCompressionDictionary(std::span<const uint8_t> sha256, CompletionHandler<void(RefPtr<WebCore::SharedBuffer>&&)>&&);
 
 private:
+    void initializeState(NetworkSessionCocoa&, std::optional<WebPageProxyIdentifier>, WebCore::RegistrableDomain, String firstPartyDomainString, WebCore::StoredCredentialsPolicy, std::optional<NavigatingToAppBoundDomain>);
+    static void destroyState(uint64_t swiftKey, bool hasTask, intptr_t taskIdentifier);
+    void setH2PingCallbackSwift(H2PingHandlerArgument, String urlString);
+    void registerDataTask();
+    // The request block of the constructor and the task's start-up: Swift (NetworkDataTaskCocoa.swift).
+    WebCore::ResourceRequest prepareRequest(WebCore::ResourceRequest, URL, WebCore::StoredCredentialsPolicy, bool firstPartyDomainIsEmpty);
+    void startTask(URL, WebCore::ResourceLoadPriority, bool preconnectOnly);
+    // Access only, for the Swift above: the base's protected members.
+    void setInitialAuthentication(String user, String password, WebCore::Credential initialCredential)
+    {
+        m_user = user;
+        m_password = password;
+        m_initialCredential = initialCredential;
+    }
+    void clearAuthenticationUserAndPassword()
+    {
+        m_user = String();
+        m_password = String();
+    }
+    // The response's suggestedFilename with its UTF-16 code units, as an NSString converts to String, which a Swift String would not keep.
+    String responseSuggestedFilename() const;
+    bool siteIsolationEnabled() const { return m_siteIsolationEnabled; }
+    void dropNoCorsCompressionDictionary()
+    {
+        if (m_compressionDictionary && m_compressionDictionary->isNoCors)
+            m_compressionDictionary = std::nullopt;
+    }
+    // The redirect's credential, cross-origin header and first-party edits, before the client sees the request: Swift.
+    WebCore::ResourceRequest prepareRedirectRequest(WebCore::ResourceRequest, URL redirectURL, bool redirectResponseIsNull);
+    // The credential that answers a password-based challenge without the client, or the empty credential: Swift.
+    WebCore::Credential passwordBasedCredential(WebCore::ProtectionSpace, WebCore::Credential proposedCredential, unsigned previousFailureCount, bool isUnauthorized, URL failureURL);
+#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+    void configureSessionForAdvancedPrivacyProtections();
+#endif
+
     NetworkDataTaskCocoa(NetworkSession&, NetworkDataTaskClient&, const NetworkLoadParameters&);
 
     bool tryPasswordBasedAuthentication(WebCore::AuthenticationChallenge, ChallengeCompletionHandler&);
@@ -117,7 +165,6 @@ private:
 
     void installPendingStreamProbe(WebCore::PendingStreamState&);
 
-    WeakPtr<SessionWrapper> m_sessionWrapper;
     RefPtr<SandboxExtension> m_sandboxExtension;
     const RetainPtr<NSURLSessionDataTask> m_task;
     WebCore::NetworkLoadMetrics m_networkLoadMetrics;
@@ -134,9 +181,14 @@ private:
     std::optional<CompressionDictionaryParameters> m_compressionDictionary;
 };
 
-WebCore::Credential serverTrustCredential(const WebCore::AuthenticationChallenge&);
 void setPCMDataCarriedOnRequest(WebCore::PrivateClickMeasurement::PcmDataCarried, NSMutableURLRequest *);
-
-void enableAdvancedPrivacyProtections(NSMutableURLRequest *, OptionSet<WebCore::AdvancedPrivacyProtections>);
+// The task's host override and its preconnect, for NetworkDataTaskCocoa.swift's startTask.
+void networkDataTaskCocoaHostOverride(NSURLSessionTask *, const URL&);
+void networkDataTaskCocoaPreconnect(NSURLSessionTask *);
+#if HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)
+// Whether a CNAME in the main document's registrable domain cloaks the request's host. It reads the request's own
+// NSURLs, which a Swift reader would bridge.
+bool networkDataTaskCocoaShouldBlockTrackersForThirdPartyCloaking(NSMutableURLRequest *);
+#endif
 
 } // namespace WebKit

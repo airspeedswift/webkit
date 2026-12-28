@@ -65,7 +65,10 @@ struct SharedPreferencesForWebProcess;
 struct WebTransportSessionIdentifierType;
 
 using WebTransportSessionIdentifier = AtomicObjectIdentifier<WebTransportSessionIdentifierType>;
+using OptionalDouble = std::optional<double>; // For Swift, which cannot spell the template.
 
+// Safety: Swift calls addInboundStream only from Network's new-connection handler, which runs on the main queue.
+// FIXME: The Swift file is named by the class and the class is not Sendable to Swift; remove these annotations when the C++ type is imported without them.
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkTransportSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkTransportSession : public RefCounted<NetworkTransportSession>, public IPC::MessageReceiver, public IPC::MessageSender {
     WTF_MAKE_TZONE_ALLOCATED(NetworkTransportSession);
 public:
@@ -90,7 +93,8 @@ public:
     void destroyOutgoingUnidirectionalStream(WebCore::WebTransportStreamIdentifier);
     void destroyBidirectionalStream(WebCore::WebTransportStreamIdentifier);
     void streamSendBytes(WebCore::WebTransportStreamIdentifier, std::span<const uint8_t>, bool withFin, CompletionHandler<void(std::optional<WebCore::Exception>&&)>&&);
-    void terminate(WebCore::WebTransportSessionErrorCode, UTF8CString&&);
+    // FIXME: Swift cannot implement a member that takes its argument by rvalue reference; remove the by-value change when it can.
+    void terminate(WebCore::WebTransportSessionErrorCode, UTF8CString);
     NODELETE void datagramIncomingMaxAgeUpdated(std::optional<double>);
     NODELETE void datagramOutgoingMaxAgeUpdated(std::optional<double>);
     NODELETE void incomingMaxBufferedDatagramsUpdated(uint32_t);
@@ -103,18 +107,33 @@ public:
     void receiveIncomingUnidirectionalStream(WebCore::WebTransportStreamIdentifier);
     void receiveBidirectionalStream(WebCore::WebTransportStreamIdentifier);
 
-    void cancelReceiveStream(WebCore::WebTransportStreamIdentifier, std::optional<WebCore::WebTransportStreamErrorCode>);
-    void cancelSendStream(WebCore::WebTransportStreamIdentifier, std::optional<WebCore::WebTransportStreamErrorCode>);
+    SWIFT_MAIN_ACTOR void cancelReceiveStream(WebCore::WebTransportStreamIdentifier, std::optional<WebCore::WebTransportStreamErrorCode>);
+    SWIFT_MAIN_ACTOR void cancelSendStream(WebCore::WebTransportStreamIdentifier, std::optional<WebCore::WebTransportStreamErrorCode>);
     void destroyStream(WebCore::WebTransportStreamIdentifier, std::optional<WebCore::WebTransportStreamErrorCode>);
 
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
     NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const;
     bool isSessionClosed() const;
+    // FIXME: The session registry and the receive shells below are glue for Swift's Network callbacks, which cannot capture a WeakPtr; remove the shells once Swift builds std::optional<WebCore::Exception> and the registry once Network callbacks can hold the session.
+    uint64_t token() const { return m_token; }
+    void receiveDatagramBytes(std::span<const uint8_t> data NOESCAPE, bool completed);
+    // FIXME: Move this lookup to Swift, which reads m_streams. The receive shell passes receiveDatagram a null std::optional<WebCore::Exception>.
+    SWIFT_MAIN_ACTOR NetworkTransportStream* WTF_NULLABLE streamForIdentifier(WebCore::WebTransportStreamIdentifier) const;
+    void streamReceiveData(WebCore::WebTransportStreamIdentifier, std::span<const uint8_t> data NOESCAPE, bool withFin);
+    SWIFT_MAIN_ACTOR static NetworkTransportSession* WTF_NULLABLE sessionForToken(uint64_t);
+    // FIXME: Swift may not mutate a member of this reference type directly; this removes from m_streams through the owner. Remove it when it may.
+    RefPtr<NetworkTransportStream> takeStream(WebCore::WebTransportStreamIdentifier);
 private:
 #if PLATFORM(COCOA) && HAVE(WEBTRANSPORT)
+    // FIXME: The body of the new-connection handler, which Swift installs and which cannot build the stream's ready CompletionHandler; remove with setupConnectionHandler's shell.
+public:
+    static void addInboundStream(uint64_t token, nw_connection_t);
+private:
     static Ref<NetworkTransportSession> create(NetworkConnectionToWebProcess&, WebTransportSessionIdentifier, WebCore::WebTransportOptions&&, nw_connection_group_t, nw_endpoint_t);
     NetworkTransportSession(NetworkConnectionToWebProcess&, WebTransportSessionIdentifier, WebCore::WebTransportOptions&&, nw_connection_group_t, nw_endpoint_t);
     RetainPtr<sec_protocol_metadata_t> securityMetadata() const;
+    // FIXME: Move this loop over m_streams to Swift, which reads the map.
+    void cancelStreams(WebCore::WebTransportSessionErrorCode);
 #else
     NetworkTransportSession();
 #endif
@@ -122,8 +141,14 @@ private:
     IPC::Connection* messageSenderConnection() const final;
     uint64_t messageSenderDestinationID() const final;
     void setupConnectionHandler();
-    void setupDatagramConnection(CompletionHandler<void(std::optional<WebCore::WebTransportConnectionInfo>&&)>&&);
+    // FIXME: Removes the session from the registry Swift's Network callbacks read in place of a WeakPtr; remove with the registry.
+    void unregisterSession();
+    void setupDatagramConnection();
+    // Initializes the const RetainPtr member once, with lazyInitialize.
+    void setDatagramConnection(nw_connection_t);
     void receiveDatagramLoop();
+    // FIXME: Shell for receiveDatagram's std::optional<WebCore::Exception>, which Swift cannot build; remove when it can.
+    void receiveDatagramError();
     void createStream(NetworkTransportStreamType, CompletionHandler<void(std::optional<WebCore::WebTransportStreamIdentifier>)>&&);
     void completeRequestsAfterInitialization(std::optional<Seconds>);
 
@@ -133,6 +158,7 @@ private:
     const WebCore::WebTransportOptions m_options;
     HashMap<WebCore::WebTransportSendGroupIdentifier, uint64_t> m_datagramBytesSent;
     uint64_t m_datagramBytesReceived { 0 };
+    uint64_t m_token { 0 };
 
     struct StreamRequestBeforeInitialization {
         NetworkTransportStreamType streamType;
@@ -156,6 +182,6 @@ private:
     RetainPtr<nw_protocol_metadata_t> m_sessionMetadata;
 #endif
     // FIXME: Swift needs a shared-reference annotation to hold this ref-counted class; remove it when the base class carries one.
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkTransportSession, derefNetworkTransportSession);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 }

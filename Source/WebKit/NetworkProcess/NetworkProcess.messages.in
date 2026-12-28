@@ -25,19 +25,20 @@
     DispatchedTo=Networking,
     ExceptionForEnabledBy,
     SwiftImplementation,
-    SwiftSends=NetworkProcessProxy
+    SwiftSends=NetworkProcessProxy,
+    CxxDecodedTakers
 ]
 messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     InitializeNetworkProcess(struct WebKit::NetworkProcessCreationParameters processCreationParameters) -> ()
 
     CreateNetworkConnectionToWebProcess(WebCore::ProcessIdentifier processIdentifier, PAL::SessionID sessionID, struct WebKit::NetworkProcessConnectionParameters parameters) -> (std::optional<IPC::ConnectionHandle> connectionHandle, enum:uint8_t WebCore::HTTPCookieAcceptPolicy cookieAcceptPolicy) AllowedWhenWaitingForSyncReply
     SharedPreferencesForWebProcessDidChange(WebCore::ProcessIdentifier processIdentifier, struct WebKit::SharedPreferencesForWebProcess sharedPreferencesForWebProcess) -> ()
-    SecurityFlagsDidChange(struct WebKit::SecurityFlags::Storage securityFlags)
+    SecurityFlagsDidChange([CxxDecoded] struct WebKit::SecurityFlags::Storage securityFlags) SwiftTypes SwiftSyncHandler
     IsSecurityFlagEnabledForTesting(String flagName) -> (std::optional<bool> enabled)
 
-    AddAllowedFirstPartyForCookies(WebCore::ProcessIdentifier processIdentifier, WebCore::Site firstPartyForCookies, enum:bool WebKit::LoadedWebArchive loadedWebArchive) -> ()
+    AddAllowedFirstPartyForCookies(WebCore::ProcessIdentifier processIdentifier, [CxxDecoded] WebCore::Site firstPartyForCookies, enum:bool WebKit::LoadedWebArchive loadedWebArchive) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     AddAllowedWebPageProxyIdentifier(WebCore::ProcessIdentifier processIdentifier, WebKit::WebPageProxyIdentifier pageID)
-    SetHostedDomains(WebCore::ProcessIdentifier processIdentifier, std::optional<HashSet<WebCore::RegistrableDomain>> domains)
+    SetHostedDomains(WebCore::ProcessIdentifier processIdentifier, std::optional<HashSet<WebCore::RegistrableDomain>> domains) SwiftTypes SwiftSyncHandler
     AuthorizeDownloadForWebProcess(WebCore::ProcessIdentifier processIdentifier, WebKit::DownloadID downloadID) -> ()
 
 #if USE(SOUP)
@@ -97,13 +98,13 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     SetCacheModelSynchronouslyForTesting(enum:uint8_t WebKit::CacheModel cacheModel) -> () Synchronous
 
     ProcessWillSuspendImminentlyForTestingSync() -> () Synchronous
-    IsStorageSuspendedForTesting(PAL::SessionID sessionID) -> (bool isStorageSuspended)
-    CanPrefetchDNSForTesting(PAL::SessionID sessionID) -> (bool canPrefetchDNS)
-    PrefetchedDNSHostnameCountForTesting() -> (uint64_t count)
+    IsStorageSuspendedForTesting(PAL::SessionID sessionID) -> (bool isStorageSuspended) SwiftTypes SwiftSyncHandler SwiftReplyValue
+    CanPrefetchDNSForTesting(PAL::SessionID sessionID) -> (bool canPrefetchDNS) SwiftTypes SwiftSyncHandler SwiftReplyValue
+    PrefetchedDNSHostnameCountForTesting() -> (uint64_t count) SwiftTypes SwiftSyncHandler SwiftReplyValue
     PrepareToSuspend(bool isSuspensionImminent, MonotonicTime estimatedSuspendTime) -> ()
     ProcessDidResume(bool forForegroundActivity)
 
-    NotifyMediaStreamingActivity(bool activity)
+    NotifyMediaStreamingActivity(bool activity) SwiftTypes SwiftSyncHandler
 
     PreconnectTo(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::PageIdentifier webPageID, WebCore::ResourceRequest request, enum:uint8_t WebCore::StoredCredentialsPolicy storedCredentialsPolicy, enum:bool std::optional<WebKit::NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, uint64_t requiredCookiesVersion);
 
@@ -112,10 +113,10 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     ClearPrevalentResource(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     ClearUserInteraction(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     DumpResourceLoadStatistics(PAL::SessionID sessionID) -> (String dumpedStatistics) SwiftTypes SwiftSyncHandler SwiftReplyValue
-    SetTrackingPreventionEnabled(PAL::SessionID sessionID, bool enabled)
-    UpdateStorageAccessPromptQuirks(Vector<WebCore::OrganizationStorageAccessPromptQuirk> organizationStorageAccessQuirks)
-    SetResourceLoadStatisticsLogTestingEvent(bool enabled)
-    UpdatePrevalentDomainsToBlockCookiesFor(PAL::SessionID sessionID, Vector<WebCore::RegistrableDomain> domainsToBlock) -> ()
+    SetTrackingPreventionEnabled(PAL::SessionID sessionID, bool enabled) SwiftTypes SwiftSyncHandler
+    UpdateStorageAccessPromptQuirks([CxxDecoded] Vector<WebCore::OrganizationStorageAccessPromptQuirk> organizationStorageAccessQuirks) SwiftTypes SwiftSyncHandler
+    SetResourceLoadStatisticsLogTestingEvent(bool enabled) SwiftTypes SwiftSyncHandler
+    UpdatePrevalentDomainsToBlockCookiesFor(PAL::SessionID sessionID, Vector<WebCore::RegistrableDomain> domainsToBlock) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     IsGrandfathered(PAL::SessionID sessionID, WebCore::RegistrableDomain targetDomain) -> (bool isGrandfathered) SwiftTypes SwiftSyncHandler SwiftReplyValue
     IsPrevalentResource(PAL::SessionID sessionID, WebCore::RegistrableDomain targetDomain) -> (bool isPrevalent) SwiftTypes SwiftSyncHandler SwiftReplyValue
     IsVeryPrevalentResource(PAL::SessionID sessionID, WebCore::RegistrableDomain targetDomain) -> (bool isVeryPrevalent) SwiftTypes SwiftSyncHandler SwiftReplyValue
@@ -127,7 +128,7 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     IsResourceLoadStatisticsEphemeral(PAL::SessionID sessionID) -> (bool isEphemeral) SwiftTypes
     HadUserInteraction(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> (bool hadUserInteraction) SwiftTypes SwiftSyncHandler SwiftReplyValue
     IsRelationshipOnlyInDatabaseOnce(PAL::SessionID sessionID, WebCore::RegistrableDomain subDomain, WebCore::RegistrableDomain topDomain) -> (bool hadUserInteraction) SwiftTypes SwiftSyncHandler SwiftReplyValue
-    HasLocalStorage(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> (bool hadUserInteraction)
+    HasLocalStorage(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> (bool hadUserInteraction) SwiftTypes SwiftSyncHandler SwiftReplyValue
     HasLocalStorageOrCookies(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain) -> (bool hadUserInteraction)
     GetAllStorageAccessEntries(PAL::SessionID sessionID) -> (Vector<String> domains)
     IsRegisteredAsRedirectingTo(PAL::SessionID sessionID, WebCore::RegistrableDomain redirectedFromDomain, WebCore::RegistrableDomain redirectedToDomain) -> (bool isRedirectingTo) SwiftTypes SwiftSyncHandler SwiftReplyValue
@@ -141,7 +142,7 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     ScheduleCookieBlockingUpdate(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     ScheduleStatisticsAndDataRecordsProcessing(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     StatisticsDatabaseHasAllTables(PAL::SessionID sessionID) -> (bool hasAllTables) SwiftTypes SwiftSyncHandler SwiftReplyValue
-    SetCacheMaxAgeCapForPrevalentResources(PAL::SessionID sessionID, Seconds seconds) -> ()
+    SetCacheMaxAgeCapForPrevalentResources(PAL::SessionID sessionID, Seconds seconds) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetGrandfathered(PAL::SessionID sessionID, WebCore::RegistrableDomain resourceDomain, bool isGrandfathered) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     GetResourceLoadStatisticsDataSummary(PAL::SessionID sessionID) -> (Vector<WebKit::ITPThirdPartyData> thirdPartyData) SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetGrandfatheringTime(PAL::SessionID sessionID, Seconds seconds) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
@@ -160,38 +161,38 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     SetTimeToLiveUserInteraction(PAL::SessionID sessionID, Seconds seconds) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetTopFrameUniqueRedirectTo(PAL::SessionID sessionID, WebCore::RegistrableDomain topFrameDomain, WebCore::RegistrableDomain redirectedToDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetTopFrameUniqueRedirectFrom(PAL::SessionID sessionID, WebCore::RegistrableDomain topFrameDomain, WebCore::RegistrableDomain redirectedFromDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
-    ResetCacheMaxAgeCapForPrevalentResources(PAL::SessionID sessionID) -> ()
-    DidCommitCrossSiteLoadWithDataTransfer(PAL::SessionID sessionID, WebCore::RegistrableDomain fromDomain, WebCore::RegistrableDomain toDomain, OptionSet<WebCore::CrossSiteNavigationDataTransferFlag> navigationDataTransfer, WebKit::WebPageProxyIdentifier webPageProxyID, enum:bool WebKit::DidFilterKnownLinkDecoration didFilterKnownLinkDecoration)
-    DidCommitMainFrameNavigation(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::RegistrableDomain committedDomain, WebCore::RegistrableDomain previouslyCommittedDomain, enum:bool WebCore::RestoredFromBackForwardCache restoredFromBackForwardCache)
+    ResetCacheMaxAgeCapForPrevalentResources(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    DidCommitCrossSiteLoadWithDataTransfer(PAL::SessionID sessionID, WebCore::RegistrableDomain fromDomain, WebCore::RegistrableDomain toDomain, OptionSet<WebCore::CrossSiteNavigationDataTransferFlag> navigationDataTransfer, WebKit::WebPageProxyIdentifier webPageProxyID, enum:bool WebKit::DidFilterKnownLinkDecoration didFilterKnownLinkDecoration) SwiftTypes SwiftSyncHandler
+    DidCommitMainFrameNavigation(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::RegistrableDomain committedDomain, WebCore::RegistrableDomain previouslyCommittedDomain, enum:bool WebCore::RestoredFromBackForwardCache restoredFromBackForwardCache) SwiftTypes SwiftSyncHandler
     SetCrossSiteLoadWithLinkDecorationForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain fromDomain, WebCore::RegistrableDomain toDomain, enum:bool WebKit::DidFilterKnownLinkDecoration didFilterKnownLinkDecoration) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
-    ResetCrossSiteLoadsWithLinkDecorationForTesting(PAL::SessionID sessionID) -> ()
-    GrantStorageAccessForTesting(PAL::SessionID sessionID, Vector<WebCore::RegistrableDomain> subFrameDomain, WebCore::RegistrableDomain topFrameDomain) -> ()
+    ResetCrossSiteLoadsWithLinkDecorationForTesting(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    GrantStorageAccessForTesting(PAL::SessionID sessionID, Vector<WebCore::RegistrableDomain> subFrameDomain, WebCore::RegistrableDomain topFrameDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetStorageAccessPermissionForTesting(PAL::SessionID sessionID, bool granted, WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::RegistrableDomain topFrameDomain, WebCore::RegistrableDomain subFrameDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
-    ClearStorageAccessForTesting(PAL::SessionID sessionID) -> ()
+    ClearStorageAccessForTesting(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     DeleteCookiesForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain, bool includeHttpOnlyCookies) -> ()
-    HasIsolatedSession(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> (bool hasIsolatedSession)
-    CloseITPDatabase(PAL::SessionID sessionID) -> ()
+    HasIsolatedSession(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> (bool hasIsolatedSession) SwiftTypes SwiftSyncHandler SwiftReplyValue
+    CloseITPDatabase(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 #if ENABLE(APP_BOUND_DOMAINS)
     SetAppBoundDomainsForResourceLoadStatistics(PAL::SessionID sessionID, HashSet<WebCore::RegistrableDomain> appBoundDomains) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 #endif
 #if ENABLE(MANAGED_DOMAINS)
     SetManagedDomainsForResourceLoadStatistics(PAL::SessionID sessionID, HashSet<WebCore::RegistrableDomain> appBoundDomains) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 #endif
-    SetShouldDowngradeReferrerForTesting(bool enabled) -> ()
-    SetThirdPartyCookieBlockingMode(PAL::SessionID sessionID, enum:uint8_t WebCore::ThirdPartyCookieBlockingMode blockingMode) -> ()
-    SetShouldEnbleSameSiteStrictEnforcementForTesting(PAL::SessionID sessionID, enum:bool WebCore::SameSiteStrictEnforcementEnabled enabled) -> ()
+    SetShouldDowngradeReferrerForTesting(bool enabled) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetThirdPartyCookieBlockingMode(PAL::SessionID sessionID, enum:uint8_t WebCore::ThirdPartyCookieBlockingMode blockingMode) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetShouldEnbleSameSiteStrictEnforcementForTesting(PAL::SessionID sessionID, enum:bool WebCore::SameSiteStrictEnforcementEnabled enabled) -> () SwiftTypes
     SetFirstPartyWebsiteDataRemovalModeForTesting(PAL::SessionID sessionID, enum:uint8_t WebCore::FirstPartyWebsiteDataRemovalMode mode) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
-    SetExemptAllowlistedCookiesFromITP(PAL::SessionID sessionID, bool exempt) -> ()
-    SetToSameSiteStrictCookiesForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> ()
-    SetFirstPartyHostCNAMEDomainForTesting(PAL::SessionID sessionID, String firstPartyHost, WebCore::RegistrableDomain cnameDomain) -> ()
-    SetThirdPartyCNAMEDomainForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> ()
+    SetExemptAllowlistedCookiesFromITP(PAL::SessionID sessionID, bool exempt) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetToSameSiteStrictCookiesForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetFirstPartyHostCNAMEDomainForTesting(PAL::SessionID sessionID, String firstPartyHost, WebCore::RegistrableDomain cnameDomain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetThirdPartyCNAMEDomainForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 
-    SetPrivateClickMeasurementDebugMode(PAL::SessionID sessionID, bool debugMode)
-    SetPrivateClickMeasurementPrivateRelayEnforcement(PAL::SessionID sessionID, bool enabled)
+    SetPrivateClickMeasurementDebugMode(PAL::SessionID sessionID, bool debugMode) SwiftTypes SwiftSyncHandler
+    SetPrivateClickMeasurementPrivateRelayEnforcement(PAL::SessionID sessionID, bool enabled) SwiftTypes SwiftSyncHandler
 
-    SetShouldSendPrivateTokenIPCForTesting(PAL::SessionID sessionID, bool enabled)
+    SetShouldSendPrivateTokenIPCForTesting(PAL::SessionID sessionID, bool enabled) SwiftTypes SwiftSyncHandler
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-    SetOptInCookiePartitioningEnabled(PAL::SessionID sessionID, bool enabled)
+    SetOptInCookiePartitioningEnabled(PAL::SessionID sessionID, bool enabled) SwiftTypes SwiftSyncHandler
 #endif
 
     SetSessionIsControlledByAutomation(PAL::SessionID sessionID, bool controlled);
@@ -204,20 +205,20 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 #endif
 
     SyncLocalStorage() -> ()
-    StoreServiceWorkerRegistrations(PAL::SessionID sessionID) -> ()
+    StoreServiceWorkerRegistrations(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 
     StorePrivateClickMeasurement(PAL::SessionID sessionID, WebCore::PrivateClickMeasurement privateClickMeasurement)
-    SimulatePrivateClickMeasurementConversion(PAL::SessionID sessionID, int priority, int triggerData, URL sourceURL, URL destinationURL)
+    SimulatePrivateClickMeasurementConversion(PAL::SessionID sessionID, int priority, int triggerData, [CxxDecoded] URL sourceURL, [CxxDecoded] URL destinationURL) SwiftTypes SwiftSyncHandler
     DumpPrivateClickMeasurement(PAL::SessionID sessionID) -> (String privateClickMeasurementState)
     ClearPrivateClickMeasurement(PAL::SessionID sessionID) -> ()
-    SetPrivateClickMeasurementOverrideTimerForTesting(PAL::SessionID sessionID, bool value) -> ()
-    MarkAttributedPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID sessionID) -> ()
-    SetPrivateClickMeasurementEphemeralMeasurementForTesting(PAL::SessionID sessionID, bool value) -> ()
+    SetPrivateClickMeasurementOverrideTimerForTesting(PAL::SessionID sessionID, bool value) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    MarkAttributedPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetPrivateClickMeasurementEphemeralMeasurementForTesting(PAL::SessionID sessionID, bool value) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SimulatePrivateClickMeasurementSessionRestart(PAL::SessionID sessionID) -> ()
-    SetPrivateClickMeasurementTokenPublicKeyURLForTesting(PAL::SessionID sessionID, URL url) -> ()
-    SetPrivateClickMeasurementTokenSignatureURLForTesting(PAL::SessionID sessionID, URL url) -> ()
-    SetPrivateClickMeasurementAttributionReportURLsForTesting(PAL::SessionID sessionID, URL sourceURL, URL destinationURL) -> ()
-    MarkPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID sessionID) -> ()
+    SetPrivateClickMeasurementTokenPublicKeyURLForTesting(PAL::SessionID sessionID, [CxxDecoded] URL url) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetPrivateClickMeasurementTokenSignatureURLForTesting(PAL::SessionID sessionID, [CxxDecoded] URL url) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetPrivateClickMeasurementAttributionReportURLsForTesting(PAL::SessionID sessionID, [CxxDecoded] URL sourceURL, [CxxDecoded] URL destinationURL) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    MarkPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetPCMFraudPreventionValuesForTesting(PAL::SessionID sessionID, String secretToken, String unlinkableToken, String signature, String keyID) -> ()
     SetPrivateClickMeasurementAppBundleIDForTesting(PAL::SessionID sessionID, String appBundleIDForTesting) -> ()
     ClosePCMDatabase(PAL::SessionID sessionID) -> ()
@@ -230,14 +231,14 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 
     SetWebProcessSuspended(WebCore::ProcessIdentifier processIdentifier, bool isSuspended)
 
-    ResetQuota(PAL::SessionID sessionID) -> ()
-    SetOriginQuotaRatioEnabledForTesting(PAL::SessionID sessionID, bool enabled) -> ();
+    ResetQuota(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    SetOriginQuotaRatioEnabledForTesting(PAL::SessionID sessionID, bool enabled) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
 #if PLATFORM(IOS_FAMILY)
     SetBackupExclusionPeriodForTesting(PAL::SessionID sessionID, Seconds period) -> ()
 #endif
-    ResetStoragePersistedState(PAL::SessionID sessionID) -> ()
-    CloneSessionStorageForWebPage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier sourcePage, WebKit::WebPageProxyIdentifier destinationPage)
-    DidIncreaseQuota(PAL::SessionID sessionID, struct WebCore::ClientOrigin origin, WebKit::QuotaIncreaseRequestIdentifier identifier, std::optional<uint64_t> newQuota)
+    ResetStoragePersistedState(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    CloneSessionStorageForWebPage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier sourcePage, WebKit::WebPageProxyIdentifier destinationPage) SwiftTypes SwiftSyncHandler
+    DidIncreaseQuota(PAL::SessionID sessionID, struct WebCore::ClientOrigin origin, [CxxDecoded] WebKit::QuotaIncreaseRequestIdentifier identifier, std::optional<uint64_t> newQuota) SwiftTypes SwiftSyncHandler
     
 #if ENABLE(APP_BOUND_DOMAINS)
     HasAppBoundSession(PAL::SessionID sessionID) -> (bool hasAppBoundSession)
@@ -268,8 +269,8 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     AllowFilesAccessFromWebProcess(WebCore::ProcessIdentifier processIdentifier, Vector<String> urls) -> () ReplyCanDispatchOutOfOrder
 
     TerminateRemoteWorkerContextConnectionWhenPossible(enum:uint8_t WebKit::RemoteWorkerType workerType, PAL::SessionID sessionID,  WebCore::RegistrableDomain registrableDomain, WebCore::ProcessIdentifier processIdentifier);
-    RunningOrTerminatingServiceWorkerCountForTesting(PAL::SessionID sessionID) -> (unsigned count)
-    LoadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID sessionID) -> (uint64_t count)
+    RunningOrTerminatingServiceWorkerCountForTesting(PAL::SessionID sessionID) -> (unsigned count) SwiftTypes SwiftSyncHandler SwiftReplyValue
+    LoadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID sessionID) -> (uint64_t count) SwiftTypes SwiftSyncHandler SwiftReplyValue
 
     GetPendingPushMessage(PAL::SessionID sessionID) -> (struct std::optional<WebKit::WebPushMessage> message)
     GetPendingPushMessages(PAL::SessionID sessionID) -> (Vector<WebKit::WebPushMessage> messages)
@@ -277,13 +278,13 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     ProcessNotificationEvent(struct WebCore::NotificationData data, enum:bool WebCore::NotificationEventType eventType) -> (bool didSucceed)
 
     GetAllBackgroundFetchIdentifiers(PAL::SessionID sessionID) -> (Vector<String> fetches);
-    GetBackgroundFetchState(PAL::SessionID sessionID, String identifier) -> (struct std::optional<WebKit::BackgroundFetchState> state);
+    GetBackgroundFetchState(PAL::SessionID sessionID, [CxxDecoded] String identifier) -> (struct std::optional<WebKit::BackgroundFetchState> state) SwiftTypes SwiftSyncHandler SwiftReplyValue CxxEncodedReply
     AbortBackgroundFetch(PAL::SessionID sessionID, String identifier) -> ();
     PauseBackgroundFetch(PAL::SessionID sessionID, String identifier) -> ();
     ResumeBackgroundFetch(PAL::SessionID sessionID, String identifier) -> ();
     ClickBackgroundFetch(PAL::SessionID sessionID, String identifier) -> ();
-    SetPushAndNotificationsEnabledForOrigin(PAL::SessionID sessionID, WebCore::SecurityOriginData origin, bool enabled) -> ()
-    RemovePushSubscriptionsForOrigin(PAL::SessionID sessionID, WebCore::SecurityOriginData origin) -> (unsigned unsubscribedCount)
+    SetPushAndNotificationsEnabledForOrigin(PAL::SessionID sessionID, [CxxDecoded] WebCore::SecurityOriginData origin, bool enabled) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
+    RemovePushSubscriptionsForOrigin(PAL::SessionID sessionID, [CxxDecoded] WebCore::SecurityOriginData origin) -> (unsigned unsubscribedCount) SwiftTypes SwiftSyncHandler SwiftReplyValue
     HasPushSubscriptionForTesting(PAL::SessionID sessionID, URL scopeURL) -> (bool hasSubscription)
 
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
@@ -298,22 +299,22 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     SetStorageSiteValidationEnabled(PAL::SessionID sessionID, bool enabled)
     SetPersistedDomains(PAL::SessionID sessionsID, HashSet<WebCore::RegistrableDomain> domains)
 
-    GetAppBadgeForTesting(PAL::SessionID sessionID) -> (std::optional<uint64_t> badge)
+    GetAppBadgeForTesting(PAL::SessionID sessionID) -> (std::optional<uint64_t> badge) SwiftTypes SwiftSyncHandler SwiftReplyValue
 
-    FetchLocalStorage(PAL::SessionID sessionID) -> (std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>> localStorageMap)
-    RestoreLocalStorage(PAL::SessionID sessionID, HashMap<WebCore::ClientOrigin, HashMap<String, String>> localStorageMap) -> (bool succeeded)
+    FetchLocalStorage(PAL::SessionID sessionID) -> (std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>> localStorageMap) SwiftTypes SwiftSyncHandler SwiftReplyValue CxxEncodedReply
+    RestoreLocalStorage(PAL::SessionID sessionID, [CxxDecoded] HashMap<WebCore::ClientOrigin, HashMap<String, String>> localStorageMap) -> (bool succeeded) SwiftTypes SwiftSyncHandler SwiftReplyValue
 
-    FetchSessionStorage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID) -> (std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>> sessionStorageMap)
-    RestoreSessionStorage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID, HashMap<WebCore::ClientOrigin, HashMap<String, String>> localStorageMap) -> (bool succeeded)
+    FetchSessionStorage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID) -> (std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>> sessionStorageMap) SwiftTypes SwiftSyncHandler SwiftReplyValue CxxEncodedReply
+    RestoreSessionStorage(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID, [CxxDecoded] HashMap<WebCore::ClientOrigin, HashMap<String, String>> localStorageMap) -> (bool succeeded) SwiftTypes SwiftSyncHandler SwiftReplyValue
 
     SetShouldRelaxThirdPartyCookieBlockingForPage(WebKit::WebPageProxyIdentifier pageID)
 
 #if ENABLE(CONTENT_EXTENSIONS)
-    ResetResourceMonitorThrottlerForTesting(PAL::SessionID sessionID) -> ();
+    ResetResourceMonitorThrottlerForTesting(PAL::SessionID sessionID) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
     SetTrackingPreventionContentRuleList(std::optional<WebKit::WebCompiledContentRuleListData> ruleListData)
 #endif
 
-    SetDefaultRequestTimeoutInterval(double timeoutInterval)
+    SetDefaultRequestTimeoutInterval(double timeoutInterval) SwiftTypes SwiftSyncHandler
 
 #if HAVE(WEBCONTENTRESTRICTIONS)
     AllowEvaluatedURL(struct WebCore::ParentalControlsURLFilterParameters parameters) -> (bool allowed)

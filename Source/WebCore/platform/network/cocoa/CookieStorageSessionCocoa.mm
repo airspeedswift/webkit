@@ -59,46 +59,9 @@ RetainPtr<NSHTTPCookieStorage> CookieStorageSession::nsCookieStorage() const
 
 RetainPtr<CFURLStorageSessionRef> createPrivateStorageSession(CFStringRef identifier, std::optional<HTTPCookieAcceptPolicy> cookieAcceptPolicy, CookieStorageSession::ShouldDisableCFURLCache shouldDisableCFURLCache)
 {
-    const void* sessionPropertyKeys[] = { _kCFURLStorageSessionIsPrivate };
-    const void* sessionPropertyValues[] = { kCFBooleanTrue };
-    RetainPtr sessionProperties = adoptCF(CFDictionaryCreate(kCFAllocatorDefault, sessionPropertyKeys, sessionPropertyValues, sizeof(sessionPropertyKeys) / sizeof(*sessionPropertyKeys), &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
-    RetainPtr storageSession = adoptCF(_CFURLStorageSessionCreate(kCFAllocatorDefault, identifier, sessionProperties.get()));
-
-    if (!storageSession)
-        return nullptr;
-
-    if (shouldDisableCFURLCache == CookieStorageSession::ShouldDisableCFURLCache::Yes)
-        _CFURLStorageSessionDisableCache(storageSession.get());
-
-    // The private storage session should have the same properties as the default storage session,
-    // with the exception that it should be in-memory only storage.
-
-    // FIXME 9199649: If any of the storages do not exist, do no use the storage session.
-    // This could occur if there is an issue figuring out where to place a storage on disk (e.g. the
-    // sandbox does not allow CFNetwork access).
-
-    if (shouldDisableCFURLCache == CookieStorageSession::ShouldDisableCFURLCache::No) {
-        RetainPtr cache = adoptCF(_CFURLStorageSessionCopyCache(kCFAllocatorDefault, storageSession.get()));
-        if (!cache)
-            return nullptr;
-
-        CFURLCacheSetMemoryCapacity(cache.get(), [[NSURLCache sharedURLCache] memoryCapacity]);
-    }
-
-    RetainPtr cookieStorage = adoptCF(_CFURLStorageSessionCopyCookieStorage(kCFAllocatorDefault, storageSession.get()));
-    if (!cookieStorage)
-        return nullptr;
-
-    NSHTTPCookieAcceptPolicy nsCookieAcceptPolicy;
-    if (cookieAcceptPolicy)
-        nsCookieAcceptPolicy = toNSHTTPCookieAcceptPolicy(*cookieAcceptPolicy);
-    else
-        nsCookieAcceptPolicy = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookieAcceptPolicy];
-
     // FIXME: Use _CFHTTPCookieStorageGetDefault when USE(CFNETWORK) is defined in WebKit for consistency.
-    CFHTTPCookieStorageSetCookieAcceptPolicy(cookieStorage.get(), nsCookieAcceptPolicy);
-
-    return storageSession;
+    NSHTTPCookieAcceptPolicy nsCookieAcceptPolicy = cookieAcceptPolicy ? toNSHTTPCookieAcceptPolicy(*cookieAcceptPolicy) : [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookieAcceptPolicy];
+    return CookieStorageSession::createPrivateStorageSessionForSwift(RetainPtr { (__bridge NSString *)identifier }, shouldDisableCFURLCache == CookieStorageSession::ShouldDisableCFURLCache::Yes, static_cast<int32_t>(nsCookieAcceptPolicy));
 }
 
 void CookieStorageSession::deleteHTTPCookie(CFHTTPCookieStorageRef cookieStorage, NSHTTPCookie *cookie, CompletionHandler<void()>&& completionHandler) const
@@ -119,16 +82,17 @@ void CookieStorageSession::deleteHTTPCookie(CFHTTPCookieStorageRef cookieStorage
     dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), makeBlockPtr(WTF::move(work)).get());
 }
 
+#if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
+const CFStringRef cookiePolicySiteForCookiesKey = CFSTR("_kCFHTTPCookiePolicyPropertySiteForCookies");
+const CFStringRef cookiePolicyIsTopLevelNavigationKey = CFSTR("_kCFHTTPCookiePolicyPropertyIsTopLevelNavigation");
+const CFStringRef cookiePolicyAllowOnlyPartitionedCookiesKey = CFSTR("_kCFHTTPCookiePolicyPropertyAllowOnlyPartitionedCookies");
+const CFStringRef cookiePolicyStoragePartitionIdentifierKey = CFSTR("_kCFHTTPCookiePolicyPropertyStoragePartitionIdentifier");
+#endif
+
 static RetainPtr<NSDictionary> policyProperties(SameSiteInfo sameSiteInfo, NSURL *url, NSString *partition, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision)
 {
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
-    BOOL shouldAllowOnlyPartitioned = thirdPartyCookieBlockingDecision == ThirdPartyCookieBlockingDecision::AllExceptPartitioned;
-    RetainPtr policyProperties = adoptNS([[NSMutableDictionary alloc] init]);
-    policyProperties.get()[@"_kCFHTTPCookiePolicyPropertySiteForCookies"] = RetainPtr { sameSiteInfo.isSameSite ? url : URL::emptyNSURL() };
-    policyProperties.get()[@"_kCFHTTPCookiePolicyPropertyIsTopLevelNavigation"] = [NSNumber numberWithBool:sameSiteInfo.isTopSite];
-    policyProperties.get()[@"_kCFHTTPCookiePolicyPropertyAllowOnlyPartitionedCookies"] = @(shouldAllowOnlyPartitioned);
-    if (partition)
-        policyProperties.get()[@"_kCFHTTPCookiePolicyPropertyStoragePartitionIdentifier"] = partition;
+    return CookieStorageSession::policyPropertiesForSwift(RetainPtr { sameSiteInfo.isSameSite ? url : URL::emptyNSURL() }, sameSiteInfo.isTopSite, thirdPartyCookieBlockingDecision == ThirdPartyCookieBlockingDecision::AllExceptPartitioned, RetainPtr { partition });
 #else
     UNUSED_PARAM(partition);
     UNUSED_PARAM(thirdPartyCookieBlockingDecision);
@@ -136,8 +100,8 @@ static RetainPtr<NSDictionary> policyProperties(SameSiteInfo sameSiteInfo, NSURL
         @"_kCFHTTPCookiePolicyPropertySiteForCookies": sameSiteInfo.isSameSite ? url : URL::emptyNSURL(),
         @"_kCFHTTPCookiePolicyPropertyIsTopLevelNavigation": [NSNumber numberWithBool:sameSiteInfo.isTopSite],
     };
-#endif
     return policyProperties;
+#endif
 }
 
 static RetainPtr<NSArray> cookiesForURLFromStorage(NSHTTPCookieStorage *storage, NSURL *url, NSURL *mainDocumentURL, std::optional<SameSiteInfo> sameSiteInfo, ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecision, NSString *partition = nullptr)
@@ -227,9 +191,7 @@ NSHTTPCookie *CookieStorageSession::setCookiePartition(NSHTTPCookie *cookie, NSS
         return cookie;
     }
 
-    RetainPtr<NSMutableDictionary> properties = adoptNS([[cookie properties] mutableCopy]);
-    [properties setObject:partitionKey forKey:@"StoragePartition"];
-    return [NSHTTPCookie cookieWithProperties:properties.get()];
+    return setCookiePartitionForSwift(RetainPtr { cookie }, RetainPtr { partitionKey }).autorelease();
 }
 #endif
 

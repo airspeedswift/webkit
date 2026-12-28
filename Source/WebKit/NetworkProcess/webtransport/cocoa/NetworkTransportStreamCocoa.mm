@@ -118,85 +118,25 @@ void NetworkTransportStream::start(NetworkTransportStreamReadyHandler&& readyHan
     nw_connection_start(m_connection.get());
 }
 
-void NetworkTransportStream::initializeReadyConnection()
+// FIXME: Network's metadata parameters are non-null in Swift, so these call Network with NULL metadata for it; see the declarations in NetworkTransportStream.h.
+bool NetworkTransportStream::isPeerInitiatedWithoutMetadata()
 {
-    RetainPtr metadata = adoptNS(nw_connection_copy_protocol_metadata(m_connection.get(), adoptNS(MAYBE_SOFT_LINK(nw_protocol_copy_webtransport_definition)()).get()));
+    return MAYBE_SOFT_LINK(nw_webtransport_metadata_get_is_peer_initiated)(nullptr);
+}
 
-    bool isPeerInitiated = MAYBE_SOFT_LINK(nw_webtransport_metadata_get_is_peer_initiated)(metadata.get());
-    bool isUnidirectional = MAYBE_SOFT_LINK(nw_webtransport_metadata_get_is_unidirectional)(metadata.get());
+bool NetworkTransportStream::isUnidirectionalWithoutMetadata()
+{
+    return MAYBE_SOFT_LINK(nw_webtransport_metadata_get_is_unidirectional)(nullptr);
+}
 
-    if (!isUnidirectional)
-        m_streamType = NetworkTransportStreamType::Bidirectional;
-    else if (isPeerInitiated)
-        m_streamType = NetworkTransportStreamType::IncomingUnidirectional;
-    else
-        m_streamType = NetworkTransportStreamType::OutgoingUnidirectional;
+void NetworkTransportStream::setRemoteReceiveErrorHandlerWithoutMetadata(void (^handler)(uint64_t))
+{
+    MAYBE_SOFT_LINK(nw_webtransport_metadata_set_remote_receive_error_handler)(nullptr, handler, mainDispatchQueueSingleton());
+}
 
-    switch (m_streamType) {
-    case NetworkTransportStreamType::Bidirectional:
-        m_streamState = NetworkTransportStreamState::Ready;
-        break;
-    case NetworkTransportStreamType::IncomingUnidirectional:
-        m_streamState = NetworkTransportStreamState::WriteClosed;
-        break;
-    case NetworkTransportStreamType::OutgoingUnidirectional:
-        m_streamState = NetworkTransportStreamState::ReadClosed;
-        break;
-    }
-
-    if (m_streamType != NetworkTransportStreamType::IncomingUnidirectional) {
-        MAYBE_SOFT_LINK(nw_webtransport_metadata_set_remote_receive_error_handler)(metadata.get(), makeBlockPtr([weakThis = WeakPtr { *this }] (uint64_t errorCode) mutable {
-            RefPtr protectedThis = weakThis.get();
-            if (!protectedThis)
-                return;
-            RefPtr session = protectedThis->m_session.get();
-            if (!session)
-                return;
-
-            switch (protectedThis->m_streamState) {
-            case NetworkTransportStreamState::Ready:
-                protectedThis->m_streamState = NetworkTransportStreamState::ReadClosed;
-                break;
-            case NetworkTransportStreamState::WriteClosed:
-                protectedThis->m_streamState = NetworkTransportStreamState::Complete;
-                break;
-            case NetworkTransportStreamState::ReadClosed:
-            case NetworkTransportStreamState::Complete:
-                break;
-            }
-            if (errorCode == webTransportSessionGoneErrorCode || session->isSessionClosed())
-                return;
-
-            session->streamReceiveError(protectedThis->m_identifier, errorCode);
-        }).get(), mainDispatchQueueSingleton());
-    }
-
-    if (m_streamType != NetworkTransportStreamType::OutgoingUnidirectional) {
-        MAYBE_SOFT_LINK(nw_webtransport_metadata_set_remote_send_error_handler)(metadata.get(), makeBlockPtr([weakThis = WeakPtr { *this }] (uint64_t errorCode) mutable {
-            RefPtr protectedThis = weakThis.get();
-            if (!protectedThis)
-                return;
-            RefPtr session = protectedThis->m_session.get();
-            if (!session)
-                return;
-
-            switch (protectedThis->m_streamState) {
-            case NetworkTransportStreamState::Ready:
-                protectedThis->m_streamState = NetworkTransportStreamState::WriteClosed;
-                break;
-            case NetworkTransportStreamState::ReadClosed:
-                protectedThis->m_streamState = NetworkTransportStreamState::Complete;
-                break;
-            case NetworkTransportStreamState::WriteClosed:
-            case NetworkTransportStreamState::Complete:
-                break;
-            }
-            if (errorCode == webTransportSessionGoneErrorCode || session->isSessionClosed())
-                return;
-
-            session->streamSendError(protectedThis->m_identifier, errorCode);
-        }).get(), mainDispatchQueueSingleton());
-    }
+void NetworkTransportStream::setRemoteSendErrorHandlerWithoutMetadata(void (^handler)(uint64_t))
+{
+    MAYBE_SOFT_LINK(nw_webtransport_metadata_set_remote_send_error_handler)(nullptr, handler, mainDispatchQueueSingleton());
 }
 
 void NetworkTransportStream::sendBytes(std::span<const uint8_t> data, bool withFin, CompletionHandler<void(std::optional<WebCore::Exception>&&)>&& completionHandler)
@@ -237,120 +177,6 @@ void NetworkTransportStream::sendBytes(std::span<const uint8_t> data, bool withF
 
         completionHandler(std::nullopt);
     }).get());
-}
-
-void NetworkTransportStream::receiveLoop()
-{
-    if (m_streamState == NetworkTransportStreamState::ReadClosed || m_streamState == NetworkTransportStreamState::Complete)
-        return;
-
-    nw_connection_receive(m_connection.get(), 0, std::numeric_limits<uint32_t>::max(), makeBlockPtr([weakThis = WeakPtr { *this }] (dispatch_data_t content, nw_content_context_t, bool withFin, nw_error_t error) {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-        RefPtr session = protectedThis->m_session.get();
-        if (!session)
-            return;
-        if (error) {
-            // Receive stream is errored only on incoming RESET_STREAM_AT or session error.
-            return;
-        }
-
-        ASSERT(content || withFin);
-
-        // FIXME: Not only is this an unnecessary string copy, but it's also something that should probably be in WTF or FragmentedSharedBuffer.
-        auto vectorFromData = [](dispatch_data_t content) {
-            Vector<uint8_t> request;
-            if (content) {
-                dispatch_data_apply_span(content, [&](std::span<const uint8_t> buffer) {
-                    request.append(buffer);
-                    return true;
-                });
-            }
-            return request;
-        };
-
-        const auto vector = vectorFromData(content);
-        protectedThis->m_bytesReceived += vector.size();
-        session->streamReceiveBytes(protectedThis->m_identifier, vector.span(), withFin, std::nullopt);
-
-        if (withFin) {
-            switch (protectedThis->m_streamState) {
-            case NetworkTransportStreamState::Ready:
-                protectedThis->m_streamState = NetworkTransportStreamState::ReadClosed;
-                break;
-            case NetworkTransportStreamState::WriteClosed:
-                protectedThis->m_streamState = NetworkTransportStreamState::Complete;
-                break;
-            case NetworkTransportStreamState::ReadClosed:
-            case NetworkTransportStreamState::Complete:
-                break;
-            }
-        } else
-            protectedThis->receiveLoop();
-    }).get());
-}
-
-void NetworkTransportStream::cancel(std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    nw_connection_cancel(m_connection.get());
-}
-
-void NetworkTransportStream::cancelReceive(std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    switch (m_streamState) {
-    case NetworkTransportStreamState::Ready: {
-        m_streamState = NetworkTransportStreamState::ReadClosed;
-        MAYBE_SOFT_LINK(nw_connection_abort_reads)(m_connection.get(), errorCode.value_or(0));
-        break;
-    }
-    case NetworkTransportStreamState::WriteClosed: {
-        m_streamState = NetworkTransportStreamState::Complete;
-        MAYBE_SOFT_LINK(nw_connection_abort_reads)(m_connection.get(), errorCode.value_or(0));
-        break;
-    }
-    case NetworkTransportStreamState::ReadClosed:
-    case NetworkTransportStreamState::Complete:
-        break;
-    }
-}
-
-void NetworkTransportStream::cancelSend(std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    switch (m_streamState) {
-    case NetworkTransportStreamState::Ready: {
-        m_streamState = NetworkTransportStreamState::WriteClosed;
-        MAYBE_SOFT_LINK(nw_connection_abort_writes)(m_connection.get(), errorCode.value_or(0));
-        break;
-    }
-    case NetworkTransportStreamState::ReadClosed: {
-        m_streamState = NetworkTransportStreamState::Complete;
-        MAYBE_SOFT_LINK(nw_connection_abort_writes)(m_connection.get(), errorCode.value_or(0));
-        break;
-    }
-    case NetworkTransportStreamState::WriteClosed:
-    case NetworkTransportStreamState::Complete:
-        break;
-    }
-}
-
-WebCore::WebTransportSendStreamStats NetworkTransportStream::getSendStreamStats()
-{
-    // FIXME: Get better data from the stream.
-    return {
-        m_bytesSent,
-        m_bytesSent,
-        m_bytesSent
-    };
-}
-
-WebCore::WebTransportReceiveStreamStats NetworkTransportStream::getReceiveStreamStats()
-{
-    // FIXME: Get better data from the stream.
-    return {
-        m_bytesReceived,
-        m_bytesReceived
-    };
 }
 
 }

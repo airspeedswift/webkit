@@ -75,32 +75,6 @@ void NetworkStorageSession::setCookies(Vector<Cookie> cookies, URL url, URL main
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-void NetworkStorageSession::deleteCookie(Cookie cookie, CompletionHandler<void()>&& completionHandler)
-{
-    ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies) || isInMemoryCookieStore());
-
-    auto work = [completionHandler = WTF::move(completionHandler), cookieStorage = RetainPtr { nsCookieStorage() }, cookie = cookie.createNSHTTPCookie()] () mutable {
-        [cookieStorage deleteCookie:cookie.get()];
-        ensureOnMainThread(WTF::move(completionHandler));
-    };
-
-    if (isInMemoryCookieStore())
-        return work();
-    dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), makeBlockPtr(WTF::move(work)).get());
-}
-
-Vector<Cookie> NetworkStorageSession::getAllCookies()
-{
-    ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
-    return nsCookiesToCookieVector(retainPtr([nsCookieStorage() cookies]).get());
-}
-
-Vector<Cookie> NetworkStorageSession::getCookies(URL url)
-{
-    ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
-    return nsCookiesToCookieVector(retainPtr([nsCookieStorage() cookiesForURL:url.createNSURL().get()]).get());
-}
-
 void NetworkStorageSession::hasCookies(RegistrableDomain domain, CompletionHandler<void(bool)>&& completionHandler) const
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
@@ -172,24 +146,6 @@ RetainPtr<NSArray> NetworkStorageSession::httpCookies(CFHTTPCookieStorageRef coo
     return [NSHTTPCookie _cf2nsCookies:cookies.get()];
 }
 
-String NetworkStorageSession::cookiePartitionIdentifierIfEnabled(URL firstParty) const
-{
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
-    return isOptInCookiePartitioningEnabled() ? cookiePartitionIdentifier(firstParty) : String { };
-#else
-    UNUSED_PARAM(firstParty);
-    return { };
-#endif
-}
-
-RetainPtr<NSArray> NetworkStorageSession::cookiesForURL(URL firstParty, SameSiteInfo sameSiteInfo, URL url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ApplyTrackingPrevention applyTrackingPrevention, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
-{
-    auto thirdPartyCookieBlockingDecision = thirdPartyCookieBlockingDecisionForRequest(firstParty, url, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker);
-    if (applyTrackingPrevention == ApplyTrackingPrevention::Yes && thirdPartyCookieBlockingDecision == ThirdPartyCookieBlockingDecision::All)
-        return nil;
-    return CookieStorageSession::cookiesForURL(firstParty, sameSiteInfo, url, thirdPartyCookieBlockingDecision, cookiePartitionIdentifierIfEnabled(firstParty));
-}
-
 std::pair<String, bool> NetworkStorageSession::cookiesForSession(URL firstParty, SameSiteInfo sameSiteInfo, URL url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, CookiesFor cookiesFor, IncludeSecureCookies includeSecureCookies, ApplyTrackingPrevention applyTrackingPrevention, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
 {
     auto thirdPartyCookieBlockingDecision = thirdPartyCookieBlockingDecisionForRequest(firstParty, url, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker);
@@ -221,26 +177,6 @@ std::pair<String, bool> NetworkStorageSession::cookieRequestHeaderFieldValue(URL
     return cookiesForSession(firstParty, sameSiteInfo, url, frameID, webPageProxyID, CookiesFor::HTTPHeader, includeSecureCookies, applyTrackingPrevention, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker);
 }
 
-void NetworkStorageSession::setCookiesFromDOM(URL firstParty, SameSiteInfo sameSiteInfo, URL url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ApplyTrackingPrevention applyTrackingPrevention, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, String cookieString, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
-{
-    auto thirdPartyCookieBlockingDecision = thirdPartyCookieBlockingDecisionForRequest(firstParty, url, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker);
-    if (applyTrackingPrevention == ApplyTrackingPrevention::Yes && shouldBlockCookies(thirdPartyCookieBlockingDecision))
-        return;
-
-    auto cookieCap = clientSideCookieCap(RegistrableDomain { firstParty }, requiresScriptTrackingPrivacy, webPageProxyID);
-    CookieStorageSession::setCookiesFromDOM(firstParty, sameSiteInfo, url, cookieString, thirdPartyCookieBlockingDecision, cookieCap, cookiePartitionIdentifierIfEnabled(firstParty));
-}
-
-bool NetworkStorageSession::setCookieFromDOM(URL firstParty, SameSiteInfo sameSiteInfo, URL url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ApplyTrackingPrevention applyTrackingPrevention, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, Cookie cookie, ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
-{
-    auto thirdPartyCookieBlockingDecision = thirdPartyCookieBlockingDecisionForRequest(firstParty, url, frameID, webPageProxyID, shouldRelaxThirdPartyCookieBlocking, isKnownCrossSiteTracker);
-    if (applyTrackingPrevention == ApplyTrackingPrevention::Yes && shouldBlockCookies(thirdPartyCookieBlockingDecision))
-        return false;
-
-    auto expiryCap = clientSideCookieCap(RegistrableDomain { firstParty }, requiresScriptTrackingPrivacy, webPageProxyID);
-    return CookieStorageSession::setCookieFromDOM(firstParty, sameSiteInfo, url, cookie, thirdPartyCookieBlockingDecision, expiryCap, cookiePartitionIdentifierIfEnabled(firstParty));
-}
-
 static NSHTTPCookieAcceptPolicy httpCookieAcceptPolicy(CFHTTPCookieStorageRef cookieStorage)
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
@@ -269,11 +205,6 @@ bool NetworkStorageSession::getRawCookies(const URL& firstParty, const SameSiteI
         return true;
     }
     return CookieStorageSession::getRawCookies(firstParty, sameSiteInfo, url, thirdPartyCookieBlockingDecision, cookiePartitionIdentifierIfEnabled(firstParty), rawCookies);
-}
-
-void NetworkStorageSession::deleteCookie(URL firstParty, URL url, String cookieName, CompletionHandler<void()>&& completionHandler) const
-{
-    CookieStorageSession::deleteCookie(firstParty, url, cookieName, cookiePartitionIdentifierIfEnabled(firstParty), WTF::move(completionHandler));
 }
 
 void NetworkStorageSession::getHostnamesWithCookies(HashSet<String>& hostnames)
@@ -322,18 +253,10 @@ void NetworkStorageSession::deleteCookiesMatching(NOESCAPE const Function<bool(N
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-void NetworkStorageSession::deleteCookies(const ClientOrigin& origin, CompletionHandler<void()>&& completionHandler)
+void NetworkStorageSession::deleteCookiesMatchingBlock(BOOL (^matches)(NSHTTPCookie *), CompletionHandler<void()>&& completionHandler)
 {
-    Vector<String> cachePartitions { cookiePartitionIdentifier(origin.topOrigin.toURL()) };
-    if (origin.topOrigin == origin.clientOrigin)
-        cachePartitions.append({ });
-    auto domain = origin.clientOrigin.host();
-
-    deleteCookiesMatching([&domain, &cachePartitions](auto *cookie) {
-        bool partitionMatched = std::ranges::any_of(cachePartitions, [&cookie](auto& cachePartition) {
-            return equalIgnoringNullity(cachePartition, String(cookie._storagePartition));
-        });
-        return partitionMatched && domain == String(cookie.domain);
+    deleteCookiesMatching([matches](NSHTTPCookie *cookie) {
+        return !!matches(cookie);
     }, WTF::move(completionHandler));
 }
 
@@ -344,101 +267,15 @@ void NetworkStorageSession::deleteCookiesForHostnames(std::span<const String> ho
         hostnamesSet.add(hostname);
 
     deleteCookiesMatching([&](NSHTTPCookie* cookie) {
-        if (!cookie.domain || (includeHttpOnlyCookies == IncludeHttpOnlyCookies::No && cookie.isHTTPOnly))
-            return false;
-        if (exemptAllowlistedCookies == ExemptAllowlistedCookies::Yes && m_exemptAllowlistedCookiesFromITP) {
-            if (Quirks::shouldExemptCookieFromITPDataRemoval(cookie.name))
-                return false;
-        }
-#if ENABLE(JS_COOKIE_CHECKING)
-        bool setInJS = [retainPtr([cookie properties]) valueForKey:@"SetInJavaScript"];
-        if (scriptWrittenCookiesOnly == ScriptWrittenCookiesOnly::Yes && !setInJS)
-            return false;
-#else
-        UNUSED_PARAM(scriptWrittenCookiesOnly);
-#endif
-        return hostnamesSet.contains(String(cookie.domain));
+        return cookie.domain && shouldDeleteCookieForHostnames(retainPtr(cookie), includeHttpOnlyCookies, scriptWrittenCookiesOnly, exemptAllowlistedCookies) && hostnamesSet.contains(String(cookie.domain));
     }, WTF::move(completionHandler));
 }
 
-void NetworkStorageSession::deleteAllCookiesModifiedSince(WallTime timePoint, CompletionHandler<void()>&& completionHandler)
+bool NetworkStorageSession::shouldExemptCookieFromITPDataRemovalForSwift(const String& cookieName) const
 {
-    ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
-
-    // FIXME: Do we still need this check? Probably not.
-    if (![NSHTTPCookieStorage instancesRespondToSelector:@selector(removeCookiesSinceDate:)])
-        return completionHandler();
-
-    NSTimeInterval timeInterval = timePoint.secondsSinceEpoch().seconds();
-    auto work = [completionHandler = WTF::move(completionHandler), storage = RetainPtr { nsCookieStorage() }, date = RetainPtr { [NSDate dateWithTimeIntervalSince1970:timeInterval] }] () mutable {
-        [storage removeCookiesSinceDate:date.get()];
-        [storage _saveCookies:makeBlockPtr([completionHandler = WTF::move(completionHandler)] () mutable {
-            ensureOnMainThread(WTF::move(completionHandler));
-        }).get()];
-    };
-
-    if (isInMemoryCookieStore())
-        return work();
-    dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), makeBlockPtr(WTF::move(work)).get());
+    return m_exemptAllowlistedCookiesFromITP && Quirks::shouldExemptCookieFromITPDataRemoval(cookieName);
 }
 
-Vector<Cookie> NetworkStorageSession::domCookiesForHost(URL firstParty)
-{
-    RetainPtr host = firstParty.host().createNSString();
-
-    // _getCookiesForDomain only returned unpartitioned (i.e., nil partition) cookies
-    RetainPtr<NSArray> unpartitionedCookies = [nsCookieStorage() _getCookiesForDomain:host.get()];
-    RetainPtr nsCookies = adoptNS([[NSMutableArray alloc] initWithArray:unpartitionedCookies.get()]);
-
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
-    if (isOptInCookiePartitioningEnabled()) {
-        // Next, get all cookies in the partition for this site. However, we
-        // only want the cookies for this host, so we filter all cookies that
-        // don't match.
-        // The _getCookiesForPartition: method calls the
-        // completionHandler synchronously. We crash if this invariant is not
-        // met.
-        bool wasCompletionHandlerCalled { false };
-        RetainPtr partitionKey = cookiePartitionIdentifier(firstParty).createNSString();
-        auto completionHandler = [&wasCompletionHandlerCalled, &nsCookies, &host, &partitionKey, &firstParty] (NSArray *cookies) {
-            wasCompletionHandlerCalled = true;
-
-            RetainPtr registrableDomain = RegistrableDomain { firstParty }.string().createNSString();
-            for (NSHTTPCookie *nsCookie in cookies) {
-                if (![nsCookie.domain hasSuffix:registrableDomain.get()])
-                    continue;
-                if (![host hasSuffix:nsCookie.domain])
-                    continue;
-
-                ASSERT([nsCookie._storagePartition isEqualToString:partitionKey.get()]);
-                if (![nsCookie._storagePartition isEqualToString:partitionKey.get()])
-                    continue;
-
-                [nsCookies addObject:nsCookie];
-            }
-        };
-
-        [nsCookieStorage() _getCookiesForPartition:partitionKey.get() completionHandler:completionHandler];
-        RELEASE_ASSERT(wasCompletionHandlerCalled);
-    }
-#endif
-
-    return nsCookiesToCookieVector(nsCookies.get(), [](NSHTTPCookie *cookie) {
-        return !cookie.HTTPOnly;
-    });
-}
-
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-void NetworkStorageSession::setOptInCookiePartitioningEnabled(bool enabled)
-{
-#if defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
-    m_isOptInCookiePartitioningEnabled = enabled;
-#else
-    RELEASE_ASSERT(m_thirdPartyCookieBlockingMode != WebCore::ThirdPartyCookieBlockingMode::AllExceptPartitioned);
-    UNUSED_PARAM(enabled);
-#endif
-}
-#endif
 
 #if HAVE(COOKIE_CHANGE_LISTENER_API)
 

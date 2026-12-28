@@ -30,6 +30,7 @@
 #import "NetworkProcess.h"
 #import "NetworkSession.h"
 #import "NetworkStorageSession.h"
+#import "WebKit-Swift.h"
 #import "WebPrivacyHelpers.h"
 #import <WebCore/DNS.h>
 #import <WebCore/Quirks.h>
@@ -72,21 +73,10 @@ bool NetworkTaskCocoa::shouldApplyCookiePolicyForThirdPartyCloaking() const
     return networkStorageSession && networkStorageSession->trackingPreventionEnabled();
 }
 
-NSHTTPCookieStorage *NetworkTaskCocoa::statelessCookieStorage()
-{
-    static NeverDestroyed<RetainPtr<NSHTTPCookieStorage>> statelessCookieStorage;
-    if (!statelessCookieStorage.get()) {
-        statelessCookieStorage.get() = adoptNS([[NSHTTPCookieStorage alloc] _initWithIdentifier:nil private:YES]);
-        statelessCookieStorage.get().get().cookieAcceptPolicy = NSHTTPCookieAcceptPolicyNever;
-    }
-    ASSERT(!statelessCookieStorage.get().get().cookies.count);
-    return statelessCookieStorage.get().get();
-}
-
-NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTask *task)
-{
-    return task._incompleteTaskMetrics.transactionMetrics.lastObject.remoteAddress;
-}
+// FIXME: These C++ members forward to their Swift bodies, because Swift cannot implement a C++ member with an Objective-C type in its signature; remove them when it can.
+NSHTTPCookieStorage * WTF_NONNULL makeStatelessCookieStorage() { return [[NSHTTPCookieStorage alloc] _initWithIdentifier:nil private:YES]; }
+NSHTTPCookieStorage *NetworkTaskCocoa::statelessCookieStorage() { return networkTaskCocoaStatelessCookieStorage(); }
+NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTask *task) { return networkTaskCocoaLastRemoteIPAddress(task); }
 
 WebCore::RegistrableDomain NetworkTaskCocoa::lastCNAMEDomain(String cname)
 {
@@ -102,19 +92,6 @@ static RetainPtr<NSArray<NSHTTPCookie *>> cookiesByCappingExpiry(NSArray<NSHTTPC
         [cappedCookies addObject:NetworkStorageSession::capExpiryOfPersistentCookie(cookie, ageCap).get()];
     return cappedCookies;
 }
-
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
-static RetainPtr<NSArray<NSHTTPCookie *>> cookiesBySettingPartition(NSArray<NSHTTPCookie *> *cookies, NSString* partition)
-{
-    RetainPtr<NSMutableArray> partitionedCookies = [NSMutableArray arrayWithCapacity:cookies.count];
-    for (NSHTTPCookie *cookie in cookies) {
-        RetainPtr partitionedCookie = NetworkStorageSession::setCookiePartition(cookie, partition);
-        if (partitionedCookie)
-            [partitionedCookies addObject:partitionedCookie.get()];
-    }
-    return partitionedCookies;
-}
-#endif
 
 // FIXME: Temporary fix for <rdar://60089022> and <rdar://100500464> until content can be updated.
 bool NetworkTaskCocoa::needsFirstPartyCookieBlockingLatchModeQuirk(URL firstPartyURL, URL requestURL, URL redirectingURL) const
@@ -144,41 +121,7 @@ bool NetworkTaskCocoa::needsFirstPartyCookieBlockingLatchModeQuirk(URL firstPart
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
 void NetworkTaskCocoa::setCookieTransformForThirdPartyRequest(const WebCore::ResourceRequest& request, IsRedirect isRedirect)
 {
-    ASSERT(request.isThirdParty());
-    if (!request.isThirdParty())
-        return;
-
-    ASSERT_UNUSED(isRedirect, !task()._cookieTransformCallback || isRedirect == IsRedirect::Yes);
-    protect(task()).get()._cookieTransformCallback = nil;
-
-    if (!Quirks::needsPartitionedCookies(request))
-        return;
-
-    CheckedPtr networkStorageSession = m_networkSession->networkStorageSession();
-    if (!networkStorageSession)
-        return;
-
-    if (!networkStorageSession->isOptInCookiePartitioningEnabled())
-        return;
-
-    String cookiePartition = networkStorageSession->cookiePartitionIdentifier(request);
-
-    protect(task()).get()._cookieTransformCallback = makeBlockPtr([
-        requestURL = crossThreadCopy(request.url())
-        , weakTask = WeakObjCPtr<NSURLSessionTask>(protect(task()).get())
-        , cookiePartition = crossThreadCopy(cookiePartition)]
-        (NSArray<NSHTTPCookie*> *cookiesSetInResponse) -> NSArray<NSHTTPCookie*> * {
-        auto task = weakTask.get();
-        RetainPtr protectedCookiesSetInResponse = cookiesSetInResponse;
-        if (!task || ![cookiesSetInResponse count])
-            return cookiesSetInResponse;
-
-        // FIXME: Consider making these session cookies, as well.
-        if (!cookiePartition.isEmpty())
-            protectedCookiesSetInResponse = cookiesBySettingPartition(protectedCookiesSetInResponse.get(), cookiePartition.createNSString().get());
-
-        return protectedCookiesSetInResponse.autorelease();
-    }).get();
+    networkTaskCocoaSetCookieTransformForThirdPartyRequest(m_networkSession.get(), protect(task()).get(), request, isRedirect == IsRedirect::Yes, Quirks::needsPartitionedCookies(request));
 }
 #endif
 
@@ -335,21 +278,7 @@ void NetworkTaskCocoa::unblockCookies()
 
 WebCore::ThirdPartyCookieBlockingDecision NetworkTaskCocoa::requestThirdPartyCookieBlockingDecision(const WebCore::ResourceRequest& request) const
 {
-    auto thirdPartyCookieBlockingDecision = storedCredentialsPolicy() == WebCore::StoredCredentialsPolicy::EphemeralStateless ? WebCore::ThirdPartyCookieBlockingDecision::All : WebCore::ThirdPartyCookieBlockingDecision::None;
-    if (CheckedPtr networkStorageSession = protect(m_networkSession)->networkStorageSession()) {
-        if (!NetworkStorageSession::shouldBlockCookies(thirdPartyCookieBlockingDecision))
-            thirdPartyCookieBlockingDecision = networkStorageSession->thirdPartyCookieBlockingDecisionForRequest(request, frameID(), webPageProxyID(), shouldRelaxThirdPartyCookieBlocking(), NetworkSession::isRequestToKnownCrossSiteTracker(request), isInitiatedByWorker(), navigationLosesFrameSpecificStorageAccess());
-    }
-
-    auto latchedDecision = request.latchedThirdPartyCookieBlockingDecision();
-    if (latchedDecision == WebCore::ThirdPartyCookieBlockingDecision::All)
-        return WebCore::ThirdPartyCookieBlockingDecision::All;
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-    if (latchedDecision == WebCore::ThirdPartyCookieBlockingDecision::AllExceptPartitioned && thirdPartyCookieBlockingDecision == WebCore::ThirdPartyCookieBlockingDecision::None)
-        return WebCore::ThirdPartyCookieBlockingDecision::AllExceptPartitioned;
-#endif
-
-    return thirdPartyCookieBlockingDecision;
+    return networkTaskCocoaThirdPartyCookieBlockingDecision(m_networkSession.get(), request, frameID(), webPageProxyID(), storedCredentialsPolicy(), shouldRelaxThirdPartyCookieBlocking(), isInitiatedByWorker(), navigationLosesFrameSpecificStorageAccess());
 }
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
@@ -362,29 +291,12 @@ bool NetworkTaskCocoa::isOptInCookiePartitioningEnabled() const
 }
 #endif
 
-void NetworkTaskCocoa::updateTaskWithFirstPartyForSameSiteCookies(NSURLSessionTask* task, const WebCore::ResourceRequest& request)
-{
-    if (request.isSameSiteUnspecified())
-        return;
-#if HAVE(FOUNDATION_WITH_SAME_SITE_COOKIE_SUPPORT)
-    task._siteForCookies = RetainPtr { request.isSameSite() ? task.currentRequest.URL : URL::emptyNSURL() }.get();
-    task._isTopLevelNavigation = request.isTopSite();
-#else
-    UNUSED_PARAM(task);
-#endif
-}
+void NetworkTaskCocoa::updateTaskWithFirstPartyForSameSiteCookies(NSURLSessionTask* task, const WebCore::ResourceRequest& request) { networkTaskCocoaUpdateTaskWithFirstPartyForSameSiteCookies(task, request); }
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
 void NetworkTaskCocoa::updateTaskWithStoragePartitionIdentifier(const WebCore::ResourceRequest& request)
 {
-    if (!isOptInCookiePartitioningEnabled())
-        return;
-
-    CheckedPtr networkStorageSession = m_networkSession->networkStorageSession();
-    if (!networkStorageSession)
-        return;
-
-    protect(task()).get()._storagePartitionIdentifier = networkStorageSession->cookiePartitionIdentifier(request).createNSString().get();
+    networkTaskCocoaUpdateTaskWithStoragePartitionIdentifier(m_networkSession.get(), protect(task()).get(), request);
 }
 #endif
 

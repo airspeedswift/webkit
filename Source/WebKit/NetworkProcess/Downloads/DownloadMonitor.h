@@ -28,6 +28,9 @@
 #include <WebCore/Timer.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/Deque.h>
+#include <wtf/RawPointer.h>
+#include <wtf/StringPrintStream.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
 
@@ -35,7 +38,8 @@ namespace WebKit {
 
 class Download;
 
-class DownloadMonitor : public CanMakeWeakPtr<DownloadMonitor> {
+// FIXME: The Swift file is named by the class and the class is not Sendable to Swift; remove these annotations when the C++ type is imported without them.
+class SWIFT_PRIVATE_FILEID("WebKit/DownloadMonitor.swift") SWIFT_NONSENDABLE DownloadMonitor : public CanMakeWeakPtr<DownloadMonitor> {
     WTF_MAKE_TZONE_ALLOCATED(DownloadMonitor);
     WTF_MAKE_NONCOPYABLE(DownloadMonitor);
 public:
@@ -50,7 +54,14 @@ public:
     SWIFT_UNSAFE void deref() const;
 
 private:
+    String logIdentifier() const { return WTF::toString(RawPointer(this)); } // RELEASE_LOG's "%p" of this.
     WeakRef<Download> m_download;
+
+    // FIXME: Swift cannot reach the WebCore::Timer member nor build cancel's span handler; remove these shells when it can.
+    void startTimer(Seconds delay) { m_timer.startOneShot(delay); }
+    void stopTimer() { m_timer.stop(); }
+    bool isTimerActive() const { return m_timer.isActive(); }
+    void cancelDownload();
 
     NODELETE double measuredThroughputRate() const;
     NODELETE uint32_t testSpeedMultiplier() const;
@@ -61,8 +72,12 @@ private:
     };
     static constexpr size_t timestampCapacity = 10;
     Deque<Timestamp, timestampCapacity> m_timestamps;
+    // FIXME: Swift may not mutate a member of this reference type directly; these write m_timestamps through the owner. Remove them when it may.
+    void removeOldestTimestamp() { m_timestamps.removeFirst(); }
+    void appendTimestamp(Timestamp timestamp) { m_timestamps.append(timestamp); }
     WebCore::Timer m_timer { *this, &DownloadMonitor::timerFired };
     size_t m_interval { 0 };
-};
+    // FIXME: Swift needs a shared-reference annotation to implement the members; its count is the Download's that owns the monitor.
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit

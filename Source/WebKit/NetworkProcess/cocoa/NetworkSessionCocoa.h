@@ -29,23 +29,19 @@ OBJC_CLASS DMFWebsitePolicyMonitor;
 OBJC_CLASS NSData;
 OBJC_CLASS NSURLSession;
 OBJC_CLASS NSURLSessionConfiguration;
-OBJC_CLASS NSURLSessionDownloadTask;
-OBJC_CLASS NSOperationQueue;
-OBJC_CLASS WKNetworkSessionDelegate;
-OBJC_CLASS WKNetworkSessionWebSocketDelegate;
 OBJC_CLASS _NSHSTSStorage;
 OBJC_CLASS NSURLCredentialStorage;
 
 #include "DownloadID.h"
 #include "NetworkDataTaskCocoa.h"
 #include "NetworkSession.h"
+#include "SwiftStateKey.h"
 #include "WebPageNetworkParameters.h"
 #include "WebPageProxyIdentifier.h"
 #include "WebSocketTask.h"
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/RegistrableDomain.h>
 #include <wtf/HashMap.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Seconds.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -57,71 +53,8 @@ namespace WebKit {
 
 enum class NegotiatedLegacyTLS : bool;
 class LegacyCustomProtocolManager;
-class NetworkSessionCocoa;
 
-struct SessionWrapper : public CanMakeWeakPtr<SessionWrapper>, public CanMakeCheckedPtr<SessionWrapper> {
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(SessionWrapper);
-    WTF_STRUCT_OVERRIDE_DELETE_FOR_CHECKED_PTR(SessionWrapper);
-
-    SessionWrapper() = default;
-    ~SessionWrapper();
-
-    void initialize(NSURLSessionConfiguration*, NetworkSessionCocoa&, WebCore::StoredCredentialsPolicy, NavigatingToAppBoundDomain);
-
-    RetainPtr<NSURLSession> session;
-    RetainPtr<WKNetworkSessionDelegate> delegate;
-    HashMap<NetworkDataTaskCocoa::TaskIdentifier, ThreadSafeWeakPtr<NetworkDataTaskCocoa>> dataTaskMap;
-    HashMap<NetworkDataTaskCocoa::TaskIdentifier, DownloadID> downloadMap;
-    HashMap<NetworkDataTaskCocoa::TaskIdentifier, ThreadSafeWeakPtr<WebSocketTask>> webSocketDataTaskMap;
-#if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-    bool isConfiguredForAdvancedPrivacyProtections { false };
-#endif
-};
-
-struct IsolatedSession {
-    WTF_MAKE_TZONE_ALLOCATED(IsolatedSession);
-public:
-    IsolatedSession()
-        : sessionWithCredentialStorage(makeUniqueRef<SessionWrapper>())
-        , sessionWithoutCredentialStorage(makeUniqueRef<SessionWrapper>())
-    { }
-
-    SessionWrapper& initializeSessionWithoutCredentialStorageIfNeeded(NavigatingToAppBoundDomain, NetworkSessionCocoa&);
-
-    UniqueRef<SessionWrapper> sessionWithCredentialStorage;
-    UniqueRef<SessionWrapper> sessionWithoutCredentialStorage;
-    WallTime lastUsed;
-};
-
-struct SessionSet : public RefCountedAndCanMakeWeakPtr<SessionSet> {
-public:
-    static Ref<SessionSet> create()
-    {
-        return adoptRef(*new SessionSet);
-    }
-
-    SessionWrapper& initializeEphemeralStatelessSessionIfNeeded(NavigatingToAppBoundDomain, NetworkSessionCocoa&);
-    SessionWrapper& initializeSessionWithoutCredentialStorageIfNeeded(NavigatingToAppBoundDomain, NetworkSessionCocoa&);
-
-    CheckedRef<SessionWrapper> isolatedSession(WebCore::StoredCredentialsPolicy, const WebCore::RegistrableDomain&, NavigatingToAppBoundDomain, NetworkSessionCocoa&);
-    HashMap<WebCore::RegistrableDomain, std::unique_ptr<IsolatedSession>> isolatedSessions;
-
-    std::unique_ptr<IsolatedSession> appBoundSession;
-
-    UniqueRef<SessionWrapper> sessionWithCredentialStorage;
-    UniqueRef<SessionWrapper> sessionWithoutCredentialStorage;
-    UniqueRef<SessionWrapper> ephemeralStatelessSession;
-
-private:
-
-    SessionSet()
-        : sessionWithCredentialStorage(makeUniqueRef<SessionWrapper>())
-        , sessionWithoutCredentialStorage(makeUniqueRef<SessionWrapper>())
-        , ephemeralStatelessSession(makeUniqueRef<SessionWrapper>())
-    { }
-};
-
-class SWIFT_PRIVATE_FILEID("WebKit/NetworkSessionCocoa+State.swift") NetworkSessionCocoa final : public NetworkSession {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkSessionCocoa+State.swift") NetworkSessionCocoa final : public NetworkSession, public SwiftStateKey {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSessionCocoa);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSessionCocoa);
 public:
@@ -130,8 +63,6 @@ public:
     NetworkSessionCocoa(const NetworkSessionCreationParameters&);
     ~NetworkSessionCocoa();
 
-    SessionWrapper& initializeEphemeralStatelessSessionIfNeeded(std::optional<WebPageProxyIdentifier>, NavigatingToAppBoundDomain);
-
     const String& boundInterfaceIdentifier() const LIFETIME_BOUND { return m_boundInterfaceIdentifier; }
     const String& sourceApplicationBundleIdentifier() const LIFETIME_BOUND { return m_sourceApplicationBundleIdentifier; }
     const String& sourceApplicationSecondaryIdentifier() const LIFETIME_BOUND { return m_sourceApplicationSecondaryIdentifier; }
@@ -139,14 +70,8 @@ public:
     const String& dataConnectionServiceType() const LIFETIME_BOUND { return m_dataConnectionServiceType; }
 #endif
 
-    void setClientAuditToken(const WebCore::AuthenticationChallenge&);
-
     bool canPrefetchDNS() const final;
     bool hasCompressionDictionarySupport() const final;
-
-    void continueDidReceiveChallenge(SessionWrapper&, const WebCore::AuthenticationChallenge&, NegotiatedLegacyTLS, NetworkDataTaskCocoa::TaskIdentifier, RefPtr<NetworkDataTaskCocoa>, CompletionHandler<void(WebKit::AuthenticationChallengeDisposition, const WebCore::Credential&)>&&);
-
-    SessionWrapper& sessionWrapperForDownloadResume() LIFETIME_BOUND { return m_defaultSessionSet->sessionWithCredentialStorage; }
 
     bool fastServerTrustEvaluationEnabled() const { return m_fastServerTrustEvaluationEnabled; }
     bool deviceManagementRestrictionsEnabled() const { return m_deviceManagementRestrictionsEnabled; }
@@ -164,12 +89,7 @@ public:
     void clearAppBoundSession() override;
 #endif
 
-    CheckedRef<SessionWrapper> sessionWrapperForTask(std::optional<WebPageProxyIdentifier>, const WebCore::ResourceRequest&, WebCore::StoredCredentialsPolicy, std::optional<NavigatingToAppBoundDomain>);
     bool preventsSystemHTTPProxyAuthentication() const { return m_preventsSystemHTTPProxyAuthentication; }
-
-    _NSHSTSStorage *hstsStorage() const;
-
-    NSURLCredentialStorage *nsCredentialStorage() const;
 
     void removeNetworkWebsiteData(std::optional<WallTime>, std::optional<HashSet<WebCore::RegistrableDomain>>&&, CompletionHandler<void()>&&) override;
 
@@ -182,7 +102,6 @@ public:
     void setProxyConfigData(const Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>&) final;
 
     void applyProxyConfigurationToSessionConfiguration(NSURLSessionConfiguration *);
-    void replacedSessionDidBecomeInvalid(NSURLSession *);
 
     void applyProxyConfigurationToNWParametersForWebTransport(nw_parameters_t);
     bool proxyConfigurationRequiresTCPProtocols() const;
@@ -197,12 +116,6 @@ private:
     void clearCredentials(WallTime) final;
 
     bool shouldLogCookieInformation() const override { return m_shouldLogCookieInformation; }
-    CheckedRef<SessionWrapper> isolatedSession(WebPageProxyIdentifier, WebCore::StoredCredentialsPolicy, const WebCore::RegistrableDomain&, NavigatingToAppBoundDomain);
-
-#if ENABLE(APP_BOUND_DOMAINS)
-    SessionWrapper& appBoundSession(std::optional<WebPageProxyIdentifier>, WebCore::StoredCredentialsPolicy);
-#endif
-
     void donateToSKAdNetwork(WebCore::PrivateClickMeasurement&&) final;
     void notifyAdAttributionKitOfSessionTermination() final;
 
@@ -220,29 +133,21 @@ private:
     void removeWebPageNetworkParameters(WebPageProxyIdentifier) final;
     size_t countNonDefaultSessionSets() const final;
 
-    void forEachSessionWrapper(NOESCAPE const Function<void(UniqueRef<SessionWrapper>&)>&);
+    void initializeState();
+    static void destroyState(uint64_t swiftKey);
+    void invalidateAndCancelSessionSets();
+    bool addSessionSet(WebPageProxyIdentifier, String attributedBundleIdentifier);
+    void removeSessionSet(WebPageProxyIdentifier);
     void replaceSessionsWithUpdatedProxyConfigurations();
-    void removeFinishedReplacedSessionWrappers();
 
     bool isNetworkSessionCocoa() const final { return true; }
 
-    const Ref<SessionSet> m_defaultSessionSet;
-    HashMap<WebPageProxyIdentifier, Ref<SessionSet>> m_perPageSessionSets;
-    HashMap<WebPageNetworkParameters, WeakPtr<SessionSet>> m_perParametersSessionSets;
-
-    void initializeNSURLSessionsInSet(SessionSet&, NSURLSessionConfiguration *);
-    SessionSet& sessionSetForPage(std::optional<WebPageProxyIdentifier>);
-    const SessionSet& sessionSetForPage(std::optional<WebPageProxyIdentifier>) const;
-
-    void invalidateAndCancelSessionSet(SessionSet&);
-    
     String m_boundInterfaceIdentifier;
     String m_sourceApplicationBundleIdentifier;
     String m_sourceApplicationSecondaryIdentifier;
     const RetainPtr<CFDictionaryRef> m_proxyConfiguration;
     Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>> m_proxyConfigData;
     Vector<RetainPtr<nw_proxy_config_t>> m_nwProxyConfigs;
-    Vector<UniqueRef<SessionWrapper>> m_replacedSessionWrappers;
     const RetainPtr<DMFWebsitePolicyMonitor> m_deviceManagementPolicyMonitor;
     bool m_deviceManagementRestrictionsEnabled { false };
     bool m_allLoadsBlockedByDeviceManagementRestrictionsForTesting { false };

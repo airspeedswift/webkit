@@ -25,11 +25,14 @@
 
 #pragma once
 
+#include "NetworkSocketChannel.h"
 #include "NetworkTaskCocoa.h"
+#include "SwiftStateKey.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/RefCountable.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -40,6 +43,9 @@ OBJC_CLASS NSURLSessionWebSocketTask;
 
 namespace WebKit {
 class WebSocketTask;
+
+// The completion handler of a send, which the Swift entry takes and calls once the SDK has sent the message.
+using WebSocketTaskVoidHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
 }
 
 namespace WebCore {
@@ -53,20 +59,19 @@ namespace WebKit {
 class NetworkSession;
 class NetworkSessionCocoa;
 class NetworkSocketChannel;
-struct SessionWrapper;
 
-class SWIFT_PRIVATE_FILEID("WebKit/WebSocketTask.swift") SWIFT_NONSENDABLE WebSocketTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebSocketTask>, public NetworkTaskCocoa {
+class SWIFT_PRIVATE_FILEID("WebKit/WebSocketTask.swift") SWIFT_NONSENDABLE WebSocketTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebSocketTask>, public NetworkTaskCocoa, public SwiftStateKey {
     WTF_MAKE_TZONE_ALLOCATED(WebSocketTask);
 public:
-    static Ref<WebSocketTask> create(NetworkSocketChannel&, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, WeakPtr<SessionWrapper>&&, const WebCore::ResourceRequest&, const WebCore::ClientOrigin&, RetainPtr<NSURLSessionWebSocketTask>&&, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
+    static RefPtr<WebSocketTask> create(NetworkSocketChannel&, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, const WebCore::ResourceRequest&, const WebCore::ClientOrigin&, RetainPtr<NSURLSessionWebSocketTask>&&, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
     ~WebSocketTask();
 
     void sendString(std::span<const uint8_t>, CompletionHandler<void()>&&);
     void sendData(std::span<const uint8_t>, CompletionHandler<void()>&&);
-    void close(int32_t code, const String& reason);
+    void close(int32_t code, String reason);
 
-    void didConnect(const String&);
-    void didClose(unsigned short code, const String& reason);
+    void didConnect(String);
+    void didClose(unsigned short code, String reason);
 
     void cancel();
     void resume();
@@ -75,7 +80,7 @@ public:
     TaskIdentifier identifier() const;
 
     NODELETE NetworkSessionCocoa* networkSession();
-    SessionWrapper* sessionWrapper() { return m_sessionWrapper.get(); }
+    NetworkSocketChannel* channel() const { return m_channel.get(); }
 
     std::optional<WebCore::FrameIdentifier> frameID() const final { return m_frameID; }
     std::optional<WebCore::PageIdentifier> pageID() const final { return m_pageID; }
@@ -85,23 +90,29 @@ public:
     const WebCore::SecurityOriginData& topOrigin() const LIFETIME_BOUND { return m_topOrigin; }
 
 private:
-    WebSocketTask(NetworkSocketChannel&, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, WeakPtr<SessionWrapper>&&, const WebCore::ResourceRequest&, const WebCore::ClientOrigin&, RetainPtr<NSURLSessionWebSocketTask>&&, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
+    void initializeState(NetworkSessionCocoa&, std::optional<WebPageProxyIdentifier>);
+    static void destroyState(uint64_t swiftKey);
+
+    WebSocketTask(NetworkSocketChannel&, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, const WebCore::ResourceRequest&, const WebCore::ClientOrigin&, RetainPtr<NSURLSessionWebSocketTask>&&, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
+
+    // Swift sends the message, and calls the handler once the SDK has sent it.
+    void sendTextMessage(CFStringRef WTF_NONNULL text, WebSocketTaskVoidHandlerArgument);
+    void sendBinaryMessage(CFDataRef WTF_NONNULL message, WebSocketTaskVoidHandlerArgument);
 
     void readNextMessage();
     void reportHandshakeRequest();
+
+    // FIXME: The one channel call kept in C++: didReceiveBinaryData is private and a private member gets no Span overload in Swift.
+    void channelDidReceiveBinaryData(CFDataRef WTF_NONNULL message);
 
     NSURLSessionTask* task() const final;
     WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const final { return m_storedCredentialsPolicy; }
 
     WeakPtr<NetworkSocketChannel> m_channel;
     const RetainPtr<NSURLSessionWebSocketTask> m_task;
-    bool m_didReportHandshakeRequest { false };
-    bool m_receivedDidClose { false };
-    bool m_receivedDidConnect { false };
     Markable<WebPageProxyIdentifier> m_webProxyPageID;
     std::optional<WebCore::FrameIdentifier> m_frameID;
     std::optional<WebCore::PageIdentifier> m_pageID;
-    WeakPtr<SessionWrapper> m_sessionWrapper;
     String m_partition;
     WebCore::StoredCredentialsPolicy m_storedCredentialsPolicy { WebCore::StoredCredentialsPolicy::DoNotUse };
     WebCore::SecurityOriginData m_topOrigin;
@@ -109,3 +120,15 @@ private:
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebSocketTask, derefWebSocketTask);
 
 } // namespace WebKit
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+SWIFT_UNSAFE inline void refWebSocketTask(WebKit::WebSocketTask* WTF_NONNULL task)
+{
+    task->ref();
+}
+
+SWIFT_UNSAFE inline void derefWebSocketTask(WebKit::WebSocketTask* WTF_NONNULL task)
+{
+    task->deref();
+}
+#endif

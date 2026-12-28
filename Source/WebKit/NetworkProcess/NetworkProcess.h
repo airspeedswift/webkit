@@ -148,6 +148,7 @@ namespace NetworkCache {
 enum class CacheOption : uint8_t;
 }
 
+// Safety: Swift calls this class's main-thread members only from members C++ calls on the main thread; the C++ assertions stay.
 class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_NONSENDABLE SWIFT_PRIVATE_FILEID("WebKit/NetworkProcess+Cocoa.swift") NetworkProcess final : public AuxiliaryProcess, public ThreadSafeRefCounted<NetworkProcess>, private DownloadManager::Client
 {
     WTF_MAKE_NONCOPYABLE(NetworkProcess);
@@ -211,9 +212,6 @@ public:
     void addStorageSession(PAL::SessionID, const WebsiteDataStoreParameters&);
 
     void processWillSuspendImminentlyForTestingSync(CompletionHandler<void()>&&);
-    void isStorageSuspendedForTesting(PAL::SessionID, CompletionHandler<void(bool)>&&);
-    void canPrefetchDNSForTesting(PAL::SessionID, CompletionHandler<void(bool)>&&);
-    void prefetchedDNSHostnameCountForTesting(CompletionHandler<void(uint64_t)>&&) const;
     void prepareToSuspend(bool isSuspensionImminent, MonotonicTime estimatedSuspendTime, CompletionHandler<void()>&&);
     void processDidResume(bool forForegroundActivity);
 
@@ -230,6 +228,8 @@ public:
 #endif
 #if PLATFORM(COCOA)
     RetainPtr<CFDataRef> sourceApplicationAuditData() const;
+    // FIXME: (rdar://170854276) Swift cannot spell std::optional<audit_token_t>, so it names the optional with this alias.
+    using OptionalAuditToken = std::optional<audit_token_t>;
     std::optional<audit_token_t> sourceApplicationAuditToken() const;
 #endif
 #if PLATFORM(COCOA) || USE(SOUP)
@@ -252,13 +252,9 @@ public:
     void registrableDomainsExemptFromWebsiteDataDeletion(PAL::SessionID, CompletionHandler<void(HashSet<RegistrableDomain>)>&&);
     void deleteAndRestrictWebsiteDataForRegistrableDomains(PAL::SessionID, OptionSet<WebsiteDataType>, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor&&, CompletionHandler<void(HashSet<RegistrableDomain>&&)>&&);
     void deleteCookiesForTesting(PAL::SessionID, RegistrableDomain, bool includeHttpOnlyCookies, CompletionHandler<void()>&&);
-    void updatePrevalentDomainsToBlockCookiesFor(PAL::SessionID, const Vector<RegistrableDomain>& domainsToBlock, CompletionHandler<void()>&&);
     // The session's statistics store, for the Swift message handlers; null without a session (which asserts if
     // assertsOnMissingSession) or a store.
     SWIFT_MAIN_ACTOR WebResourceLoadStatisticsStore* WTF_NULLABLE resourceLoadStatisticsForSwift(PAL::SessionID, bool assertsOnMissingSession);
-    // Swift cannot reach NetworkSession, so these two forward to the session's members.
-    SWIFT_MAIN_ACTOR void clearIsolatedSessionsForSwift(PAL::SessionID);
-    SWIFT_MAIN_ACTOR void resetFirstPartyDNSDataForSwift(PAL::SessionID);
     // The statistics inbox's suspension (WebResourceLoadStatisticsStore.swift), for WebResourceLoadStatisticsStore's
     // suspend() and resume(): suspending runs completeStatisticsSuspendForSwift(completionIdentifier) once suspended.
     SWIFT_MAIN_ACTOR void suspendStatisticsInboxForSwift(uint64_t completionIdentifier);
@@ -269,44 +265,16 @@ public:
     SWIFT_MAIN_ACTOR void acceptAllCookiesForManagedDomainsForSwift(PAL::SessionID, CompletionHandler<void(bool)>&&);
 #endif
     void hasLocalStorageOrCookies(PAL::SessionID, const RegistrableDomain&, CompletionHandler<void(bool)>&&);
-    void hasLocalStorage(PAL::SessionID, const RegistrableDomain&, CompletionHandler<void(bool)>&&);
     void getAllStorageAccessEntries(PAL::SessionID, CompletionHandler<void(Vector<String> domains)>&&);
-    void resetCacheMaxAgeCapForPrevalentResources(PAL::SessionID, CompletionHandler<void()>&&);
-    void setCacheMaxAgeCapForPrevalentResources(PAL::SessionID, Seconds, CompletionHandler<void()>&&);
-    void setTrackingPreventionEnabled(PAL::SessionID, bool);
-    void updateStorageAccessPromptQuirks(Vector<WebCore::OrganizationStorageAccessPromptQuirk>&&);
-    void setResourceLoadStatisticsLogTestingEvent(bool);
     void registrableDomainsWithWebsiteData(PAL::SessionID, OptionSet<WebsiteDataType>, CompletionHandler<void(HashSet<RegistrableDomain>&&)>&&);
-    void didCommitCrossSiteLoadWithDataTransfer(PAL::SessionID, RegistrableDomain&& fromDomain, RegistrableDomain&& toDomain, OptionSet<WebCore::CrossSiteNavigationDataTransfer::Flag>, WebPageProxyIdentifier, DidFilterKnownLinkDecoration);
-    void didCommitMainFrameNavigation(PAL::SessionID, WebPageProxyIdentifier, RegistrableDomain&& committedDomain, RegistrableDomain&& previouslyCommittedDomain, WebCore::RestoredFromBackForwardCache);
-    void resetCrossSiteLoadsWithLinkDecorationForTesting(PAL::SessionID, CompletionHandler<void()>&&);
-    void grantStorageAccessForTesting(PAL::SessionID, Vector<WebCore::RegistrableDomain>&& subFrameDomains, WebCore::RegistrableDomain&& topFrameDomain, CompletionHandler<void(void)>&&);
-    void clearStorageAccessForTesting(PAL::SessionID, CompletionHandler<void()>&&);
-    void hasIsolatedSession(PAL::SessionID, const WebCore::RegistrableDomain&, CompletionHandler<void(bool)>&&) const;
-    void closeITPDatabase(PAL::SessionID, CompletionHandler<void()>&&);
-    void setShouldDowngradeReferrerForTesting(bool, CompletionHandler<void()>&&);
-    void setThirdPartyCookieBlockingMode(PAL::SessionID, WebCore::ThirdPartyCookieBlockingMode, CompletionHandler<void()>&&);
-    void setShouldEnbleSameSiteStrictEnforcementForTesting(PAL::SessionID, WebCore::SameSiteStrictEnforcementEnabled, CompletionHandler<void()>&&);
-    void setExemptAllowlistedCookiesFromITP(PAL::SessionID, bool, CompletionHandler<void()>&&);
-    void setToSameSiteStrictCookiesForTesting(PAL::SessionID, const WebCore::RegistrableDomain&, CompletionHandler<void()>&&);
-    void setFirstPartyHostCNAMEDomainForTesting(PAL::SessionID, String&& firstPartyHost, WebCore::RegistrableDomain&& cnameDomain, CompletionHandler<void()>&&);
-    void setThirdPartyCNAMEDomainForTesting(PAL::SessionID, WebCore::RegistrableDomain&&, CompletionHandler<void()>&&);
-
-    void notifyMediaStreamingActivity(bool);
+    SWIFT_MAIN_ACTOR void sendDidCommitCrossSiteLoadWithDataTransferFromPrevalentResource(WebPageProxyIdentifier);
 
     NODELETE void setPrivateClickMeasurementEnabled(bool);
     NODELETE bool privateClickMeasurementEnabled() const;
-    void setPrivateClickMeasurementDebugMode(PAL::SessionID, bool);
-    void setPrivateClickMeasurementPrivateRelayEnforcement(PAL::SessionID, bool);
 
 #if HAVE(ENHANCED_SECURITY_LINKS)
     void setIsEnhancedSecurityLinksEnabled(bool);
     bool isEnhancedSecurityLinksEnabled() const;
-#endif
-
-    void setShouldSendPrivateTokenIPCForTesting(PAL::SessionID, bool) const;
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-    void setOptInCookiePartitioningEnabled(PAL::SessionID, bool) const;
 #endif
 
     void preconnectTo(PAL::SessionID, WebPageProxyIdentifier, WebCore::PageIdentifier, WebCore::ResourceRequest&&, WebCore::StoredCredentialsPolicy, std::optional<NavigatingToAppBoundDomain>, OptionSet<WebCore::AdvancedPrivacyProtections>, uint64_t requiredCookiesVersion);
@@ -321,16 +289,10 @@ public:
 #endif
 
     void syncLocalStorage(CompletionHandler<void()>&&);
-    void storeServiceWorkerRegistrations(PAL::SessionID, CompletionHandler<void()>&&);
 
-    void resetQuota(PAL::SessionID, CompletionHandler<void()>&&);
-    void setOriginQuotaRatioEnabledForTesting(PAL::SessionID, bool enabled, CompletionHandler<void()>&&);
 #if PLATFORM(IOS_FAMILY)
     void setBackupExclusionPeriodForTesting(PAL::SessionID, Seconds, CompletionHandler<void()>&&);
 #endif
-    void resetStoragePersistedState(PAL::SessionID, CompletionHandler<void()>&&);
-    void cloneSessionStorageForWebPage(PAL::SessionID, WebPageProxyIdentifier fromIdentifier, WebPageProxyIdentifier toIdentifier);
-    void didIncreaseQuota(PAL::SessionID, WebCore::ClientOrigin&&, QuotaIncreaseRequestIdentifier, std::optional<uint64_t> newQuota);
     void renameOriginInWebsiteData(PAL::SessionID, WebCore::SecurityOriginData&&, WebCore::SecurityOriginData&&, OptionSet<WebsiteDataType>, CompletionHandler<void()>&&);
     void websiteDataOriginDirectoryForTesting(PAL::SessionID, WebCore::ClientOrigin&&, OptionSet<WebsiteDataType>, CompletionHandler<void(const String&)>&&);
 
@@ -342,7 +304,7 @@ public:
     bool parentProcessHasServiceWorkerEntitlement() const { return true; }
 #endif
 
-    const String& uiProcessBundleIdentifier() const LIFETIME_BOUND;
+    String uiProcessBundleIdentifier() const;
 
     // A real count, as GPUProcess has, so that Swift holds the process as a shared reference; the singleton keeps it alive.
     // Unsafe in Swift: an unbalanced deref() would destroy the singleton.
@@ -350,19 +312,11 @@ public:
     SWIFT_UNSAFE void deref() const final { ThreadSafeRefCounted::deref(); }
 
     void storePrivateClickMeasurement(PAL::SessionID, WebCore::PrivateClickMeasurement&&);
-    void simulatePrivateClickMeasurementConversion(PAL::SessionID, int priority, int triggerData, const URL& sourceURL, const URL& destinationURL);
     void dumpPrivateClickMeasurement(PAL::SessionID, CompletionHandler<void(String)>&&);
     void clearPrivateClickMeasurement(PAL::SessionID, CompletionHandler<void()>&&);
     NODELETE bool allowsPrivateClickMeasurementTestFunctionality() const;
-    void setPrivateClickMeasurementOverrideTimerForTesting(PAL::SessionID, bool value, CompletionHandler<void()>&&);
-    void markAttributedPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID, CompletionHandler<void()>&&);
-    void setPrivateClickMeasurementEphemeralMeasurementForTesting(PAL::SessionID, bool value, CompletionHandler<void()>&&);
     void simulatePrivateClickMeasurementSessionRestart(PAL::SessionID, CompletionHandler<void()>&&);
     void closePCMDatabase(PAL::SessionID, CompletionHandler<void()>&&);
-    void setPrivateClickMeasurementTokenPublicKeyURLForTesting(PAL::SessionID, URL&&, CompletionHandler<void()>&&);
-    void setPrivateClickMeasurementTokenSignatureURLForTesting(PAL::SessionID, URL&&, CompletionHandler<void()>&&);
-    void setPrivateClickMeasurementAttributionReportURLsForTesting(PAL::SessionID, URL&& sourceURL, URL&& destinationURL, CompletionHandler<void()>&&);
-    void markPrivateClickMeasurementsAsExpiredForTesting(PAL::SessionID, CompletionHandler<void()>&&);
     void setPCMFraudPreventionValuesForTesting(PAL::SessionID, String&& unlinkableToken, String&& secretToken, String&& signature, String&& keyID, CompletionHandler<void()>&&);
     void setPrivateClickMeasurementAppBundleIDForTesting(PAL::SessionID, String&& appBundleIDForTesting, CompletionHandler<void()>&&);
 
@@ -425,14 +379,11 @@ public:
     void processNotificationEvent(WebCore::NotificationData&&, WebCore::NotificationEventType, CompletionHandler<void(bool)>&&);
 
     void getAllBackgroundFetchIdentifiers(PAL::SessionID, CompletionHandler<void(Vector<String>&&)>&&);
-    void getBackgroundFetchState(PAL::SessionID, const String&, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&&);
     void abortBackgroundFetch(PAL::SessionID, const String&, CompletionHandler<void()>&&);
     void pauseBackgroundFetch(PAL::SessionID, const String&, CompletionHandler<void()>&&);
     void resumeBackgroundFetch(PAL::SessionID, const String&, CompletionHandler<void()>&&);
     void clickBackgroundFetch(PAL::SessionID, const String&, CompletionHandler<void()>&&);
 
-    void setPushAndNotificationsEnabledForOrigin(PAL::SessionID, const WebCore::SecurityOriginData&, bool, CompletionHandler<void()>&&);
-    void removePushSubscriptionsForOrigin(PAL::SessionID, const WebCore::SecurityOriginData&, CompletionHandler<void(unsigned)>&&);
     void hasPushSubscriptionForTesting(PAL::SessionID, URL&&, CompletionHandler<void(bool)>&&);
 
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
@@ -449,9 +400,7 @@ public:
     bool allowsFirstPartySite(WebCore::ProcessIdentifier, WebCore::Site) const;
     bool hostsDomain(WebCore::ProcessIdentifier, RegistrableDomain) const;
 
-    void addAllowedFirstPartyForCookies(WebCore::ProcessIdentifier, WebCore::Site&&, LoadedWebArchive, CompletionHandler<void()>&&);
     void addAllowedFirstPartyDomainForCookies(WebCore::ProcessIdentifier, WebCore::RegistrableDomain&&, LoadedWebArchive, CompletionHandler<void()>&&);
-    void setHostedDomains(WebCore::ProcessIdentifier, std::optional<HashSet<WebCore::RegistrableDomain>>&&);
 
     // Per launch, so a reconnecting web process keeps its Vary entries.
     uint64_t cookieHeaderDigestSalt() const { return m_cookieHeaderDigestSalt; }
@@ -471,22 +420,13 @@ public:
     void setStorageSiteValidationEnabled(PAL::SessionID, bool);
     void setPersistedDomains(PAL::SessionID, HashSet<RegistrableDomain>&&);
 
-    void getAppBadgeForTesting(PAL::SessionID, CompletionHandler<void(std::optional<uint64_t>)>&&);
-
     void allowFilesAccessFromWebProcess(WebCore::ProcessIdentifier, const Vector<String>&, CompletionHandler<void()>&&);
     void allowFileAccessFromWebProcess(WebCore::ProcessIdentifier, const String&, std::optional<WebKit::SandboxExtensionHandle>, CompletionHandler<void()>&&);
 
     bool enableModernDownloadProgress() const { return m_enableModernDownloadProgress; }
 
-    void fetchLocalStorage(PAL::SessionID, CompletionHandler<void(std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>>&&)>&&);
-    void restoreLocalStorage(PAL::SessionID, HashMap<WebCore::ClientOrigin, HashMap<String, String>>&&, CompletionHandler<void(bool)>&&);
-
-    void fetchSessionStorage(PAL::SessionID, WebPageProxyIdentifier, CompletionHandler<void(std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>>&&)>&&);
-    void restoreSessionStorage(PAL::SessionID, WebPageProxyIdentifier, HashMap<WebCore::ClientOrigin, HashMap<String, String>>&&, CompletionHandler<void(bool)>&&);
-
     NODELETE WebCore::ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlockingForPage(std::optional<WebPageProxyIdentifier>) const;
 
-    NODELETE void setDefaultRequestTimeoutInterval(double);
 
 #if HAVE(WEBCONTENTRESTRICTIONS)
     void allowEvaluatedURL(const WebCore::ParentalControlsURLFilterParameters&, CompletionHandler<void(bool)>&&);
@@ -534,7 +474,6 @@ private:
     void initializeNetworkProcess(NetworkProcessCreationParameters&&, CompletionHandler<void()>&&);
     void createNetworkConnectionToWebProcess(WebCore::ProcessIdentifier, PAL::SessionID, NetworkProcessConnectionParameters&&,  CompletionHandler<void(std::optional<IPC::Connection::Handle>&&, WebCore::HTTPCookieAcceptPolicy)>&&);
     void sharedPreferencesForWebProcessDidChange(WebCore::ProcessIdentifier, SharedPreferencesForWebProcess&&, CompletionHandler<void()>&&);
-    void securityFlagsDidChange(SecurityFlags::Storage&&);
     void isSecurityFlagEnabledForTesting(const String&, CompletionHandler<void(std::optional<bool>)>&&);
 
     void fetchWebsitesWithUserInteractions(PAL::SessionID, CompletionHandler<void(std::optional<HashMap<RegistrableDomain, WallTime>>&&)>&&);
@@ -565,7 +504,7 @@ private:
 #if !PLATFORM(COCOA)
     void allowSpecificHTTPSCertificateForHost(PAL::SessionID, const WebCore::CertificateInfo&, const String& host);
 #endif
-    void allowTLSCertificateChainForLocalPCMTesting(PAL::SessionID, const WebCore::CertificateInfo&);
+    void allowTLSCertificateChainForLocalPCMTesting(PAL::SessionID, WebCore::CertificateInfo);
     void flushCookies(PAL::SessionID, CompletionHandler<void()>&&);
     void flushNetworkProcessIPC(CompletionHandler<void()>&& completionHandler) { completionHandler(); }
 
@@ -594,13 +533,16 @@ private:
 #endif
 
     void terminateRemoteWorkerContextConnectionWhenPossible(RemoteWorkerType, PAL::SessionID, const WebCore::RegistrableDomain&, WebCore::ProcessIdentifier);
-    void runningOrTerminatingServiceWorkerCountForTesting(PAL::SessionID, CompletionHandler<void(unsigned)>&&) const;
-    void loadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID, CompletionHandler<void(uint64_t)>&&) const;
+#if PLATFORM(COCOA)
+    // FIXME: Swift cannot implement a member taking CompletionHandler&&; remove this declarator when it can.
+    void platformFlushCookies(PAL::SessionID, VoidCompletionHandlerArgument);
+#else
     void platformFlushCookies(PAL::SessionID, CompletionHandler<void()>&&);
+#endif
     
-    void registerURLSchemeAsSecure(const String&) const;
-    void registerURLSchemeAsBypassingContentSecurityPolicy(const String&) const;
-    void registerURLSchemeAsLocal(const String&) const;
+    void registerURLSchemeAsSecure(String scheme) const;
+    void registerURLSchemeAsBypassingContentSecurityPolicy(String scheme) const;
+    void registerURLSchemeAsLocal(String scheme) const;
 #if ENABLE(ALL_LEGACY_REGISTERED_SPECIAL_URL_SCHEMES)
     void registerURLSchemeAsNoAccess(const String&) const;
 #endif
@@ -613,7 +555,6 @@ private:
     void setShouldRelaxThirdPartyCookieBlockingForPage(WebPageProxyIdentifier);
 
 #if ENABLE(CONTENT_EXTENSIONS)
-    void resetResourceMonitorThrottlerForTesting(PAL::SessionID, CompletionHandler<void()>&&);
     void setTrackingPreventionContentRuleList(std::optional<WebCompiledContentRuleListData>&&);
 #endif
 
@@ -651,6 +592,15 @@ private:
         HashSet<WebCore::Site> sites;
     };
     HashMap<WebCore::ProcessIdentifier, AllowedFirstParties> m_allowedFirstPartiesForCookies;
+    // FIXME: Swift reaches HashMap::ensure() and the HashSet::add() on the entry it returns only through calls it must mark
+    // unsafe, so the Swift handler of AddAllowedFirstPartyForCookies adds the site through this helper; remove it when
+    // Swift can make those calls safely.
+    void addAllowedFirstPartySite(WebCore::ProcessIdentifier processIdentifier, const WebCore::Site& site)
+    {
+        m_allowedFirstPartiesForCookies.ensure(processIdentifier, [] {
+            return AllowedFirstParties { };
+        }).iterator->value.sites.add(site);
+    }
 
     // https://fetch.spec.whatwg.org/#get-the-available-deferred-fetch-quota
     // A top-level traversable has 640 KiB, of which 128 KiB is set aside for the
@@ -725,10 +675,6 @@ private:
     bool m_didSyncCookiesForClose { false };
 #if PLATFORM(COCOA)
     int m_mediaStreamingActivitityToken { NOTIFY_TOKEN_INVALID };
-    MonotonicTime m_lastMediaStreamingActivityNotificationTime;
-    std::optional<bool> m_notifiedMediaStreamingActivity;
-    std::optional<bool> m_pendingMediaStreamingActivity;
-    bool m_mediaStreamingActivityFlushScheduled { false };
     bool m_isParentProcessFullWebBrowserOrRunningTest { false };
 #endif
 #if PLATFORM(IOS_FAMILY)
@@ -753,7 +699,7 @@ private:
 };
 
 #if !PLATFORM(COCOA)
-inline const String& NetworkProcess::uiProcessBundleIdentifier() const
+inline String NetworkProcess::uiProcessBundleIdentifier() const
 {
     return m_uiProcessBundleIdentifier;
 }

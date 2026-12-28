@@ -52,6 +52,8 @@
 #include <wtf/text/WTFString.h>
 
 #if PLATFORM(COCOA)
+#include <WebCore/Cookie.h>
+#include <WebCore/SameSiteInfo.h>
 #include <pal/spi/cf/CFNetworkSPI.h>
 #include <wtf/RetainPtr.h>
 #endif
@@ -101,6 +103,19 @@ namespace WebKit {
 
 enum class ExemptAllowlistedCookies : bool { No, Yes };
 
+// FIXME: Swift cannot name a template instantiation; remove these aliases when it can.
+using CookieVector = Vector<WebCore::Cookie>;
+using OptionalFrameIdentifier = std::optional<WebCore::FrameIdentifier>;
+using OptionalWebPageProxyIdentifier = std::optional<WebPageProxyIdentifier>;
+using OptionalSeconds = std::optional<Seconds>;
+#if PLATFORM(COCOA)
+// The handler Swift takes: WTF's box of the handler, made from it implicitly by C++ callers.
+// FIXME: Swift cannot implement a member taking CompletionHandler&&; remove this alias when it can.
+using VoidCompletionHandlerArgument = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+using NSArrayRetainPtr = RetainPtr<NSArray>;
+using NSHTTPCookieRetainPtr = RetainPtr<NSHTTPCookie>;
+#endif
+
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkStorageSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkStorageSession
     : public WebCore::CookieStorageSession
     , public CanMakeWeakPtr<NetworkStorageSession> {
@@ -112,6 +127,7 @@ public:
     using SubResourceDomain = WebCore::RegistrableDomain;
 
     using WebCore::CookieStorageSession::cookiePartitionIdentifier;
+    using WebCore::CookieStorageSession::isInMemoryCookieStore;
 
 #if PLATFORM(COCOA)
     NetworkStorageSession(PAL::SessionID sessionID, RetainPtr<CFURLStorageSessionRef>&& platformSession, RetainPtr<CFHTTPCookieStorageRef>&& platformCookieStorage, IsInMemoryCookieStore isInMemoryCookieStore = IsInMemoryCookieStore::No)
@@ -158,13 +174,19 @@ public:
     void setCookies(Vector<WebCore::Cookie>, URL, URL mainDocumentURL);
     void setCookiesFromDOM(URL firstParty, WebCore::SameSiteInfo, URL, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ApplyTrackingPrevention, WebCore::RequiresScriptTrackingPrivacy, String cookieString, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     bool setCookieFromDOM(URL firstParty, WebCore::SameSiteInfo, URL, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ApplyTrackingPrevention, WebCore::RequiresScriptTrackingPrivacy, WebCore::Cookie, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
+#if PLATFORM(COCOA)
+    // FIXME: Swift cannot implement a member taking CompletionHandler&&; remove these declarators when it can.
+    void deleteCookie(WebCore::Cookie, VoidCompletionHandlerArgument);
+    void deleteCookie(URL firstParty, URL, String, VoidCompletionHandlerArgument) const;
+    void deleteAllCookiesModifiedSince(WallTime, VoidCompletionHandlerArgument);
+    void deleteCookies(WebCore::ClientOrigin, VoidCompletionHandlerArgument);
+#else
     void deleteCookie(WebCore::Cookie, CompletionHandler<void()>&&);
     void deleteCookie(URL firstParty, URL, String, CompletionHandler<void()>&&) const;
-#if !PLATFORM(COCOA)
     void deleteAllCookies(CompletionHandler<void()>&&);
-#endif
     void deleteAllCookiesModifiedSince(WallTime, CompletionHandler<void()>&&);
     void deleteCookies(const WebCore::ClientOrigin&, CompletionHandler<void()>&&);
+#endif
     void deleteCookiesForHostnames(std::span<const String> cookieHostNames, CompletionHandler<void()>&&);
     void deleteCookiesForHostnames(std::span<const String> cookieHostNames, WebCore::IncludeHttpOnlyCookies, WebCore::ScriptWrittenCookiesOnly, ExemptAllowlistedCookies, CompletionHandler<void()>&&);
     Vector<WebCore::Cookie> getAllCookies();
@@ -249,13 +271,69 @@ public:
 
 private:
     void removePageLevelStorageAccessForTopFrameDomain(WebPageProxyIdentifier, WebCore::RegistrableDomain topFrameDomain);
+    Vector<WebCore::RegistrableDomain> frameStorageAccessDomainsForSwift() const
+    {
+        Vector<WebCore::RegistrableDomain> domains;
+        for (auto& innerMap : m_framesGrantedStorageAccess.values()) {
+            for (auto& domain : innerMap.values())
+                domains.append(domain);
+        }
+        return domains;
+    }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void setPageGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, WebCore::RegistrableDomain firstPartyDomain, WebCore::RegistrableDomain resourceDomain) { m_pagesGrantedStorageAccess.ensure(webPageProxyID, [] { return HashMap<WebCore::RegistrableDomain, WebCore::RegistrableDomain> { }; }).iterator->value.set(WTF::move(firstPartyDomain), WTF::move(resourceDomain)); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void removePageGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, const WebCore::RegistrableDomain& topFrameDomain)
+    {
+        auto iterator = m_pagesGrantedStorageAccess.find(webPageProxyID);
+        if (iterator != m_pagesGrantedStorageAccess.end())
+            iterator->value.remove(topFrameDomain);
+    }
+    // FIXME: Swift reads a nested entry through this, since HashMap::get copies the inner map; remove it when Swift can borrow it.
+    bool pageGrantedStorageAccessIsEmpty(WebPageProxyIdentifier webPageProxyID) const { return !m_pagesGrantedStorageAccess.contains(webPageProxyID) || m_pagesGrantedStorageAccess.find(webPageProxyID)->value.isEmpty(); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void removePagesGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID) { m_pagesGrantedStorageAccess.remove(webPageProxyID); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void setFrameGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, WebCore::FrameIdentifier frameID, WebCore::RegistrableDomain resourceDomain) { m_framesGrantedStorageAccess.ensure(webPageProxyID, [] { return HashMap<WebCore::FrameIdentifier, WebCore::RegistrableDomain> { }; }).iterator->value.set(frameID, WTF::move(resourceDomain)); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void removeFrameGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, WebCore::FrameIdentifier frameID)
+    {
+        auto iterator = m_framesGrantedStorageAccess.find(webPageProxyID);
+        if (iterator != m_framesGrantedStorageAccess.end())
+            iterator->value.remove(frameID);
+    }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void removeFramesGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID) { m_framesGrantedStorageAccess.remove(webPageProxyID); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void addPairGrantedCrossPageStorageAccess(const TopFrameDomain& topFrameDomain, SubResourceDomain resourceDomain) { m_pairsGrantedCrossPageStorageAccess.ensure(topFrameDomain, [] { return HashSet<SubResourceDomain> { }; }).iterator->value.add(WTF::move(resourceDomain)); }
+    // FIXME: Swift reads a nested entry through these, since HashMap::get copies the inner map; remove them when Swift can borrow it.
+    bool hasFramesGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID) const { return m_framesGrantedStorageAccess.contains(webPageProxyID); }
+    bool hasPagesGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID) const { return m_pagesGrantedStorageAccess.contains(webPageProxyID); }
+    bool frameHasGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, WebCore::FrameIdentifier frameID, const WebCore::RegistrableDomain& resourceDomain) const { return m_framesGrantedStorageAccess.contains(webPageProxyID) && m_framesGrantedStorageAccess.find(webPageProxyID)->value.getOptional(frameID) == resourceDomain; }
+    bool pageHasGrantedStorageAccess(WebPageProxyIdentifier webPageProxyID, const WebCore::RegistrableDomain& firstPartyDomain, const WebCore::RegistrableDomain& resourceDomain) const { return m_pagesGrantedStorageAccess.contains(webPageProxyID) && m_pagesGrantedStorageAccess.find(webPageProxyID)->value.getOptional(firstPartyDomain) == resourceDomain; }
+    bool pairHasGrantedCrossPageStorageAccess(const TopFrameDomain& firstPartyDomain, const SubResourceDomain& resourceDomain) const { return m_pairsGrantedCrossPageStorageAccess.contains(firstPartyDomain) && m_pairsGrantedCrossPageStorageAccess.find(firstPartyDomain)->value.contains(resourceDomain); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void setNavigatedToWithLinkDecorationByPrevalentResource(WebPageProxyIdentifier webPageProxyID, WebCore::RegistrableDomain toDomain) { m_navigatedToWithLinkDecorationByPrevalentResource.set(webPageProxyID, WTF::move(toDomain)); }
+    // FIXME: Swift calls this instead of mutating the member through an implicit inout access; remove it when Swift need not.
+    void removeNavigatedToWithLinkDecorationByPrevalentResource(WebPageProxyIdentifier webPageProxyID) { m_navigatedToWithLinkDecorationByPrevalentResource.remove(webPageProxyID); }
 
 #if PLATFORM(COCOA)
     std::pair<String, bool> cookiesForSession(URL firstParty, WebCore::SameSiteInfo, URL, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, CookiesFor, WebCore::IncludeSecureCookies, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     std::optional<Vector<WebCore::Cookie>> cookiesForSessionAsVector(URL firstParty, WebCore::SameSiteInfo, URL, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, CookiesFor, WebCore::IncludeSecureCookies, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, WebCore::CookieStoreGetOptions&&) const;
     RetainPtr<NSArray> httpCookies(CFHTTPCookieStorageRef) const;
+    using WebCore::CookieStorageSession::cookiesForURL;
+    // Distinct names for CookieStorageSession's DOM cookie writers, which Swift cannot otherwise call unambiguously from this class.
+    // FIXME: Swift cannot name a base-class overload hidden by a derived one; remove these when it can.
+    void setCookiesFromDOMBase(URL firstParty, WebCore::SameSiteInfo sameSiteInfo, URL url, String cookieString, WebCore::ThirdPartyCookieBlockingDecision decision, std::optional<Seconds> cappedLifetime, String partition) const { WebCore::CookieStorageSession::setCookiesFromDOM(WTF::move(firstParty), WTF::move(sameSiteInfo), WTF::move(url), WTF::move(cookieString), decision, cappedLifetime, WTF::move(partition)); }
+    bool setCookieFromDOMBase(URL firstParty, WebCore::SameSiteInfo sameSiteInfo, URL url, WebCore::Cookie cookie, WebCore::ThirdPartyCookieBlockingDecision decision, std::optional<Seconds> cappedLifetime, String partition) const { return WebCore::CookieStorageSession::setCookieFromDOM(WTF::move(firstParty), WTF::move(sameSiteInfo), WTF::move(url), WTF::move(cookie), decision, cappedLifetime, WTF::move(partition)); }
     RetainPtr<NSArray> cookiesForURL(URL firstParty, WebCore::SameSiteInfo, URL, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     void deleteCookiesMatching(NOESCAPE const Function<bool(NSHTTPCookie *)>& matches, CompletionHandler<void()>&&);
+    // Safety: the block runs only during the call, and the handler on the main thread.
+    void deleteCookiesMatchingBlock(BOOL (^matches)(NSHTTPCookie *), CompletionHandler<void()>&&);
+    // FIXME: Swift cannot make a WTF::Function from a closure, so deleteCookiesMatching and the hostname set stay in C++; remove this when it can.
+    bool shouldDeleteCookieForHostnames(NSHTTPCookieRetainPtr, WebCore::IncludeHttpOnlyCookies, WebCore::ScriptWrittenCookiesOnly, ExemptAllowlistedCookies) const;
+    // FIXME: Swift cannot see Quirks; remove this when it can.
+    bool shouldExemptCookieFromITPDataRemovalForSwift(const String& cookieName) const;
     String cookiePartitionIdentifierIfEnabled(URL firstParty) const;
 #endif
 

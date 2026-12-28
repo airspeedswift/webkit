@@ -70,26 +70,6 @@
 
 namespace WebKit {
 
-static void initializeNetworkSettings()
-{
-    static const unsigned preferredConnectionCount = 6;
-
-    _CFNetworkHTTPConnectionCacheSetLimit(kHTTPLoadWidth, preferredConnectionCount);
-
-    Boolean keyExistsAndHasValidFormat = false;
-    Boolean prefValue = CFPreferencesGetAppBooleanValue(CFSTR("WebKitEnableHTTPPipelining"), kCFPreferencesCurrentApplication, &keyExistsAndHasValidFormat);
-    if (keyExistsAndHasValidFormat)
-        WebCore::ResourceRequest::setHTTPPipeliningEnabled(prefValue);
-
-    if (WebCore::ResourceRequest::resourcePrioritiesEnabled()) {
-        const unsigned fastLaneConnectionCount = 1;
-
-        _CFNetworkHTTPConnectionCacheSetLimit(kHTTPPriorityNumLevels, WebCore::resourceLoadPriorityCount);
-        _CFNetworkHTTPConnectionCacheSetLimit(kHTTPMinimumFastLanePriority, toPlatformRequestPriority(WebCore::ResourceLoadPriority::Medium));
-        _CFNetworkHTTPConnectionCacheSetLimit(kHTTPNumFastLanes, fastLaneConnectionCount);
-    }
-}
-
 #if ENABLE(INHERITANCE_OF_NETWORK_ACCESS_FROM_UI_PROCESS)
 static void blockNetworkAccessIfNeeded(IPC::Connection* parentProcessConnection)
 {
@@ -135,7 +115,7 @@ void NetworkProcess::platformInitializeNetworkProcessCocoa(const NetworkProcessC
 
     m_uiProcessBundleIdentifier = parameters.uiProcessBundleIdentifier;
 
-    initializeNetworkSettings();
+    networkProcessInitializeNetworkSettings();
 
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
     setSharedHTTPCookieStorage(parameters.uiProcessCookieStorageIdentifier);
@@ -151,9 +131,7 @@ void NetworkProcess::platformInitializeNetworkProcessCocoa(const NetworkProcessC
 
     m_cacheOptions = { NetworkCache::CacheOption::RegisterNotify };
 
-    // Disable NSURLCache.
-    auto urlCache(adoptNS([[NSURLCache alloc] initWithMemoryCapacity:0 diskCapacity:0 diskPath:nil]));
-    [NSURLCache setSharedURLCache:urlCache.get()];
+    networkProcessDisableSharedURLCache();
 
 #if ENABLE(CONTENT_FILTERING)
     auto auditToken = protect(parentProcessConnection())->getAuditToken();
@@ -195,42 +173,12 @@ RetainPtr<CFDataRef> NetworkProcess::sourceApplicationAuditData() const
     return nullptr;
 }
 
-std::optional<audit_token_t> NetworkProcess::sourceApplicationAuditToken() const
-{
-#if USE(SOURCE_APPLICATION_AUDIT_DATA)
-    ASSERT(parentProcessConnection());
-    if (!parentProcessConnection())
-        return { };
-    return protect(parentProcessConnection())->getAuditToken();
-#else
-    return { };
-#endif
-}
-
 HashSet<String> NetworkProcess::hostNamesWithHSTSCache(PAL::SessionID sessionID) const
 {
     HashSet<String> hostNames;
-    if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID))) {
-        for (NSString *host in protect(networkSession->hstsStorage()).get().nonPreloadedHosts)
-            hostNames.add(host);
-    }
-    return hostNames;
-}
-
-void NetworkProcess::deleteHSTSCacheForHostNames(PAL::SessionID sessionID, Vector<String> hostNames)
-{
-    if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID))) {
-        for (auto& hostName : borrow(hostNames))
-            [protect(networkSession->hstsStorage()).get() resetHSTSForHost:hostName.createNSString().get()];
-    }
-}
-
-void NetworkProcess::clearHSTSCache(PAL::SessionID sessionID, WallTime modifiedSince)
-{
-    NSTimeInterval timeInterval = modifiedSince.secondsSinceEpoch().seconds();
-    RetainPtr date = [NSDate dateWithTimeIntervalSince1970:timeInterval];
     if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID)))
-        [protect(networkSession->hstsStorage()).get() resetHSTSHostsSinceDate:date.get()];
+        hostNames.addAll(networkSessionCocoaHostNamesWithHSTSCache(networkSession.get()));
+    return hostNames;
 }
 
 void NetworkProcess::clearDiskCache(WallTime modifiedSince, CompletionHandler<void()>&& completionHandler)
@@ -271,25 +219,6 @@ void saveCookies(NSHTTPCookieStorage *cookieStorage, CompletionHandler<void()>&&
     }).get()];
 }
 
-void NetworkProcess::platformFlushCookies(PAL::SessionID sessionID, CompletionHandler<void()>&& completionHandler)
-{
-    ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
-    CheckedPtr networkStorageSession = storageSession(sessionID);
-    if (!networkStorageSession)
-        return completionHandler();
-
-    RetainPtr cookieStorage = networkStorageSession->nsCookieStorage();
-    saveCookies(cookieStorage.get(), WTF::move(completionHandler));
-}
-
-const String& NetworkProcess::uiProcessBundleIdentifier() const
-{
-    if (m_uiProcessBundleIdentifier.isNull())
-        m_uiProcessBundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
-
-    return m_uiProcessBundleIdentifier;
-}
-
 #if PLATFORM(IOS_FAMILY)
 void NetworkProcess::setBackupExclusionPeriodForTesting(PAL::SessionID sessionID, Seconds period, CompletionHandler<void()>&& completionHandler)
 {
@@ -299,15 +228,6 @@ void NetworkProcess::setBackupExclusionPeriodForTesting(PAL::SessionID sessionID
 }
 #endif // PLATFORM(IOS_FAMILY)
 
-void NetworkProcess::clearProxyConfigData(PAL::SessionID sessionID)
-{
-    CheckedPtr session = networkSession(sessionID);
-    if (!session)
-        return;
-
-    session->clearProxyConfigData();
-}
-
 void NetworkProcess::setProxyConfigData(PAL::SessionID sessionID, Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>&& proxyConfigurations)
 {
     CheckedPtr session = networkSession(sessionID);
@@ -315,6 +235,13 @@ void NetworkProcess::setProxyConfigData(PAL::SessionID sessionID, Vector<std::pa
         return;
 
     session->setProxyConfigData(WTF::move(proxyConfigurations));
+}
+
+void setHostedDomainsOfConnection(NetworkConnectionToWebProcess& connection, bool hasDomains, Vector<WebCore::RegistrableDomain>&& domains)
+{
+    HashSet<WebCore::RegistrableDomain> hostedDomains;
+    hostedDomains.addAll(domains);
+    connection.setHostedDomains(hasDomains ? std::optional { WTF::move(hostedDomains) } : std::nullopt);
 }
 
 } // namespace WebKit

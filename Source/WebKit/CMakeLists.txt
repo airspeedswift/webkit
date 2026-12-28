@@ -1134,6 +1134,7 @@ if (APPLE)
     list(APPEND WebKit_SWIFT_INTEROP_SOURCES
         NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
         NetworkProcess/cocoa/NetworkProcessCocoa.mm
+        NetworkProcess/cocoa/NetworkSessionCocoa.mm
 
         ${WebKit_DERIVED_SOURCES_DIR}/GPUProcess/media/RemoteAudioDestinationManagerMessageReceiver.cpp
         ${WebKit_DERIVED_SOURCES_DIR}/GPUProcess/media/RemoteAudioSessionProxyMessageReceiver.cpp
@@ -1929,9 +1930,27 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/NetworkProcess/Classifier/WebResourceLoadStatisticsStore.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkContentRuleListManager.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkConnectionToWebProcess+ResourceLoadStatistics.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+Cookies.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+ResourceLoadStatistics.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+StatisticsDomains.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+Storage.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkConnectionToWebProcess+StatisticsUpdated.swift
+    ${WEBKIT_DIR}/NetworkProcess/Downloads/DownloadMonitor.swift
+    ${WEBKIT_DIR}/NetworkProcess/Downloads/cocoa/Download.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkSessionCocoa+State.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/WKNetworkSessionDelegate.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/WKNetworkSessionDelegate+Task.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/WKNetworkSessionDelegate+Challenge.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkDataTaskCocoa.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkDataTaskH2PingHandlerHolder.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/WebSocketTask.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/WKURLSessionTaskDelegate.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkSessionCocoa+Configuration.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkSessionCocoa+SessionSets.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkStorageSession+Cocoa.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkProcess+Cocoa.swift
+    ${WEBKIT_DIR}/NetworkProcess/cocoa/NetworkTaskCocoa.swift
+    ${WEBKIT_DIR}/NetworkProcess/webtransport/cocoa/NetworkTransportSession+Cocoa.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/BackgroundFetchStoreManager.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/CacheStorageCache.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/CacheStorageDiskStore.swift

@@ -57,6 +57,7 @@ enum class NetworkTransportStreamState : uint8_t { Ready, ReadClosed, WriteClose
 
 class NetworkTransportSession;
 
+// FIXME: The Swift file is named by the class and the class is not Sendable to Swift; remove these annotations when the C++ type is imported without them.
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkTransportSession+Cocoa.swift") SWIFT_NONSENDABLE NetworkTransportStream : public RefCounted<NetworkTransportStream>, public CanMakeWeakPtr<NetworkTransportStream> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkTransportStream);
 public:
@@ -78,6 +79,17 @@ public:
 
 private:
 #if PLATFORM(COCOA) && HAVE(WEBTRANSPORT)
+    // FIXME: Network's metadata parameters are non-null in Swift; these call it with null metadata for a connection
+    // without WebTransport metadata. Remove them when Swift can pass an optional metadata.
+    static bool isPeerInitiatedWithoutMetadata();
+    static bool isUnidirectionalWithoutMetadata();
+    // Safety: Network calls the block on the main queue, which the Swift handler assumes.
+    static void setRemoteReceiveErrorHandlerWithoutMetadata(void (^)(uint64_t));
+    // Safety: Network calls the block on the main queue, which the Swift handler assumes.
+    static void setRemoteSendErrorHandlerWithoutMetadata(void (^)(uint64_t));
+#endif
+
+#if PLATFORM(COCOA) && HAVE(WEBTRANSPORT)
     NetworkTransportStream(NetworkTransportSession&, nw_connection_t);
     void initializeReadyConnection();
 #else
@@ -98,3 +110,9 @@ private:
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkTransportStream, derefNetworkTransportStream);
 
 }
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+// FIXME: Swift needs these to retain and release the shared reference on an SDK without base-class annotations; remove them with it.
+SWIFT_UNSAFE inline void refNetworkTransportStream(WebKit::NetworkTransportStream* WTF_NONNULL stream) { stream->ref(); }
+SWIFT_UNSAFE inline void derefNetworkTransportStream(WebKit::NetworkTransportStream* WTF_NONNULL stream) { stream->deref(); }
+#endif

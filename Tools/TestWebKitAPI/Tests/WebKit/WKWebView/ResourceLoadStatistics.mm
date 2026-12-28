@@ -36,12 +36,14 @@
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <WebCore/SQLiteDatabase.h>
 #import <WebCore/SQLiteStatement.h>
+#import <WebKit/WKArray.h>
 #import <WebKit/WKFoundation.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKString.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebsiteDataRecordPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
@@ -2587,6 +2589,112 @@ TEST(ResourceLoadStatistics, CNAMECloakingCapStillAppliesToOtherSites)
     EXPECT_GT(lifetime, 0);
     EXPECT_LE(lifetime, oneWeek);
 }
+
+#if PLATFORM(MAC)
+
+// The order getAllStorageAccessEntries lists a page's frame-scoped grants in, unsorted, after eight grants and three
+// removals, so five entries survive and more than one order is possible. It is HashMap iteration order, which nothing
+// promises, but a change to how NetworkStorageSession stores or removes grants should show here rather than in a layout
+// test that sorts.
+static constexpr ASCIILiteral expectedStorageAccessEntryOrder = "third7.example,third3.example,third5.example,third0.example,third2.example"_s;
+
+static Vector<String> allStorageAccessEntries(WKWebsiteDataStore *dataStore, WKWebView *webView)
+{
+    struct Entries {
+        Vector<String> domains;
+        bool finished { false };
+    } entries;
+    WKWebsiteDataStoreGetAllStorageAccessEntries((WKWebsiteDataStoreRef)dataStore, [webView _pageRefForTransitionToWKWebView], &entries, [](void* context, WKArrayRef domains) {
+        auto& entries = *static_cast<Entries*>(context);
+        for (size_t i = 0; domains && i < WKArrayGetSize(domains); ++i)
+            entries.domains.append(String::fromUTF8(TestWebKitAPI::Util::toSTD((WKStringRef)WKArrayGetItemAtIndex(domains, i)).c_str()));
+        entries.finished = true;
+    });
+    TestWebKitAPI::Util::run(&entries.finished);
+    return WTF::move(entries.domains);
+}
+
+TEST(ResourceLoadStatistics, StorageAccessEntriesOrderAfterRemoval)
+{
+    using namespace TestWebKitAPI;
+
+    HTTPServer server { HTTPServer::UseCoroutines::Yes, [](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            if (HTTPServer::parsePath(request) == "/frame"_s) {
+                co_await connection.awaitableSend(HTTPResponse("<script>internals.withUserGesture(() => { document.requestStorageAccess().then(() => parent.postMessage(location.hostname + ':granted', '*'), () => parent.postMessage(location.hostname + ':denied', '*')); });</script>"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse("<body></body>"_s).serialize());
+        }
+    }, HTTPServer::Protocol::HttpsProxy };
+
+    RetainPtr storeConfiguration = adoptNS([_WKWebsiteDataStoreConfiguration new]);
+    storeConfiguration.get().httpsProxy = [NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]];
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    [dataStore _setResourceLoadStatisticsEnabled:YES];
+
+    __block bool done = false;
+    [dataStore _clearResourceLoadStatistics:^{
+        done = true;
+    }];
+    Util::run(&done);
+
+    // Each third party has had interaction as a first party, so its request reaches the prompt, which says yes.
+    for (unsigned i = 0; i < 8; ++i) {
+        done = false;
+        [dataStore _logUserInteraction:[NSURL URLWithString:[NSString stringWithFormat:@"https://third%u.example/", i]] completionHandler:^{
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    RetainPtr configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
+    [configuration setWebsiteDataStore:dataStore.get()];
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().requestStorageAccessPanelForDomain = ^(WKWebView *, NSString *, NSString *, void (^completionHandler)(BOOL)) {
+        completionHandler(YES);
+    };
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300) configuration:configuration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView setUIDelegate:uiDelegate.get()];
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://top.example/"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    // Grant eight frames one at a time, so the grants reach the frame map in a fixed order, then remove three of them.
+    [webView evaluateJavaScript:@"(async () => {"
+        "const results = [];"
+        "for (let i = 0; i < 8; ++i) {"
+        "  results.push(await new Promise(resolve => {"
+        "    const listener = event => { removeEventListener('message', listener); resolve(event.data); };"
+        "    addEventListener('message', listener);"
+        "    const frame = document.createElement('iframe'); frame.id = 'third' + i; frame.src = 'https://third' + i + '.example/frame'; document.body.appendChild(frame);"
+        "  }));"
+        "}"
+        "for (const id of ['third1', 'third4', 'third6']) document.getElementById(id).remove();"
+        "return results.join('|');"
+        "})().then(result => alert(result), error => alert('error:' + error)); true" completionHandler:nil];
+    EXPECT_WK_STREQ("third0.example:granted|third1.example:granted|third2.example:granted|third3.example:granted|third4.example:granted|third5.example:granted|third6.example:granted|third7.example:granted", [uiDelegate waitForAlert]);
+
+    // The removal reaches the network process from the web process, the listing from the UI process.
+    Vector<String> entries;
+    Util::waitForConditionWithLogging([&] {
+        entries = allStorageAccessEntries(dataStore.get(), webView.get());
+        return entries.size() == 5;
+    }, 5, @"Expected five storage access entries after removing three of eight frames.");
+
+    auto order = makeStringByJoining(entries.span(), ","_s);
+    SAFE_PRINTF("StorageAccessEntriesOrderAfterRemoval: %s\n", makeUTF8CString(order));
+    auto sorted = entries;
+    std::ranges::sort(sorted, codePointCompareLessThan);
+    EXPECT_WK_STREQ("third0.example,third2.example,third3.example,third5.example,third7.example", makeStringByJoining(sorted.span(), ","_s));
+    if (!expectedStorageAccessEntryOrder.isEmpty())
+        EXPECT_WK_STREQ(expectedStorageAccessEntryOrder, order);
+}
+
+#endif // PLATFORM(MAC)
 
 #endif // WK_HAVE_C_SPI
 

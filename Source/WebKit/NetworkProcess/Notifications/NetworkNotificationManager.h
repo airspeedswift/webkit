@@ -53,6 +53,8 @@ class Connection;
 enum class MessageType : uint8_t;
 }
 
+using AppBadgeCompletionHandler = CompletionHandler<void(std::optional<uint64_t>)>;
+
 class NetworkNotificationManager : public NotificationManagerMessageHandler, public RefCounted<NetworkNotificationManager> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkNotificationManager);
 public:

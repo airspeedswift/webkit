@@ -69,40 +69,6 @@
 
 namespace WebKit {
 
-#if HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)
-
-inline static bool shouldBlockTrackersForThirdPartyCloaking(NSURLRequest *request)
-{
-    RetainPtr<NSURL> requestURL = request.URL;
-    RetainPtr<NSURL> mainDocumentURL = request.mainDocumentURL;
-    if (!requestURL || !mainDocumentURL)
-        return false;
-
-    if (!WebCore::areRegistrableDomainsEqual(requestURL.get(), mainDocumentURL.get()))
-        return false;
-
-    if ([[requestURL host] isEqualToString:[mainDocumentURL host]])
-        return false;
-
-    return true;
-}
-
-#endif // HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)
-
-void enableAdvancedPrivacyProtections(NSMutableURLRequest *request, OptionSet<WebCore::AdvancedPrivacyProtections> policy)
-{
-#if HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)
-    if (policy.contains(WebCore::AdvancedPrivacyProtections::EnhancedNetworkPrivacy))
-        request._useEnhancedPrivacyMode = YES;
-
-    if (policy.contains(WebCore::AdvancedPrivacyProtections::BaselineProtections) && shouldBlockTrackersForThirdPartyCloaking(request))
-        request._blockTrackers = YES;
-#else
-    UNUSED_PARAM(request);
-    UNUSED_PARAM(policy);
-#endif
-}
-
 void setPCMDataCarriedOnRequest(WebCore::PrivateClickMeasurement::PcmDataCarried pcmDataCarried, NSMutableURLRequest *request)
 {
 #if ENABLE(TRACKER_DISPOSITION)
@@ -117,11 +83,6 @@ void setPCMDataCarriedOnRequest(WebCore::PrivateClickMeasurement::PcmDataCarried
 #endif
 }
 
-static void applyBasicAuthorizationHeader(WebCore::ResourceRequest& request, WebCore::Credential credential)
-{
-    request.setHTTPHeaderField(WebCore::HTTPHeaderName::Authorization, credential.serializationForBasicAuthorizationHeader());
-}
-
 // https://fetch.spec.whatwg.org/#http-network-compression-dictionary-fetch steps 10-11.
 // To be added with https://github.com/whatwg/fetch/pull/1854
 static void setCompressionDictionaryHeaders(WebCore::ResourceRequest& request, CompressionDictionaryParameters::Match match)
@@ -131,25 +92,6 @@ static void setCompressionDictionaryHeaders(WebCore::ResourceRequest& request, C
         request.setHTTPHeaderField(WebCore::HTTPHeaderName::DictionaryID, makeString('"', *dictionaryID, '"'));
     else
         request.removeHTTPHeaderField(WebCore::HTTPHeaderName::DictionaryID);
-}
-
-NODELETE static float toNSURLSessionTaskPriority(WebCore::ResourceLoadPriority priority)
-{
-    switch (priority) {
-    case WebCore::ResourceLoadPriority::VeryLow:
-        return 0;
-    case WebCore::ResourceLoadPriority::Low:
-        return 0.25;
-    case WebCore::ResourceLoadPriority::Medium:
-        return 0.5;
-    case WebCore::ResourceLoadPriority::High:
-        return 0.75;
-    case WebCore::ResourceLoadPriority::VeryHigh:
-        return 1;
-    }
-
-    ASSERT_NOT_REACHED();
-    return NSURLSessionTaskPriorityDefault;
 }
 
 void NetworkDataTaskCocoa::applySniffingPoliciesAndBindRequestToInferfaceIfNeeded(RetainPtr<NSURLRequest>& nsRequest, bool shouldContentSniff, WebCore::ContentEncodingSniffingPolicy contentEncodingSniffingPolicy)
@@ -216,10 +158,49 @@ void NetworkDataTaskCocoa::installPendingStreamProbe(WebCore::PendingStreamState
     });
 }
 
+// FIXME: Move into NetworkDataTaskCocoa.swift, which sees _hostOverride, when Swift can look a StringView up in localhostAliasesForTesting(), which imports as an unsafe pointer.
+void networkDataTaskCocoaHostOverride(NSURLSessionTask *task, const URL& url)
+{
+#if HAVE(CFNETWORK_HOSTOVERRIDE)
+    // Avoid setting host override for WPT, since we are using a local DNS resolver then.
+    StringView host = url.host();
+    if (protect(NetworkProcess::singleton())->localhostAliasesForTesting().contains<StringViewHashTranslator>(host) && !host.endsWith("web-platform.test"_s))
+        task._hostOverride = adoptNS(nw_endpoint_create_host_with_numeric_port("localhost", url.port().value_or(0))).get();
+#else
+    UNUSED_PARAM(task);
+    UNUSED_PARAM(url);
+#endif
+}
+
+// FIXME: Move into NetworkDataTaskCocoa.swift, which can test ENABLE_SERVER_PRECONNECT and sees _preconnect.
+void networkDataTaskCocoaPreconnect(NSURLSessionTask *task)
+{
+#if ENABLE(SERVER_PRECONNECT)
+    task._preconnect = true;
+#else
+    UNUSED_PARAM(task);
+    ASSERT_NOT_REACHED();
+#endif
+}
+
+#if HAVE(SYSTEM_SUPPORT_FOR_ADVANCED_PRIVACY_PROTECTIONS)
+bool networkDataTaskCocoaShouldBlockTrackersForThirdPartyCloaking(NSMutableURLRequest *request)
+{
+    RetainPtr<NSURL> requestURL = request.URL;
+    RetainPtr<NSURL> mainDocumentURL = request.mainDocumentURL;
+    if (!requestURL || !mainDocumentURL)
+        return false;
+
+    if (!WebCore::areRegistrableDomainsEqual(requestURL.get(), mainDocumentURL.get()))
+        return false;
+
+    return ![[requestURL host] isEqualToString:[mainDocumentURL host]];
+}
+#endif
+
 NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
     : NetworkDataTask(session, client, parameters.request, parameters.storedCredentialsPolicy, parameters.shouldClearReferrerOnHTTPSToHTTPRedirect, parameters.isMainFrameNavigation, parameters.isInitiatedByWorker)
     , NetworkTaskCocoa(session)
-    , m_sessionWrapper(downcast<NetworkSessionCocoa>(session).sessionWrapperForTask(parameters.webPageProxyID, parameters.request, parameters.storedCredentialsPolicy, parameters.isNavigatingToAppBoundDomain).get())
     , m_frameID(parameters.webFrameID)
     , m_pageID(parameters.webPageID)
     , m_webPageProxyID(parameters.webPageProxyID)
@@ -231,6 +212,10 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
     , m_advancedPrivacyProtections(parameters.advancedPrivacyProtections)
     , m_compressionDictionary(parameters.compressionDictionary)
 {
+    // The session wrapper is found before anything else. Its domain is made here, from the request.
+    WebCore::RegistrableDomain firstPartyDomain { parameters.request.firstPartyForCookies() };
+    initializeState(downcast<NetworkSessionCocoa>(session), parameters.webPageProxyID, firstPartyDomain, firstPartyDomain.string(), parameters.storedCredentialsPolicy, parameters.isNavigatingToAppBoundDomain);
+
     auto request = parameters.request;
     auto url = request.url();
     if (!url.isValid()) {
@@ -238,27 +223,8 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
         return;
     }
 
-    if (m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use && url.protocolIsInHTTPFamily()) {
-        m_user = url.user();
-        m_password = url.password();
-        request.removeCredentials();
-        url = request.url();
-    
-        if (CheckedPtr storageSession = protect(NetworkDataTask::networkSession())->networkStorageSession()) {
-            if (m_user.isEmpty() && m_password.isEmpty())
-                m_initialCredential = storageSession->credentialStorage().get(m_partition, url);
-            else
-                storageSession->credentialStorage().set(m_partition, WebCore::Credential(m_user, m_password, WebCore::CredentialPersistence::None), url);
-        }
-    }
-
-    if (!m_initialCredential.isEmpty() && !request.hasHTTPHeaderField(WebCore::HTTPHeaderName::Authorization)) {
-        // FIXME: Support Digest authentication, and Proxy-Authorization.
-        applyBasicAuthorizationHeader(request, m_initialCredential);
-    }
-
-    if (WebCore::RegistrableDomain(request.firstPartyForCookies()).isEmpty() && !NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(request))
-        request.setAllowCookies(false);
+    request = prepareRequest(WTF::move(request), url, m_storedCredentialsPolicy, firstPartyDomain.isEmpty());
+    url = request.url();
 
     auto thirdPartyCookieBlockingDecision = requestThirdPartyCookieBlockingDecision(request);
     restrictRequestReferrerToOriginIfNeeded(request);
@@ -277,49 +243,18 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
 
     ASSERT(!hasPendingStreamBody() || ![mutableRequest valueForHTTPHeaderField:@"Content-Length"]);
 
-    if (parameters.isMainFrameNavigation
-        || parameters.hadMainFrameMainResourcePrivateRelayed
-        || request.url().host() == request.firstPartyForCookies().host()) {
-        [mutableRequest _setPrivacyProxyFailClosedForUnreachableNonMainHosts:YES];
-    }
-
-    if (!parameters.allowPrivacyProxy)
-        [mutableRequest _setProhibitPrivacyProxy:YES];
-
-    auto advancedPrivacyProtections = parameters.advancedPrivacyProtections;
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
-    if (advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::BaselineProtections) && parameters.isMainFrameNavigation) {
-        configureForAdvancedPrivacyProtections(m_sessionWrapper->session.get());
-        m_sessionWrapper->isConfiguredForAdvancedPrivacyProtections = true;
-    }
-
-    enableAdvancedPrivacyProtections(mutableRequest.get(), advancedPrivacyProtections);
+    if (parameters.advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::BaselineProtections) && parameters.isMainFrameNavigation)
+        configureSessionForAdvancedPrivacyProtections();
 #endif
 
-#if HAVE(STRICT_FAIL_CLOSED)
-    if (advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::StrictFailClosed))
-        [mutableRequest _setPrivacyProxyStrictFailClosed:YES];
-#endif
-
-    if (advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::FailClosedForUnreachableHosts))
-        [mutableRequest _setPrivacyProxyFailClosedForUnreachableHosts:YES];
-
-    if (advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::FailClosedForAllHosts))
-        [mutableRequest _setPrivacyProxyFailClosed:YES];
-
-    if (advancedPrivacyProtections.contains(WebCore::AdvancedPrivacyProtections::WebSearchContent))
-        [mutableRequest _setWebSearchContent:YES];
-
-    if (parameters.request.isPrivateTokenUsageByThirdPartyAllowed())
-        [mutableRequest _setAllowPrivateAccessTokensForThirdParty:YES];
+    networkDataTaskCocoaConfigureRequest(mutableRequest.get(), parameters.advancedPrivacyProtections.toRaw(), parameters.allowPrivacyProxy,
+        parameters.isMainFrameNavigation || parameters.hadMainFrameMainResourcePrivateRelayed || request.url().host() == request.firstPartyForCookies().host(),
+        parameters.request.isPrivateTokenUsageByThirdPartyAllowed(), request.isAppInitiated());
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
     if (isOptInCookiePartitioningEnabled() && [mutableRequest respondsToSelector:@selector(_setAllowOnlyPartitionedCookies:)])
         [mutableRequest _setAllowOnlyPartitionedCookies:shouldAllowOnlyPartitionedCookies(request) ? YES : NO];
-#endif
-
-#if ENABLE(APP_PRIVACY_REPORT)
-    mutableRequest.get().attribution = request.isAppInitiated() ? NSURLRequestAttributionDeveloper : NSURLRequestAttributionUser;
 #endif
 
     // FIXME: Remove hadMainFrameMainResourcePrivateRelayed, PrivateRelayed, and all the associated piping.
@@ -339,44 +274,28 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
         return;
     }
 
-    lazyInitialize(m_task, retainPtr([m_sessionWrapper->session dataTaskWithRequest:nsRequest.get()]));
-
-#if HAVE(CFNETWORK_HOSTOVERRIDE)
-    // Avoid setting host override for WPT, since we are using a local DNS resolver then.
-    StringView host = url.host();
-    if (protect(NetworkProcess::singleton())->localhostAliasesForTesting().contains<StringViewHashTranslator>(host) && !host.endsWith("web-platform.test"_s))
-        m_task.get()._hostOverride = adoptNS(nw_endpoint_create_host_with_numeric_port("localhost", url.port().value_or(0))).get();
-#endif
+    RetainPtr urlSession = adoptNS(networkDataTaskCocoaURLSession(this));
+    lazyInitialize(m_task, retainPtr([urlSession dataTaskWithRequest:nsRequest.get()]));
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
     updateTaskWithStoragePartitionIdentifier(request);
 #endif
 
-    WTFBeginSignpost(m_task.get(), DataTask, "%" PUBLIC_LOG_STRING " %" PRIVATE_LOG_STRING " pri: %.2f preconnect: %d", makeUTF8CString(request.httpMethod()), makeUTF8CString(url.string()), toNSURLSessionTaskPriority(request.internalPriority()), parameters.shouldPreconnectOnly == PreconnectOnly::Yes);
-
     switch (parameters.storedCredentialsPolicy) {
     case WebCore::StoredCredentialsPolicy::Use:
-        ASSERT(m_sessionWrapper->session.get().configuration.URLCredentialStorage);
+        ASSERT(urlSession.get().configuration.URLCredentialStorage);
         break;
     case WebCore::StoredCredentialsPolicy::EphemeralStateless:
-        ASSERT(!m_sessionWrapper->session.get().configuration.URLCredentialStorage);
+        ASSERT(!urlSession.get().configuration.URLCredentialStorage);
         break;
     case WebCore::StoredCredentialsPolicy::DoNotUse:
-        ASSERT(!m_sessionWrapper->session.get().configuration.URLCredentialStorage);
+        ASSERT(!urlSession.get().configuration.URLCredentialStorage);
         break;
     };
 
-    RELEASE_ASSERT(!m_sessionWrapper->dataTaskMap.contains([m_task taskIdentifier]));
-    m_sessionWrapper->dataTaskMap.add([m_task taskIdentifier], this);
+    startTask(url, request.internalPriority(), parameters.shouldPreconnectOnly == PreconnectOnly::Yes);
+    WTFBeginSignpost(m_task.get(), DataTask, "%" PUBLIC_LOG_STRING " %" PRIVATE_LOG_STRING " pri: %.2f preconnect: %d", makeUTF8CString(request.httpMethod()), makeUTF8CString(url.string()), networkDataTaskCocoaURLSessionTaskPriority(request.internalPriority()), parameters.shouldPreconnectOnly == PreconnectOnly::Yes);
     LOG(NetworkSession, "%lu Creating NetworkDataTask with URL %s", (unsigned long)[m_task taskIdentifier], [nsRequest URL].absoluteString.UTF8String);
-
-    if (parameters.shouldPreconnectOnly == PreconnectOnly::Yes) {
-#if ENABLE(SERVER_PRECONNECT)
-        m_task.get()._preconnect = true;
-#else
-        ASSERT_NOT_REACHED();
-#endif
-    }
 
     setCookieTransform(request, IsRedirect::No);
     if (NetworkStorageSession::shouldBlockCookies(thirdPartyCookieBlockingDecision)) {
@@ -388,9 +307,6 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
 #endif
         blockCookies();
     }
-
-    if (WebCore::ResourceRequest::resourcePrioritiesEnabled())
-        m_task.get().priority = toNSURLSessionTaskPriority(request.internalPriority());
 
     updateTaskWithFirstPartyForSameSiteCookies(m_task.get(), request);
 
@@ -405,13 +321,7 @@ NetworkDataTaskCocoa::~NetworkDataTaskCocoa()
     if (m_task)
         WTFEndSignpost(m_task.get(), DataTask);
 
-    if (m_task && m_sessionWrapper) {
-        auto& map = m_sessionWrapper->dataTaskMap;
-        auto iterator = map.find([m_task taskIdentifier]);
-        RELEASE_ASSERT(iterator != map.end());
-        ASSERT(!iterator->value.get());
-        map.remove(iterator);
-    }
+    destroyState(swiftKey(), !!m_task, [m_task taskIdentifier]);
 }
 
 void NetworkDataTaskCocoa::didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend)
@@ -534,50 +444,8 @@ void NetworkDataTaskCocoa::willPerformHTTPRedirection(WebCore::ResourceResponse&
         request.removeHTTPHeaderField(WebCore::HTTPHeaderName::DictionaryID);
     }
     
-    const auto& url = request.url();
-    m_user = url.user();
-    m_password = url.password();
     m_lastHTTPMethod = request.httpMethod();
-    request.removeCredentials();
-    CheckedPtr session = m_session.get();
-
-    if (!protocolHostAndPortAreEqual(request.url(), redirectResponse.url())) {
-        // The network layer might carry over some headers from the original request that
-        // we want to strip here because the redirect is cross-origin.
-        request.clearHTTPAuthorization();
-        request.clearHTTPOrigin();
-
-        // https://fetch.spec.whatwg.org/#http-network-compression-dictionary-fetch
-        // To be added with https://github.com/whatwg/fetch/pull/1854
-        // 3. If request's mode is "no-cors", then return the result of running fallback.
-        // Only same-origin no-cors loads get here, and one that has left its origin stays opaque.
-        if (m_compressionDictionary && m_compressionDictionary->isNoCors)
-            m_compressionDictionary = std::nullopt;
-    } else if (m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use) {
-        // Only consider applying authentication credentials if this is actually a redirect and the redirect
-        // URL didn't include credentials of its own.
-        if (m_user.isEmpty() && m_password.isEmpty() && !redirectResponse.isNull()) {
-            auto credential = session->networkStorageSession() ? session->networkStorageSession()->credentialStorage().get(m_partition, request.url()) : WebCore::Credential();
-            if (!credential.isEmpty()) {
-                m_initialCredential = credential;
-
-                // FIXME: Support Digest authentication, and Proxy-Authorization.
-                applyBasicAuthorizationHeader(request, m_initialCredential);
-            }
-        }
-    }
-
-    if (isTopLevelNavigation())
-        request.setFirstPartyForCookies(request.url());
-    else if (!m_siteIsolationEnabled) {
-        WebCore::RegistrableDomain firstPartyDomain { request.firstPartyForCookies() };
-        if (CheckedPtr storageSession = session->networkStorageSession()) {
-            bool didPreviousRequestHaveStorageAccess = storageSession->hasStorageAccess(WebCore::RegistrableDomain { redirectResponse.url() }, firstPartyDomain, m_frameID, m_webPageProxyID);
-            bool doesRequestHaveStorageAccess = storageSession->hasStorageAccess(WebCore::RegistrableDomain { request.url() }, firstPartyDomain, m_frameID, m_webPageProxyID);
-            if (didPreviousRequestHaveStorageAccess && doesRequestHaveStorageAccess)
-                request.setFirstPartyForCookies(request.url());
-        }
-    }
+    request = prepareRedirectRequest(WTF::move(request), redirectResponse.url(), redirectResponse.isNull());
 
     NetworkTaskCocoa::willPerformHTTPRedirection(WTF::move(redirectResponse), WTF::move(request), [completionHandler = WTF::move(completionHandler), weakThis = ThreadSafeWeakPtr { *this }, redirectResponse] (WebCore::ResourceRequest&& request) mutable {
         auto protectedThis = weakThis.get();
@@ -669,58 +537,13 @@ bool NetworkDataTaskCocoa::tryPasswordBasedAuthentication(WebCore::Authenticatio
 {
     if (!challenge.protectionSpace().isPasswordBased())
         return false;
-    
-    if (!m_user.isEmpty() || !m_password.isEmpty()) {
-        auto persistence = m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use ? WebCore::CredentialPersistence::ForSession : WebCore::CredentialPersistence::None;
-        completionHandler(AuthenticationChallengeDisposition::UseCredential, WebCore::Credential(m_user, m_password, persistence));
-        m_user = String();
-        m_password = String();
-        return true;
-    }
 
-    CheckedPtr session = m_session.get();
-    if (m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use) {
-        if (!m_initialCredential.isEmpty() || challenge.previousFailureCount()) {
-            // The stored credential wasn't accepted, stop using it.
-            // There is a race condition here, since a different credential might have already been stored by another ResourceHandle,
-            // but the observable effect should be very minor, if any.
-            if (CheckedPtr storageSession = session->networkStorageSession())
-                storageSession->credentialStorage().remove(m_partition, challenge.protectionSpace());
-        }
-
-        if (!challenge.previousFailureCount()) {
-            auto credential = session->networkStorageSession() ? session->networkStorageSession()->credentialStorage().get(m_partition, challenge.protectionSpace()) : WebCore::Credential();
-            if (!credential.isEmpty() && credential != m_initialCredential) {
-                ASSERT(credential.persistence() == WebCore::CredentialPersistence::None);
-                if (challenge.failureResponse().httpStatusCode() == httpStatus401Unauthorized) {
-                    // Store the credential back, possibly adding it as a default for this directory.
-                    if (CheckedPtr storageSession = session->networkStorageSession())
-                        storageSession->credentialStorage().set(m_partition, credential, challenge.protectionSpace(), challenge.failureResponse().url());
-                }
-                completionHandler(AuthenticationChallengeDisposition::UseCredential, credential);
-                return true;
-            }
-        }
-    }
-
-    if (!challenge.proposedCredential().isEmpty() && !challenge.previousFailureCount()) {
-        completionHandler(AuthenticationChallengeDisposition::UseCredential, challenge.proposedCredential());
-        return true;
-    }
-    
-    return false;
-}
-
-void NetworkDataTaskCocoa::transferSandboxExtensionToDownload(Download& download)
-{
-    download.setSandboxExtension(WTF::move(m_sandboxExtension));
-}
-
-String NetworkDataTaskCocoa::suggestedFilename() const
-{
-    if (!m_suggestedFilename.isEmpty())
-        return m_suggestedFilename;
-    return m_task.get().response.suggestedFilename;
+    auto& failureResponse = challenge.failureResponse();
+    auto credential = passwordBasedCredential(challenge.protectionSpace(), challenge.proposedCredential(), challenge.previousFailureCount(), failureResponse.httpStatusCode() == httpStatus401Unauthorized, failureResponse.url());
+    if (credential.isEmpty())
+        return false;
+    completionHandler(AuthenticationChallengeDisposition::UseCredential, WTF::move(credential));
+    return true;
 }
 
 void NetworkDataTaskCocoa::cancel()
@@ -788,33 +611,6 @@ void NetworkDataTaskCocoa::resume()
     [m_task resume];
 }
 
-NetworkDataTask::State NetworkDataTaskCocoa::state() const
-{
-    switch ([m_task state]) {
-    case NSURLSessionTaskStateRunning:
-        return State::Running;
-    case NSURLSessionTaskStateSuspended:
-        return State::Suspended;
-    case NSURLSessionTaskStateCanceling:
-        return State::Canceling;
-    case NSURLSessionTaskStateCompleted:
-        return State::Completed;
-    }
-
-    ASSERT_NOT_REACHED();
-    return State::Completed;
-}
-
-WebCore::Credential serverTrustCredential(const WebCore::AuthenticationChallenge& challenge)
-{
-    return WebCore::Credential([NSURLCredential credentialForTrust: RetainPtr { protect(challenge.nsURLAuthenticationChallenge()).get().protectionSpace.serverTrust }.get()]);
-}
-
-String NetworkDataTaskCocoa::description() const
-{
-    return String([m_task description]);
-}
-
 void NetworkDataTaskCocoa::setH2PingCallback(const URL& url, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&& completionHandler)
 {
     ASSERT(m_task.get()._preconnect);
@@ -823,25 +619,17 @@ void NetworkDataTaskCocoa::setH2PingCallback(const URL& url, CompletionHandler<v
             completionHandler(makeUnexpected(WebCore::internalError(url)));
         });
     }, CompletionHandlerCallThread::AnyThread);
-    [m_task getUnderlyingHTTPConnectionInfoWithCompletionHandler:makeBlockPtr([completionHandler = WTF::move(handler), url = url.isolatedCopy()] (_NSHTTPConnectionInfo *connectionInfo) mutable {
-        if (!connectionInfo.isValid)
-            return completionHandler(makeUnexpected(WebCore::internalError(url)));
-        [connectionInfo sendPingWithReceiveHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSError *error, NSTimeInterval interval) mutable {
-            completionHandler(Seconds(interval));
-        }).get()];
-    }).get()];
-}
-
-void NetworkDataTaskCocoa::setPriority(WebCore::ResourceLoadPriority priority)
-{
-    if (!WebCore::ResourceRequest::resourcePrioritiesEnabled())
-        return;
-    m_task.get().priority = toNSURLSessionTaskPriority(priority);
+    setH2PingCallbackSwift(WTF::move(handler), url.string());
 }
 
 void NetworkDataTaskCocoa::setTimingAllowFailedFlag()
 {
     networkLoadMetrics().failsTAOCheck = true;
+}
+
+String NetworkDataTaskCocoa::responseSuggestedFilename() const
+{
+    return m_task.get().response.suggestedFilename;
 }
 
 NSURLSessionTask* NetworkDataTaskCocoa::task() const

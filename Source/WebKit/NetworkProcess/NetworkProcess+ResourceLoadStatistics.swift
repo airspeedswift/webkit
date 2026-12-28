@@ -414,7 +414,7 @@ extension WebKit.NetworkProcess {
         shouldGrandfather: IPCTypes.ShouldGrandfatherStatistics,
         reply: consuming NetworkProcessScheduleClearInMemoryAndPersistentReply
     ) {
-        clearIsolatedSessionsForSwift(PAL.SessionID(sessionID))
+        networkSession(PAL.SessionID(sessionID))?.clearIsolatedSessions()
         guard let store = resourceLoadStatistics(for: sessionID) else {
             reply.send()
             return
@@ -476,7 +476,7 @@ extension WebKit.NetworkProcess {
         sessionID: IPCTypes.SessionID,
         reply: consuming NetworkProcessResetParametersToDefaultValuesReply
     ) {
-        resetFirstPartyDNSDataForSwift(PAL.SessionID(sessionID))
+        networkSession(PAL.SessionID(sessionID))?.resetFirstPartyDNSData()
         guard let store = resourceLoadStatistics(for: sessionID) else {
             reply.send()
             return

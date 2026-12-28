@@ -31,6 +31,7 @@
 #import "MessageSenderInlines.h"
 #import "NetworkSessionCocoa.h"
 #import "WKDownloadProgress.h"
+#import "WebKit-Swift.h"
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <pal/spi/cocoa/NSProgressSPI.h>
 #import <wtf/BlockPtr.h>
@@ -52,35 +53,15 @@ void Download::resume(std::span<const uint8_t> resumeData, String path, SandboxE
     if (RefPtr extension = m_sandboxExtension)
         extension->consume();
 
-    CheckedPtr networkSession = protect(m_downloadManager->client())->networkSession(m_sessionID);
-    if (!networkSession) {
-        DOWNLOAD_RELEASE_LOG("resume: Could not find network session with given session ID");
-        return;
-    }
-    CheckedRef cocoaSession = downcast<NetworkSessionCocoa>(*networkSession);
-    RetainPtr nsData = toNSData(resumeData);
-
-    RetainPtr dictionary = [NSPropertyListSerialization propertyListWithData:nsData.get() options:NSPropertyListMutableContainersAndLeaves format:0 error:nullptr];
+    // FIXME: Use the resume data as given instead of updatedData once we've migrated from _WKDownload to WKDownload
+    // because there's no reason to set the local path we got from the data back into the data.
+    RetainPtr dictionary = [NSPropertyListSerialization propertyListWithData:toNSData(resumeData).get() options:NSPropertyListMutableContainersAndLeaves format:0 error:nullptr];
     [dictionary setObject:path.createNSString().get() forKey:@"NSURLSessionResumeInfoLocalPath"];
     RetainPtr updatedData = [NSPropertyListSerialization dataWithPropertyList:dictionary.get() format:NSPropertyListXMLFormat_v1_0 options:0 error:nullptr];
 
-    // FIXME: Use nsData instead of updatedData once we've migrated from _WKDownload to WKDownload
-    // because there's no reason to set the local path we got from the data back into the data.
-    m_downloadTask = [cocoaSession->sessionWrapperForDownloadResume().session downloadTaskWithResumeData:updatedData.get()];
-    if (!m_downloadTask) {
-        DOWNLOAD_RELEASE_LOG_ERROR("resume: Could not create download task from resume data");
+    m_downloadTask = adoptNS(downloadResumeDownloadTask(this, updatedData.get(), path));
+    if (![m_downloadTask taskIdentifier])
         return;
-    }
-    auto taskIdentifier = [m_downloadTask taskIdentifier];
-    if (!taskIdentifier) {
-        DOWNLOAD_RELEASE_LOG_ERROR("resume: Could not resume download, since task identifier is 0");
-        return;
-    }
-    ASSERT(!cocoaSession->sessionWrapperForDownloadResume().downloadMap.contains(taskIdentifier));
-    cocoaSession->sessionWrapperForDownloadResume().downloadMap.add(taskIdentifier, m_downloadID);
-    m_downloadTask.get()._pathToDownloadTaskFile = path.createNSString().get();
-
-    [m_downloadTask resume];
 
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     if (RetainPtr<NSData> placeholderURLBookmark = [dictionary objectForKey:@"ResumePlaceholderURLBookmarkData"]) {
@@ -113,13 +94,9 @@ static NSString * const advancedPrivacyProtectionsResumeKey = @"WKAdvancedPrivac
 static NSString * const wasPrivateRelayedResumeKey = @"WKWasPrivateRelayed";
 static NSString * const downloadURLResumeKey = @"WKDownloadURL";
 
-auto Download::currentResumeInfo() const -> ResumeInfo
+NSURLSessionDownloadTask *downloadTaskWithResumeData(NSURLSession *session, NSObject *resumeData)
 {
-    RetainPtr metrics = dynamic_objc_cast<NSURLSessionTaskTransactionMetrics>([m_downloadTask _incompleteTaskMetrics].transactionMetrics.lastObject);
-    bool wasPrivateRelayed = metrics.get()._privacyStance == nw_connection_privacy_stance_proxied;
-
-    RetainPtr request = [m_downloadTask originalRequest] ?: [m_downloadTask currentRequest];
-    return { m_advancedPrivacyProtections, wasPrivateRelayed, URL { [request URL] } };
+    return [session downloadTaskWithResumeData:checked_objc_cast<NSData>(resumeData)];
 }
 
 Vector<uint8_t> Download::resumeDataWithResumeInfo(std::span<const uint8_t> resumeData, ResumeInfo info)
@@ -181,15 +158,13 @@ void Download::platformCancelNetworkLoad(CompletionHandler<void(std::span<const 
     ASSERT(m_downloadTask);
     // FIXME: It's weird to unpack, repack and again unpack the resume data here.
     // Good opportunity for refactoring once merged back to main.
-    [m_downloadTask cancelByProducingResumeData:makeBlockPtr([completionHandler = WTF::move(completionHandler), placeholderURL = m_placeholderURL, resumeInfo = currentResumeInfo()] (NSData *resumeData) mutable {
-        ensureOnMainRunLoop([resumeData = retainPtr(resumeData), completionHandler = WTF::move(completionHandler), placeholderURL = WTF::move(placeholderURL), resumeInfo] () mutable  {
-            auto updatedResumeData = resumeDataWithResumeInfo(span(resumeData.get()), resumeInfo);
+    cancelByProducingResumeData([completionHandler = WTF::move(completionHandler), placeholderURL = m_placeholderURL, resumeInfo = currentResumeInfo()](NSData *resumeData) mutable {
+        auto updatedResumeData = resumeDataWithResumeInfo(span(resumeData), resumeInfo);
 #if HAVE(MODERN_DOWNLOADPROGRESS)
-            updatedResumeData = updateResumeDataWithPlaceholderURL(placeholderURL.get(), updatedResumeData.span());
+        updatedResumeData = updateResumeDataWithPlaceholderURL(placeholderURL.get(), updatedResumeData.span());
 #endif
-            completionHandler(borrow(updatedResumeData)->span());
-        });
-    }).get()];
+        completionHandler(borrow(updatedResumeData)->span());
+    });
 }
 
 void Download::platformDestroyDownload()

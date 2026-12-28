@@ -6914,6 +6914,7 @@
 		F829CFD3C7FA9FA96C68A2B0 /* AudioUnitOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6682717444D224A2211C145 /* AudioUnitOwner.swift */; };
 		21A98D15F974449D96E4F159 /* AudioOutputUnit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E4F2D1DFCD7B6317938525 /* AudioOutputUnit.swift */; };
 		4DF387C47E44390AF87FA221 /* AudioUnitIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60E2A667FE90190D9E975B53 /* AudioUnitIsland.swift */; };
+		5F3C1A7E9B2D4068A1C3E5F7 /* CookieStorageSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3C1A7E9B2D4068A1C3E5F8 /* CookieStorageSession.swift */; };
 		91BFA2DFFE7253718EDCB168 /* SharedMemoryMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45B66FAB0B2328AC7FA9D253 /* SharedMemoryMapping.swift */; };
 		CDC7470424BE2FC700C1868B /* PowerSourceNotifier.h in Headers */ = {isa = PBXBuildFile; fileRef = CDC7470024BE267900C1868B /* PowerSourceNotifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDC8B5A2180463470016E685 /* MediaPlayerPrivateMediaSourceAVFObjC.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDC8B5A0180463470016E685 /* MediaPlayerPrivateMediaSourceAVFObjC.mm */; };
@@ -16536,6 +16537,7 @@
 		81C71BB55DE07F0C78F8DC8F /* ContentRuleListBlockedLoadInfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ContentRuleListBlockedLoadInfo.h; sourceTree = "<group>"; };
 		81F65FF513788FAA00FF6F2D /* DragState.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DragState.h; sourceTree = "<group>"; };
 		8225432CA9D4B4CF4628EC7F /* JSBeforeUnloadEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSBeforeUnloadEvent.cpp; sourceTree = "<group>"; };
+		5F3C1A7E9B2D4068A1C3E5F8 /* CookieStorageSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookieStorageSession.swift; sourceTree = "<group>"; };
 		8231F4A1D94A93E35B0A28F7 /* CookieStorageSessionCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = CookieStorageSessionCocoa.mm; sourceTree = "<group>"; };
 		82AB176F125C826700C5069D /* InspectorStyleSheet.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = InspectorStyleSheet.cpp; sourceTree = "<group>"; };
 		82AB1770125C826700C5069D /* InspectorStyleSheet.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = InspectorStyleSheet.h; sourceTree = "<group>"; };
@@ -34207,6 +34209,7 @@
 				5C4A0FD625C342DB00D9EE97 /* CertificateInfoCocoa.mm */,
 				51D1248C1E736456002B2820 /* CookieCocoa.mm */,
 				8231F4A1D94A93E35B0A28F7 /* CookieStorageSessionCocoa.mm */,
+				5F3C1A7E9B2D4068A1C3E5F8 /* CookieStorageSession.swift */,
 				3792917C1987678F00F4B661 /* CredentialCocoa.h */,
 				3792917B1987678F00F4B661 /* CredentialCocoa.mm */,
 				E1B4CD2410B322E200BFFD7E /* CredentialStorageCocoa.mm */,
@@ -53997,6 +54000,7 @@
 				CC31639BAC3951C071785011 /* ShareableBitmapCG.swift in Sources */,
 				A4354737BE6DE24C98E1D7DF /* ShareableBitmapLayout.swift in Sources */,
 				B6F201102EAC22B200BBF4AA /* ShareableSpatialImage.cpp in Sources */,
+				5F3C1A7E9B2D4068A1C3E5F7 /* CookieStorageSession.swift in Sources */,
 				91BFA2DFFE7253718EDCB168 /* SharedMemoryMapping.swift in Sources */,
 				41DF2D5E27A9452A00F25A21 /* SharedVideoFrameInfo.mm in Sources */,
 				697E4E5B022F8F10F20979C5 /* SharedVideoFrameLayout.swift in Sources */,

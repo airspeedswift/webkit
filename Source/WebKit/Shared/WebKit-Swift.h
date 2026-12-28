@@ -83,6 +83,11 @@
 #include <WebCore/IndexedDB.h>
 #include <WebCore/SwiftIDBTypes.h>
 
+// The Swift-facing types of the network process's session state.
+#if PLATFORM(COCOA)
+#include "NetworkCocoaSwiftBoundaryTypes.h"
+#endif
+
 #if ENABLE(WEB_AUTHN)
 #include "LocalAuthenticator.h"
 #include "LocalConnection.h"

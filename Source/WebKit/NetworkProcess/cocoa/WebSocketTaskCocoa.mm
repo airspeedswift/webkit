@@ -44,23 +44,26 @@ using namespace WebCore;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebSocketTask);
 
-Ref<WebSocketTask> WebSocketTask::create(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, WeakPtr<SessionWrapper>&& sessionWrapper, const WebCore::ResourceRequest& request, const WebCore::ClientOrigin& clientOrigin, RetainPtr<NSURLSessionWebSocketTask>&& task, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, IsInitiatedByWorker isInitiatedByWorker)
+RefPtr<WebSocketTask> WebSocketTask::create(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, const WebCore::ResourceRequest& request, const WebCore::ClientOrigin& clientOrigin, RetainPtr<NSURLSessionWebSocketTask>&& task, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, IsInitiatedByWorker isInitiatedByWorker)
 {
-    return adoptRef(*new WebSocketTask(channel, webProxyPageID, frameID, pageID, WTF::move(sessionWrapper), request, clientOrigin, WTF::move(task), storedCredentialsPolicy, isInitiatedByWorker));
+    if (!channel.session())
+        return nullptr;
+    return adoptRef(*new WebSocketTask(channel, webProxyPageID, frameID, pageID, request, clientOrigin, WTF::move(task), storedCredentialsPolicy, isInitiatedByWorker));
 }
 
-WebSocketTask::WebSocketTask(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, std::optional<FrameIdentifier> frameID, std::optional<PageIdentifier> pageID, WeakPtr<SessionWrapper>&& sessionWrapper, const WebCore::ResourceRequest& request, const WebCore::ClientOrigin& clientOrigin, RetainPtr<NSURLSessionWebSocketTask>&& task, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByWorker isInitiatedByWorker)
+WebSocketTask::WebSocketTask(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, std::optional<FrameIdentifier> frameID, std::optional<PageIdentifier> pageID, const WebCore::ResourceRequest& request, const WebCore::ClientOrigin& clientOrigin, RetainPtr<NSURLSessionWebSocketTask>&& task, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByWorker isInitiatedByWorker)
     : NetworkTaskCocoa(protect(*channel.session()))
     , m_channel(channel)
     , m_task(WTF::move(task))
     , m_webProxyPageID(webProxyPageID)
     , m_frameID(frameID)
     , m_pageID(pageID)
-    , m_sessionWrapper(WTF::move(sessionWrapper))
     , m_partition(request.cachePartition())
     , m_storedCredentialsPolicy(storedCredentialsPolicy)
     , m_isInitiatedByWorker(isInitiatedByWorker)
 {
+    initializeState(*networkSession(), webProxyPageID);
+
     // We use topOrigin in case of service worker websocket connections, for which pageID does not link to a real page.
     // In that case, let's only call the callback for same origin loads.
     if (clientOrigin.topOrigin == clientOrigin.clientOrigin)
@@ -84,136 +87,38 @@ WebSocketTask::WebSocketTask(NetworkSocketChannel& channel, WebPageProxyIdentifi
 #endif
 }
 
-WebSocketTask::~WebSocketTask() = default;
-
-void WebSocketTask::readNextMessage()
+WebSocketTask::~WebSocketTask()
 {
-    [m_task receiveMessageWithCompletionHandler:makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }](NSURLSessionWebSocketMessage* _Nullable message, NSError * _Nullable error) {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-
-        RefPtr channel = protectedThis->m_channel.get();
-        if (error) {
-            // If closeCode is not zero, we are closing the connection and didClose will be called for us.
-            if ([protectedThis->m_task closeCode])
-                return;
-
-            if (!protectedThis->m_receivedDidConnect) {
-                protectedThis->reportHandshakeRequest();
-                ResourceResponse response { [protectedThis->m_task response] };
-                if (!response.isNull())
-                    channel->didReceiveHandshakeResponse(WTF::move(response));
-            }
-
-            channel->didReceiveMessageError([error localizedDescription]);
-            protectedThis->didClose(WebCore::ThreadableWebSocketChannel::CloseEventCodeAbnormalClosure, emptyString());
-            return;
-        }
-        if (message.type == NSURLSessionWebSocketMessageTypeString)
-            channel->didReceiveText(message.string);
-        else
-            channel->didReceiveBinaryData(span(message.data));
-
-        protectedThis->readNextMessage();
-    }).get()];
-}
-
-void WebSocketTask::reportHandshakeRequest()
-{
-    if (m_didReportHandshakeRequest)
-        return;
-    m_didReportHandshakeRequest = true;
-
-    // currentRequest can omit headers added while composing a WebSocket handshake.
-    // Prefer the transaction request, which represents the request sent by the loader.
-    RetainPtr request = [m_task _incompleteTaskMetrics].transactionMetrics.lastObject.request ?: [m_task currentRequest];
-    protect(m_channel)->didSendHandshakeRequest(ResourceRequest { request });
-}
-
-void WebSocketTask::cancel()
-{
-    [m_task cancel];
-}
-
-void WebSocketTask::resume()
-{
-    [m_task resume];
-}
-
-void WebSocketTask::didConnect(const String& protocol)
-{
-    reportHandshakeRequest();
-
-    String extensionsValue;
-    RetainPtr response = [m_task response];
-    if (RetainPtr httpResponse  = dynamic_objc_cast<NSHTTPURLResponse>(response.get()))
-        extensionsValue = [httpResponse valueForHTTPHeaderField:@"Sec-WebSocket-Extensions"];
-
-    m_receivedDidConnect = true;
-    RefPtr channel = m_channel.get();
-    channel->didConnect(protocol, extensionsValue);
-    channel->didReceiveHandshakeResponse(ResourceResponse { [m_task response] });
-}
-
-void WebSocketTask::didClose(unsigned short code, const String& reason)
-{
-    if (m_receivedDidClose)
-        return;
-
-    reportHandshakeRequest();
-    m_receivedDidClose = true;
-    protect(m_channel)->didClose(code, reason);
+    destroyState(swiftKey());
 }
 
 void WebSocketTask::sendString(std::span<const uint8_t> utf8String, CompletionHandler<void()>&& callback)
 {
-    auto text = adoptNS([[NSString alloc] initWithBytes:utf8String.data() length:utf8String.size() encoding:NSUTF8StringEncoding]);
+    RetainPtr text = adoptNS([[NSString alloc] initWithBytes:utf8String.data() length:utf8String.size() encoding:NSUTF8StringEncoding]);
     if (!text) {
         callback();
         return;
     }
-    auto message = adoptNS([[NSURLSessionWebSocketMessage alloc] initWithString:text.get()]);
-    [m_task sendMessage:message.get() completionHandler:makeBlockPtr([callback = WTF::move(callback)](NSError * _Nullable) mutable {
-        callback();
-    }).get()];
+    sendTextMessage(bridge_cast(text.get()), WTF::move(callback));
 }
 
 void WebSocketTask::sendData(std::span<const uint8_t> data, CompletionHandler<void()>&& callback)
 {
-    RetainPtr nsData = toNSData(data);
-    auto message = adoptNS([[NSURLSessionWebSocketMessage alloc] initWithData:nsData.get()]);
-    [m_task sendMessage:message.get() completionHandler:makeBlockPtr([callback = WTF::move(callback)](NSError * _Nullable) mutable {
-        callback();
-    }).get()];
+    sendBinaryMessage(bridge_cast(toNSData(data).get()), WTF::move(callback));
 }
 
-void WebSocketTask::close(int32_t code, const String& reason)
-{
-    if (code == WebCore::ThreadableWebSocketChannel::CloseEventCodeNotSpecified)
-        code = NSURLSessionWebSocketCloseCodeInvalid;
-    auto utf8 = makeUTF8CString(reason);
-    RetainPtr nsData = toNSData(byteCast<uint8_t>(utf8.span()));
-    if ([m_task respondsToSelector:@selector(_sendCloseCode:reason:)]) {
-        [m_task _sendCloseCode:(NSURLSessionWebSocketCloseCode)code reason:nsData.get()];
-        return;
-    }
-    [m_task cancelWithCloseCode:(NSURLSessionWebSocketCloseCode)code reason:nsData.get()];
-}
+// The Swift close writes CloseEventCodeNotSpecified as -1 (WebSocketTask.swift).
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeNotSpecified == -1);
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeAbnormalClosure == 1006);
 
-WebSocketTask::TaskIdentifier WebSocketTask::identifier() const
+void WebSocketTask::channelDidReceiveBinaryData(CFDataRef data)
 {
-    return [m_task taskIdentifier];
+    protect(m_channel)->didReceiveBinaryData(span(bridge_cast(data)));
 }
 
 NetworkSessionCocoa* WebSocketTask::networkSession()
 {
     return downcast<NetworkSessionCocoa>(m_channel->session());
-}
-
-bool WebSocketTask::isInitiatedByWorker() const
-{
-    return m_isInitiatedByWorker == IsInitiatedByWorker::Yes;
 }
 
 NSURLSessionTask* WebSocketTask::task() const

@@ -42,8 +42,14 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkTransportSession);
 
+NetworkTransportStream* NetworkTransportSession::streamForIdentifier(WebCore::WebTransportStreamIdentifier identifier) const { return m_streams.get(identifier); }
+RefPtr<NetworkTransportStream> NetworkTransportSession::takeStream(WebCore::WebTransportStreamIdentifier identifier) { return m_streams.take(identifier); }
+
 NetworkTransportSession::~NetworkTransportSession()
 {
+#if PLATFORM(COCOA) && HAVE(WEBTRANSPORT)
+    unregisterSession();
+#endif
     for (auto&& statsRequest : std::exchange(m_statsRequestsBeforeInitialization, { }))
         statsRequest(std::nullopt);
     for (auto&& streamRequest : std::exchange(m_streamRequestsBeforeInitialization, { }))
@@ -53,11 +59,6 @@ NetworkTransportSession::~NetworkTransportSession()
 IPC::Connection* NetworkTransportSession::messageSenderConnection() const
 {
     return m_connectionToWebProcess ? &m_connectionToWebProcess->connection() : nullptr;
-}
-
-uint64_t NetworkTransportSession::messageSenderDestinationID() const
-{
-    return m_identifier.toUInt64();
 }
 
 void NetworkTransportSession::streamSendBytes(WebCore::WebTransportStreamIdentifier identifier, std::span<const uint8_t> bytes, bool withFin, CompletionHandler<void(std::optional<WebCore::Exception>&&)>&& completionHandler)
@@ -99,27 +100,6 @@ void NetworkTransportSession::receiveBidirectionalStream(WebCore::WebTransportSt
     send(Messages::WebTransportSession::ReceiveBidirectionalStream(identifier));
 }
 
-void NetworkTransportSession::cancelReceiveStream(WebCore::WebTransportStreamIdentifier identifier, std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    if (RefPtr stream = m_streams.get(identifier))
-        stream->cancelReceive(errorCode);
-}
-
-void NetworkTransportSession::cancelSendStream(WebCore::WebTransportStreamIdentifier identifier, std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    if (RefPtr stream = m_streams.get(identifier))
-        stream->cancelSend(errorCode);
-}
-
-void NetworkTransportSession::destroyStream(WebCore::WebTransportStreamIdentifier identifier, std::optional<WebCore::WebTransportStreamErrorCode> errorCode)
-{
-    if (RefPtr stream = m_streams.take(identifier)) {
-        stream->cancel(errorCode);
-        m_bytesSentOnClosedStreams += stream->bytesSent();
-        m_bytesReceivedOnClosedStreams += stream->bytesReceived();
-    }
-}
-
 std::optional<SharedPreferencesForWebProcess> NetworkTransportSession::sharedPreferencesForWebProcess() const
 {
     if (auto connectionToWebProcess = m_connectionToWebProcess.get())
@@ -153,26 +133,6 @@ void NetworkTransportSession::getSendGroupStats(WebCore::WebTransportSendGroupId
         bytesSent,
         bytesSent
     });
-}
-
-void NetworkTransportSession::datagramIncomingMaxAgeUpdated(std::optional<double>)
-{
-    // FIXME: Use this value.
-}
-
-void NetworkTransportSession::datagramOutgoingMaxAgeUpdated(std::optional<double>)
-{
-    // FIXME: Use this value.
-}
-
-void NetworkTransportSession::incomingMaxBufferedDatagramsUpdated(uint32_t)
-{
-    // FIXME: Use this value.
-}
-
-void NetworkTransportSession::outgoingMaxBufferedDatagramsUpdated(uint32_t)
-{
-    // FIXME: Use this value.
 }
 
 void NetworkTransportSession::getStats(CompletionHandler<void(std::optional<WebCore::WebTransportConnectionStats>&&)>&& completionHandler)
@@ -257,7 +217,8 @@ void NetworkTransportSession::createStream(NetworkTransportStreamType, Completio
     completionHandler(std::nullopt);
 }
 
-void NetworkTransportSession::terminate(WebCore::WebTransportSessionErrorCode, UTF8CString&&)
+// FIXME: Swift cannot implement a member that takes its argument by rvalue reference, so this takes it by value as the header declares; remove with it.
+void NetworkTransportSession::terminate(WebCore::WebTransportSessionErrorCode, UTF8CString)
 {
 }
 
