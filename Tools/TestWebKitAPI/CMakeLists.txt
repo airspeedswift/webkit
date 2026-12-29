@@ -348,8 +348,6 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/HTTPHeaderMap.cpp
         Tests/WebCore/HTTPHeaderParsersBench.cpp
         Tests/WebCore/HTTPParsers.cpp
-        Tests/WebCore/IDBBackingStore.cpp
-        Tests/WebCore/IDBBackingStoreBench.cpp
         Tests/WebCore/IDBKeyData.cpp
         Tests/WebCore/IDBSerializationTest.cpp
         Tests/WebCore/IDBServerBench.cpp
@@ -456,6 +454,9 @@ if (ENABLE_WEBCORE)
     if (APPLE)
         list(APPEND TestWebCore_SOURCES
             Tests/WebCore/AdaptiveDarkModeTests.mm
+            # These go with TestIDBBackingStore.swift, which only the Xcode build builds (TestWebKitAPILibrary-Swift.h).
+            Tests/WebCore/IDBBackingStore.cpp
+            Tests/WebCore/IDBBackingStoreBench.cpp
         )
     endif ()
 
