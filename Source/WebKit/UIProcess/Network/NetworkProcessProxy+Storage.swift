@@ -215,6 +215,11 @@ extension WebKit.NavigateServiceWorkerClientCompletionHandler: CxxCompletionHand
 }
 
 extension WebKit.UInt64CompletionHandler: CxxCompletionHandler {
+    #if os(Windows)
+    // uint64_t is unsigned long long on Windows (unsigned long is 32 bits there).
+    typealias Argument = CUnsignedLongLong
+    #else
     typealias Argument = CUnsignedLong
+    #endif
 }
 #endif
