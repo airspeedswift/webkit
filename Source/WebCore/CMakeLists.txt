@@ -5596,6 +5596,29 @@ else ()
         platform/sql/SQLiteDatabase.h
         platform/sql/SQLiteStatement.h
         platform/sql/SQLiteTransaction.h)
+    # The IndexedDB client's Swift.
+    list(APPEND _webcore_swift_core_submodules
+        Modules/indexeddb/IDBCursor.h
+        Modules/indexeddb/IDBDatabase.h
+        Modules/indexeddb/IDBDatabaseNameAndVersionRequest.h
+        Modules/indexeddb/IDBFactory.h
+        Modules/indexeddb/IDBIndex.h
+        Modules/indexeddb/IDBKey.h
+        Modules/indexeddb/IDBKeyRange.h
+        Modules/indexeddb/IDBObjectStore.h
+        Modules/indexeddb/IDBOpenDBRequest.h
+        Modules/indexeddb/IDBRequest.h
+        Modules/indexeddb/IDBTransaction.h
+        Modules/indexeddb/IDBVersionChangeEvent.h
+
+        Modules/indexeddb/client/IDBConnectionProxy.h
+        Modules/indexeddb/client/IDBConnectionToServer.h
+        Modules/indexeddb/client/TransactionOperation.h
+
+        dom/DOMException.h
+        dom/Event.h
+        dom/ScriptExecutionContext.h
+        ${WebCore_DERIVED_SOURCES_DIR}/EventTargetInterfaces.h)
     # The SQLite API's Swift and the service worker registration database's.
     list(APPEND _webcore_swift_core_submodules
         platform/sql/SQLiteConnection.h
