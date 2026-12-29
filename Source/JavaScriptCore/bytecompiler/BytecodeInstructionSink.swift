@@ -387,7 +387,7 @@ extension JSC.GetPutInfo: BytecodeOperand {
         }
         let ecmaMode = bits & 1 << 7 != 0 ? JSC.ECMAMode.strict() : JSC.ECMAMode.sloppy()
         return Self(
-            decodedEnumerator(bits & 1) as JSC.ResolveMode,
+            decodedEnumerator(.init(truncatingIfNeeded: bits & 1)) as JSC.ResolveMode,
             decodedEnumerator(bits >> 3 & 0xf) as JSC.ResolveType,
             decodedEnumerator(bits >> 1 & 3) as JSC.InitializationMode,
             ecmaMode
