@@ -106,7 +106,13 @@ extension WebKit.NetworkProcessProxy {
         let authenticationChallenge = WebKit.createAuthenticationChallengeProxy(self, sessionID, consuming: coreChallenge, challengeID)
 
         if let page = WebKit.WebProcessProxy.webPage(pageID) {
+            // FIXME: Pass consuming: here too once the Windows Swift importer gives a Ref parameter taken by value that label
+            // (why it has none is not known).
+            #if os(Windows)
+            page.didReceiveAuthenticationChallengeProxy(authenticationChallenge, negotiatedLegacyTLS ? .Yes : .No)
+            #else
             page.didReceiveAuthenticationChallengeProxy(consuming: authenticationChallenge, negotiatedLegacyTLS ? .Yes : .No)
+            #endif
             return
         }
         guard let topOrigin else {
@@ -124,7 +130,12 @@ extension WebKit.NetworkProcessProxy {
                     return
                 }
                 withExtendedLifetime(protectedThis) {
+                    // See the FIXME above.
+                    #if os(Windows)
+                    page.ptr().didReceiveAuthenticationChallengeProxy(authenticationChallenge, negotiatedLegacyTLS ? .Yes : .No)
+                    #else
                     page.ptr().didReceiveAuthenticationChallengeProxy(consuming: authenticationChallenge, negotiatedLegacyTLS ? .Yes : .No)
+                    #endif
                 }
             },
             consuming: .init {
