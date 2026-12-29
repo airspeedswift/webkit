@@ -201,7 +201,20 @@ extension WebCore.IDBKey {
         }
     }
 
-    // FIXME: Spell the result std.weak_ordering once Swift looks through libc++'s inline namespace for it.
+    #if os(Windows)
+    // MSVC's STL has no inline namespace in std.
+    /// The keys' order: by type first, then by value; a NaN stops the process.
+    @cxx
+    @implementation
+    public func compare(_ other: borrowing WebCore.IDBKey) -> std.weak_ordering {
+        let result = compareKeys(self, other)
+        if result < 0 {
+            return std.weak_ordering.less
+        }
+        return result > 0 ? std.weak_ordering.greater : std.weak_ordering.equivalent
+    }
+    #else
+    // FIXME: Spell this std.weak_ordering once Swift looks through libc++'s inline namespace for it.
     /// The keys' order: by type first, then by value; a NaN stops the process.
     @cxx
     @implementation
@@ -212,6 +225,7 @@ extension WebCore.IDBKey {
         }
         return result > 0 ? std.__1.weak_ordering.greater : std.__1.weak_ordering.equivalent
     }
+    #endif
 
     /// Whether this key is ordered before `other`.
     @cxx
