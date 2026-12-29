@@ -2880,22 +2880,6 @@ void WebsiteDataStore::trackEnhancedSecurityForDomain(WebCore::RegistrableDomain
 #endif // !PLATFORM(COCOA)
 
 #if !PLATFORM(COCOA) && !PLATFORM(GTK)
-auto WebsiteDataStore::computeNetworkProcessAccessTypeForDataFetch(OptionSet<WebsiteDataType> dataTypes, bool isNonPersistentStore) -> ProcessAccessType
-{
-    for (auto dataType : dataTypes) {
-        if (WebsiteData::ownerProcess(dataType) == WebsiteDataProcessType::Network)
-            return isNonPersistentStore ? WebsiteDataStore::ProcessAccessType::OnlyIfLaunched : WebsiteDataStore::ProcessAccessType::Launch;
-    }
-    return WebsiteDataStore::ProcessAccessType::None;
-}
-
-auto WebsiteDataStore::computeWebProcessAccessTypeForDataFetch(OptionSet<WebsiteDataType> dataTypes, bool /* isNonPersistentStore */) -> ProcessAccessType
-{
-    if (dataTypes.contains(WebsiteDataType::MemoryCache))
-        return WebsiteDataStore::ProcessAccessType::OnlyIfLaunched;
-    return WebsiteDataStore::ProcessAccessType::None;
-}
-
 void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, OptionSet<WebsiteDataFetchOption> fetchOptions, Ref<WorkQueue>&& queue, Function<void(Vector<WebsiteDataRecord>)>&& apply)
 {
     RELEASE_LOG(Storage, "WebsiteDataStore::fetchDataAndApply started to fetch data for session %" PRIu64, m_sessionID.toUInt64());
@@ -2970,7 +2954,7 @@ void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, O
             }
 
             for (auto& hostName : websiteData.hostNamesWithCookies) {
-                auto displayName = WebsiteDataRecord::displayNameForCookieHostName(hostName);
+                auto displayName = WebKit::displayNameForCookieHostName(hostName);
                 if (!displayName)
                     continue;
 
@@ -2982,7 +2966,7 @@ void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, O
             }
 
             for (auto& hostName : websiteData.hostNamesWithHSTSCache) {
-                auto displayName = WebsiteDataRecord::displayNameForHostName(hostName);
+                auto displayName = WebKit::displayNameForHostName(hostName);
                 if (!displayName)
                     continue;
 
@@ -2994,7 +2978,7 @@ void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, O
             }
 
             for (const auto& domain : websiteData.registrableDomainsWithResourceLoadStatistics) {
-                auto displayName = WebsiteDataRecord::displayNameForHostName(domain.string());
+                auto displayName = WebKit::displayNameForHostName(domain.string());
                 if (!displayName)
                     continue;
 
@@ -3133,41 +3117,6 @@ private:
     }
 }
 
-auto WebsiteDataStore::computeNetworkProcessAccessTypeForDataRemoval(OptionSet<WebsiteDataType> dataTypes, bool isNonPersistentStore) -> ProcessAccessType
-{
-    auto processAccessType = WebsiteDataStore::ProcessAccessType::None;
-    for (auto dataType : dataTypes) {
-        if (dataTypes.contains(WebsiteDataType::MemoryCache))
-            processAccessType = WebsiteDataStore::ProcessAccessType::OnlyIfLaunched;
-        if (WebsiteData::ownerProcess(dataType) != WebsiteDataProcessType::Network)
-            continue;
-        if (dataType != WebsiteDataType::Cookies || !isNonPersistentStore)
-            return WebsiteDataStore::ProcessAccessType::Launch;
-        processAccessType = WebsiteDataStore::ProcessAccessType::OnlyIfLaunched;
-    }
-    return processAccessType;
-}
-
-auto WebsiteDataStore::computeWebProcessAccessTypeForDataRemoval(OptionSet<WebsiteDataType> dataTypes, bool /* isNonPersistentStore */) -> ProcessAccessType
-{
-    if (dataTypes.contains(WebsiteDataType::MemoryCache))
-        return ProcessAccessType::OnlyIfLaunched;
-
-    if (dataTypes.contains(WebsiteDataType::ResourceLoadStatistics))
-        return ProcessAccessType::OnlyIfLaunched;
-
-    return ProcessAccessType::None;
-}
-
-auto WebsiteDataStore::computeWebProcessAccessTypeForDataRemovalWithRecords(OptionSet<WebsiteDataType> dataTypes) -> ProcessAccessType
-{
-    // FIXME: We currently don't remove resource load statistics in web process for origin data removal as TestRunner might dead lock.
-    if (dataTypes.contains(WebsiteDataType::MemoryCache))
-        return WebsiteDataStore::ProcessAccessType::OnlyIfLaunched;
-
-    return WebsiteDataStore::ProcessAccessType::None;
-}
-
 #endif // !PLATFORM(COCOA) && !PLATFORM(GTK)
 
 #if !PLATFORM(COCOA)
@@ -3278,19 +3227,6 @@ void WebsiteDataStore::setTopFrameUniqueRedirectFrom(const URL& topFrameURL, con
     protect(networkProcess())->setTopFrameUniqueRedirectFrom(m_sessionID, WebCore::RegistrableDomain { topFrameURL }, WebCore::RegistrableDomain { urlRedirectedFrom }, WTF::move(completionHandler));
 }
 
-#if !PLATFORM(GTK)
-bool WebsiteDataStore::computeSiteIsolationHighValueFraudTargetDomainsEnabled() const
-{
-    for (Ref page : m_pages) {
-        Ref preferences = page->preferences();
-        if (preferences->siteIsolationEnabled() && preferences->siteIsolationSharedProcessEnabled() && preferences->siteIsolationHighValueFraudTargetDomainsEnabled())
-            return true;
-    }
-
-    return false;
-}
-#endif
-
 void WebsiteDataStore::setGrandfathered(const URL& url, bool isGrandfathered, CompletionHandler<void()>&& completionHandler)
 {
     ASSERT(RunLoop::isMain());
@@ -3303,127 +3239,5 @@ void WebsiteDataStore::setGrandfathered(const URL& url, bool isGrandfathered, Co
     protect(networkProcess())->setGrandfathered(m_sessionID, WebCore::RegistrableDomain { url }, isGrandfathered, WTF::move(completionHandler));
 }
 #endif // !PLATFORM(COCOA)
-
-#if !PLATFORM(COCOA) && !PLATFORM(GTK)
-Vector<WebCore::SecurityOriginData> WebsiteDataStore::mediaKeysStorageOrigins(String mediaKeysStorageDirectory)
-{
-    ASSERT(!mediaKeysStorageDirectory.isEmpty());
-
-    Vector<WebCore::SecurityOriginData> origins;
-
-    for (const auto& originDirectoryName : FileSystem::listDirectory(mediaKeysStorageDirectory)) {
-        auto originDirectory = FileSystem::pathByAppendingComponent(mediaKeysStorageDirectory, originDirectoryName);
-        auto mediaKeysStorageFile = computeMediaKeyFile(originDirectory);
-        if (!FileSystem::fileExists(mediaKeysStorageFile))
-            continue;
-
-        auto originFile = FileSystem::pathByAppendingComponent(originDirectory, "origin"_s);
-        if (auto origin = WebCore::StorageUtilities::readOriginFromFile(originFile))
-            origins.append(origin->clientOrigin);
-    }
-
-    return origins;
-}
-
-void WebsiteDataStore::removeMediaKeysStorage(String mediaKeysStorageDirectory, WallTime modifiedSince)
-{
-    ASSERT(!mediaKeysStorageDirectory.isEmpty());
-
-    for (const auto& originDirectoryName : FileSystem::listDirectory(mediaKeysStorageDirectory)) {
-        auto originDirectory = FileSystem::pathByAppendingComponent(mediaKeysStorageDirectory, originDirectoryName);
-        auto mediaKeysStorageFile = computeMediaKeyFile(originDirectory);
-        auto modificationTime = FileSystem::fileModificationTime(mediaKeysStorageFile);
-        if (!modificationTime)
-            continue;
-
-        if (modificationTime.value() < modifiedSince)
-            continue;
-
-        FileSystem::deleteFile(mediaKeysStorageFile);
-        FileSystem::deleteFile(FileSystem::pathByAppendingComponent(originDirectory, "origin"_s));
-        FileSystem::deleteEmptyDirectory(originDirectory);
-    }
-}
-
-bool WebsiteDataStore::defaultTrackingPreventionEnabled() const
-{
-    return false;
-}
-
-bool WebsiteDataStore::trackingPreventionEnabled() const
-{
-    if (m_trackingPreventionEnabled == TrackingPreventionEnabled::Default)
-        return defaultTrackingPreventionEnabled();
-
-    return m_trackingPreventionEnabled == TrackingPreventionEnabled::Yes;
-}
-
-TimeBasedEvictionMode WebsiteDataStore::timeBasedEvictionMode() const
-{
-    bool isBrowserOrRunningTest = false;
-    if (!isBrowserOrRunningTest || trackingPreventionEnabled())
-        return TimeBasedEvictionMode::Disabled;
-
-    return m_configuration->timeBasedEvictionMode();
-}
-
-bool WebsiteDataStore::resourceLoadStatisticsDebugMode() const
-{
-    return m_trackingPreventionDebugMode;
-}
-
-void WebsiteDataStore::setPrivateClickMeasurementDebugMode(bool enabled)
-{
-    protect(networkProcess())->setPrivateClickMeasurementDebugMode(sessionID(), enabled);
-}
-
-void WebsiteDataStore::setPrivateClickMeasurementPrivateRelayEnforcement(bool enabled)
-{
-    protect(networkProcess())->setPrivateClickMeasurementPrivateRelayEnforcement(sessionID(), enabled);
-}
-
-#if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-bool WebsiteDataStore::computeIsOptInCookiePartitioningEnabled() const
-{
-    // Keep the flag unchanged when all pages are gone.
-    if (m_pages.computeIsEmpty() && m_cachedIsOptInCookiePartitioningEnabled)
-        return *m_cachedIsOptInCookiePartitioningEnabled;
-
-    for (Ref page : m_pages) {
-        if (protect(page->preferences())->optInPartitionedCookiesEnabled())
-            return true;
-    }
-    return false;
-}
-#endif
-
-void WebsiteDataStore::setCacheModelSynchronouslyForTesting(CacheModel cacheModel)
-{
-    for (Ref processPool : WebProcessPool::allProcessPools())
-        processPool->setCacheModelSynchronouslyForTesting(cacheModel);
-}
-
-bool WebsiteDataStore::shouldMakeNextNetworkProcessLaunchFailForTesting()
-{
-    return std::exchange(nextNetworkProcessLaunchShouldFailForTesting, false);
-}
-
-void WebsiteDataStore::cancelServiceWorkerNotification(WTF::UUID notificationID)
-{
-    WebNotificationManagerProxy::serviceWorkerManagerSingleton().cancel(nullptr, notificationID);
-}
-
-void WebsiteDataStore::clearServiceWorkerNotification(WTF::UUID notificationID)
-{
-    Vector<WTF::UUID> notifications = { notificationID };
-    WebNotificationManagerProxy::serviceWorkerManagerSingleton().clearNotifications(nullptr, notifications);
-}
-
-void WebsiteDataStore::didDestroyServiceWorkerNotification(WTF::UUID notificationID)
-{
-    WebNotificationManagerProxy::serviceWorkerManagerSingleton().didDestroyNotification(nullptr, notificationID);
-}
-
-#endif // !PLATFORM(COCOA) && !PLATFORM(GTK)
 
 } // namespace WebKit
