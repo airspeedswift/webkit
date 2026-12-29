@@ -843,7 +843,8 @@ extension WebKit.NetworkProcessProxy {
                 messageSource,
                 messageLevel,
                 wtfString(message),
-                UInt(requestIdentifier)
+                // Windows: unsigned long is 32 bits, and the C++ narrowed the identifier to it as well.
+                CUnsignedLong(truncatingIfNeeded: requestIdentifier)
             )
         }
     }
