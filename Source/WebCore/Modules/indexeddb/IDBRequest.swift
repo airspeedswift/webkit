@@ -23,12 +23,14 @@
 
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // those operators take, so they are imported for the operator lookup to resolve (rdar://192229293).
+#if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
 internal import JavaScriptCore_Private.Cxx.DOMJITCallDOMGetterSnippet
 internal import JavaScriptCore_Private.Cxx.Snippet
 internal import JavaScriptCore_Private.Cxx.WasmCalleeGroup
 internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
 internal import JavaScriptCore_Private.Cxx.WasmModule
 internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
+#endif
 internal import WebCore_Private.Core.DOMException
 internal import WebCore_Private.Core.Event
 internal import WebCore_Private.Core.EventTargetInterfaces
