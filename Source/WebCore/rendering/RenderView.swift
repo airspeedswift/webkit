@@ -186,7 +186,8 @@ extension WebCore.RenderView {
         if hasMultiColumnFlow() && !self[.Style].hasInlineColumnAxis() {
             let pageLength = frameViewPagination().pageLength
             if pageLength != 0 {
-                return WebCore.LayoutUnit(pageLength)
+                // On Windows LayoutUnit(unsigned) and LayoutUnit(unsigned long) are both UInt32, so this spells the unsigned one.
+                return pageLength >= WebCore.intMaxForLayoutUnit ? WebCore.LayoutUnit.max() : WebCore.LayoutUnit(Int32(pageLength))
             }
         }
 
