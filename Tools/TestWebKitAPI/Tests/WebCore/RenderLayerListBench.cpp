@@ -2514,6 +2514,10 @@ namespace {
 class NonUtilityChromeClient final : public ChromeClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(NonUtilityChromeClient);
 public:
+#if PLATFORM(WIN)
+    void AXStartFrameLoad() final { }
+    void AXFinishFrameLoad() final { }
+#endif
     void chromeDestroyed() final { }
     void setWindowRect(const FloatRect&) final { }
     FloatRect windowRect() const final { return { }; }
