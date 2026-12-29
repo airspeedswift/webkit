@@ -88,7 +88,7 @@ extension WebCore.IDBIndex {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'count' on 'IDBIndex': The index or its object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBIndex': The index or its object store has been deleted.")
                 )
             )
         }
@@ -98,7 +98,7 @@ extension WebCore.IDBIndex {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'count' on 'IDBIndex': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBIndex': The transaction is inactive or finished.")
                 )
             )
         }
@@ -107,7 +107,7 @@ extension WebCore.IDBIndex {
             return .init(
                 consuming: WebCore.Exception(
                     .DataError,
-                    WTF.String("Failed to execute 'count' on 'IDBIndex': The parameter is not a valid key.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBIndex': The parameter is not a valid key.")
                 )
             )
         }
@@ -134,7 +134,9 @@ extension WebCore.IDBIndex {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute '\(methodName)' on 'IDBIndex': The index or its object store has been deleted.")
+                    WTF.String(
+                        swiftString: "Failed to execute '\(methodName)' on 'IDBIndex': The index or its object store has been deleted."
+                    )
                 )
             )
         }
@@ -143,7 +145,7 @@ extension WebCore.IDBIndex {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute '\(methodName)' on 'IDBIndex': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute '\(methodName)' on 'IDBIndex': The transaction is inactive or finished.")
                 )
             )
         }

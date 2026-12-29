@@ -36,6 +36,17 @@ internal import WebCore_Private.Core.ThreadSafeDataBuffer
 internal import wtf
 internal import wtf.Assertions
 
+extension WTF.String {
+    /// A Swift string's characters, on every platform.
+    ///
+    /// `WTF.String(_:)` of a Swift string is the Apple platforms' NSString bridge, and elsewhere the unsafe `const char*`
+    /// initializer (`const char8_t*` on Windows). The empty string, not a null one, when there are none.
+    init(swiftString: Swift.String) {
+        let codeUnits = Array(swiftString.utf16)
+        self = WTF.makeStringFromUTF16Characters(codeUnits.span)
+    }
+}
+
 // IDBKey's validity and order, over the key's public accessors. The order is the one IDBKeyData's `<=>` has, with a
 // null String equal to the empty one and a buffer with no data less than any other.
 

@@ -71,7 +71,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'get' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'get' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -102,7 +102,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'getKey' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'getKey' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -111,7 +111,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'getKey' on 'IDBObjectStore': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'getKey' on 'IDBObjectStore': The transaction is inactive or finished.")
                 )
             )
         }
@@ -121,7 +121,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .DataError,
-                    WTF.String("Failed to execute 'getKey' on 'IDBObjectStore': The parameter is not a valid key range.")
+                    WTF.String(swiftString: "Failed to execute 'getKey' on 'IDBObjectStore': The parameter is not a valid key range.")
                 )
             )
         }
@@ -148,7 +148,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'clear' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'clear' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -157,7 +157,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'clear' on 'IDBObjectStore': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'clear' on 'IDBObjectStore': The transaction is inactive or finished.")
                 )
             )
         }
@@ -166,7 +166,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .ReadonlyError,
-                    WTF.String("Failed to execute 'clear' on 'IDBObjectStore': The transaction is read-only.")
+                    WTF.String(swiftString: "Failed to execute 'clear' on 'IDBObjectStore': The transaction is read-only.")
                 )
             )
         }
@@ -199,7 +199,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'count' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -208,7 +208,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'count' on 'IDBObjectStore': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBObjectStore': The transaction is inactive or finished.")
                 )
             )
         }
@@ -217,7 +217,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .DataError,
-                    WTF.String("Failed to execute 'count' on 'IDBObjectStore': The parameter is not a valid key.")
+                    WTF.String(swiftString: "Failed to execute 'count' on 'IDBObjectStore': The parameter is not a valid key.")
                 )
             )
         }
@@ -247,7 +247,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'delete' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute 'delete' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -256,7 +256,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'delete' on 'IDBObjectStore': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'delete' on 'IDBObjectStore': The transaction is inactive or finished.")
                 )
             )
         }
@@ -265,7 +265,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .ReadonlyError,
-                    WTF.String("Failed to execute 'delete' on 'IDBObjectStore': The transaction is read-only.")
+                    WTF.String(swiftString: "Failed to execute 'delete' on 'IDBObjectStore': The transaction is read-only.")
                 )
             )
         }
@@ -283,7 +283,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .DataError,
-                    WTF.String("Failed to execute 'delete' on 'IDBObjectStore': The parameter is not a valid key range.")
+                    WTF.String(swiftString: "Failed to execute 'delete' on 'IDBObjectStore': The parameter is not a valid key range.")
                 )
             )
         }
@@ -307,7 +307,7 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute '\(methodName)' on 'IDBObjectStore': The object store has been deleted.")
+                    WTF.String(swiftString: "Failed to execute '\(methodName)' on 'IDBObjectStore': The object store has been deleted.")
                 )
             )
         }
@@ -316,7 +316,9 @@ extension WebCore.IDBObjectStore {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute '\(methodName)' on 'IDBObjectStore': The transaction is inactive or finished.")
+                    WTF.String(
+                        swiftString: "Failed to execute '\(methodName)' on 'IDBObjectStore': The transaction is inactive or finished."
+                    )
                 )
             )
         }

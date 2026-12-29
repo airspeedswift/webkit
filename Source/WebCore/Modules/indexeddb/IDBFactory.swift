@@ -68,7 +68,7 @@ extension WebCore.IDBFactory {
             }
 
         if let version = version.value, version == 0 {
-            return .init(consuming: WebCore.Exception(.TypeError, WTF.String("IDBFactory.open() called with a version of 0")))
+            return .init(consuming: WebCore.Exception(.TypeError, WTF.String(swiftString: "IDBFactory.open() called with a version of 0")))
         }
 
         return openInternal(context, name, version.value ?? 0)
@@ -91,18 +91,28 @@ extension WebCore.IDBFactory {
         let connectionProxy = ensureConnectionProxy(context)
 
         if name.isNull() {
-            return .init(consuming: WebCore.Exception(.TypeError, WTF.String("IDBFactory.open() called without a database name")))
+            return .init(
+                consuming: WebCore.Exception(.TypeError, WTF.String(swiftString: "IDBFactory.open() called without a database name"))
+            )
         }
 
         if Self.shouldThrowSecurityException(context) {
             return .init(
-                consuming: WebCore.Exception(.SecurityError, WTF.String("IDBFactory.open() called in an invalid security context"))
+                consuming: WebCore.Exception(
+                    .SecurityError,
+                    WTF.String(swiftString: "IDBFactory.open() called in an invalid security context")
+                )
             )
         }
 
         let databaseIdentifier = makeDatabaseIdentifier(context, name)
         if !databaseIdentifier.isValid() {
-            return .init(consuming: WebCore.Exception(.TypeError, WTF.String("IDBFactory.open() called with an invalid security origin")))
+            return .init(
+                consuming: WebCore.Exception(
+                    .TypeError,
+                    WTF.String(swiftString: "IDBFactory.open() called with an invalid security origin")
+                )
+            )
         }
 
         WebCore.LogChannel.IndexedDBOperations()
@@ -129,14 +139,19 @@ extension WebCore.IDBFactory {
         let connectionProxy = ensureConnectionProxy(context)
 
         if name.isNull() {
-            return .init(consuming: WebCore.Exception(.TypeError, WTF.String("IDBFactory.deleteDatabase() called without a database name")))
+            return .init(
+                consuming: WebCore.Exception(
+                    .TypeError,
+                    WTF.String(swiftString: "IDBFactory.deleteDatabase() called without a database name")
+                )
+            )
         }
 
         if Self.shouldThrowSecurityException(context) {
             return .init(
                 consuming: WebCore.Exception(
                     .SecurityError,
-                    WTF.String("IDBFactory.deleteDatabase() called in an invalid security context")
+                    WTF.String(swiftString: "IDBFactory.deleteDatabase() called in an invalid security context")
                 )
             )
         }
@@ -144,7 +159,10 @@ extension WebCore.IDBFactory {
         let databaseIdentifier = makeDatabaseIdentifier(context, name)
         if !databaseIdentifier.isValid() {
             return .init(
-                consuming: WebCore.Exception(.TypeError, WTF.String("IDBFactory.deleteDatabase() called with an invalid security origin"))
+                consuming: WebCore.Exception(
+                    .TypeError,
+                    WTF.String(swiftString: "IDBFactory.deleteDatabase() called with an invalid security origin")
+                )
             )
         }
 

@@ -73,10 +73,11 @@ extension WebCore.IDBCursor {
                 consuming: WebCore.Exception(
                     .TypeError,
                     WTF.String(
-                        """
-                        Failed to execute 'advance' on 'IDBCursor': A count argument with value 0 (zero) was supplied, \
-                        must be greater than 0.
-                        """
+                        swiftString:
+                            """
+                            Failed to execute 'advance' on 'IDBCursor': A count argument with value 0 (zero) was supplied, \
+                            must be greater than 0.
+                            """
                     )
                 )
             )
@@ -86,7 +87,7 @@ extension WebCore.IDBCursor {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'advance' on 'IDBCursor': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'advance' on 'IDBCursor': The transaction is inactive or finished.")
                 )
             )
         }
@@ -96,7 +97,8 @@ extension WebCore.IDBCursor {
                 consuming: WebCore.Exception(
                     .InvalidStateError,
                     WTF.String(
-                        "Failed to execute 'advance' on 'IDBCursor': The cursor's source or effective object store has been deleted."
+                        swiftString:
+                            "Failed to execute 'advance' on 'IDBCursor': The cursor's source or effective object store has been deleted."
                     )
                 )
             )
@@ -106,7 +108,10 @@ extension WebCore.IDBCursor {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'advance' on 'IDBCursor': The cursor is being iterated or has iterated past its end.")
+                    WTF.String(
+                        swiftString:
+                            "Failed to execute 'advance' on 'IDBCursor': The cursor is being iterated or has iterated past its end."
+                    )
                 )
             )
         }
@@ -137,7 +142,7 @@ extension WebCore.IDBCursor {
             return .init(
                 consuming: WebCore.Exception(
                     .TransactionInactiveError,
-                    WTF.String("Failed to execute 'continue' on 'IDBCursor': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'continue' on 'IDBCursor': The transaction is inactive or finished.")
                 )
             )
         }
@@ -147,7 +152,8 @@ extension WebCore.IDBCursor {
                 consuming: WebCore.Exception(
                     .InvalidStateError,
                     WTF.String(
-                        "Failed to execute 'continue' on 'IDBCursor': The cursor's source or effective object store has been deleted."
+                        swiftString:
+                            "Failed to execute 'continue' on 'IDBCursor': The cursor's source or effective object store has been deleted."
                     )
                 )
             )
@@ -157,7 +163,10 @@ extension WebCore.IDBCursor {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'continue' on 'IDBCursor': The cursor is being iterated or has iterated past its end.")
+                    WTF.String(
+                        swiftString:
+                            "Failed to execute 'continue' on 'IDBCursor': The cursor is being iterated or has iterated past its end."
+                    )
                 )
             )
         }
@@ -166,7 +175,7 @@ extension WebCore.IDBCursor {
             return .init(
                 consuming: WebCore.Exception(
                     .DataError,
-                    WTF.String("Failed to execute 'continue' on 'IDBCursor': The parameter is not a valid key.")
+                    WTF.String(swiftString: "Failed to execute 'continue' on 'IDBCursor': The parameter is not a valid key.")
                 )
             )
         }
@@ -177,7 +186,8 @@ extension WebCore.IDBCursor {
                     consuming: WebCore.Exception(
                         .DataError,
                         WTF.String(
-                            "Failed to execute 'continue' on 'IDBCursor': The parameter is less than or equal to this cursor's position."
+                            swiftString:
+                                "Failed to execute 'continue' on 'IDBCursor': The parameter is less than or equal to this cursor's position."
                         )
                     )
                 )
@@ -188,7 +198,8 @@ extension WebCore.IDBCursor {
                     consuming: WebCore.Exception(
                         .DataError,
                         WTF.String(
-                            "Failed to execute 'continue' on 'IDBCursor': The parameter is greater than or equal to this cursor's position."
+                            swiftString:
+                                "Failed to execute 'continue' on 'IDBCursor': The parameter is greater than or equal to this cursor's position."
                         )
                     )
                 )

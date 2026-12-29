@@ -84,7 +84,7 @@ extension WebCore.IDBTransaction {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'abort' on 'IDBTransaction': The transaction is inactive or finished.")
+                    WTF.String(swiftString: "Failed to execute 'abort' on 'IDBTransaction': The transaction is inactive or finished.")
                 )
             )
         }
@@ -120,7 +120,7 @@ extension WebCore.IDBTransaction {
             return .init(
                 consuming: WebCore.Exception(
                     .InvalidStateError,
-                    WTF.String("Failed to execute 'commit' on 'IDBTransaction': The transaction is inactive.")
+                    WTF.String(swiftString: "Failed to execute 'commit' on 'IDBTransaction': The transaction is inactive.")
                 )
             )
         }

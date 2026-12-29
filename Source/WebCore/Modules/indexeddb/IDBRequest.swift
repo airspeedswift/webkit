@@ -114,7 +114,7 @@ extension WebCore.IDBRequest {
             return
         }
 
-        let message = WTF.String("IDBTransaction will abort due to uncaught exception in an event handler")
+        let message = WTF.String(swiftString: "IDBTransaction will abort due to uncaught exception in an event handler")
         transaction.abortDueToFailedRequest(WebCore.DOMException.create(.AbortError, message).get())
     }
 }
@@ -176,7 +176,7 @@ extension WebCore.IDBOpenDBRequest {
             requestData.requestIdentifier(),
             WebCore.IDBError(
                 .init(WebCore.ExceptionCode.UnknownError),
-                WTF.String("Blocked open request on cached page is aborted to unblock other requests")
+                WTF.String(swiftString: "Blocked open request on cached page is aborted to unblock other requests")
             )
         )
         requestCompleted(result)

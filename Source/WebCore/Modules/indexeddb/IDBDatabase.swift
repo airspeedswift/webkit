@@ -157,10 +157,11 @@ extension WebCore.IDBDatabase {
                 consuming: WebCore.Exception(
                     .InvalidStateError,
                     WTF.String(
-                        """
-                        Failed to execute 'deleteObjectStore' on 'IDBDatabase': The database is not running a version change \
-                        transaction.
-                        """
+                        swiftString:
+                            """
+                            Failed to execute 'deleteObjectStore' on 'IDBDatabase': The database is not running a version change \
+                            transaction.
+                            """
                     )
                 )
             )
@@ -174,7 +175,9 @@ extension WebCore.IDBDatabase {
             return .init(
                 consuming: WebCore.Exception(
                     .NotFoundError,
-                    WTF.String("Failed to execute 'deleteObjectStore' on 'IDBDatabase': The specified object store was not found.")
+                    WTF.String(
+                        swiftString: "Failed to execute 'deleteObjectStore' on 'IDBDatabase': The specified object store was not found."
+                    )
                 )
             )
         }
