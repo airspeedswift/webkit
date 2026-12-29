@@ -48,6 +48,10 @@ enum class ReasonForSuspension : uint8_t {
     PageWillBeSuspended,
 };
 
+#if defined(__swift__) && OS(WINDOWS)
+template<class T> class ActiveDOMObjectPendingActivity;
+#endif
+
 class WEBCORE_EXPORT ActiveDOMObject : public ContextDestructionObserver {
 public:
     // The suspendIfNeeded must be called exactly once after object construction to update
@@ -74,6 +78,13 @@ public:
     // It can, however, have a side effect of deleting an ActiveDOMObject.
     virtual void stop();
 
+#if defined(__swift__) && OS(WINDOWS)
+    // FIXME: Nest PendingActivity again, and remove ActiveDOMObjectPendingActivity above, once the Windows Swift importer no
+    // longer crashes importing a nested class template of a base class.
+    // Never define ActiveDOMObjectPendingActivity, nor befriend it: a definition would let Windows Swift emit a PendingActivity
+    // under a name and mangling the C++ does not use.
+    template<class T> using PendingActivity = ActiveDOMObjectPendingActivity<T>;
+#else
     template<class T>
     class PendingActivity : public RefCounted<PendingActivity<T>> {
     public:
@@ -94,6 +105,7 @@ public:
     private:
         const Ref<T> m_thisObject;
     };
+#endif
 
     template<class T> Ref<PendingActivity<T>> makePendingActivity(T& thisObject)
     {
